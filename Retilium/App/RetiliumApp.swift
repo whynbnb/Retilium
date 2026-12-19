@@ -22,12 +22,8 @@ struct RetiliumApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .newItem) {}
-            CommandGroup(replacing: .appSettings) {
-                Button(L("设置…", "Settings…")) {
-                    NotificationCenter.default.post(name: .requestOpenSettings, object: nil)
-                }
-                .keyboardShortcut(",", modifiers: [.command])
-            }
+            // The app menu's Settings… item (⌘,) is provided by the Settings scene below;
+            // adding a custom one here duplicates it on recent macOS versions.
             CommandMenu(L("网络", "Network")) {
                 Button(L("快速查看网络报告", "Quick Look Network Report")) {
                     NotificationCenter.default.post(name: .requestReportPreview, object: nil)

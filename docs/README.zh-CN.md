@@ -63,6 +63,8 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - 支持搜索、TCP/UDP 筛选；右键可复制端口 / PID / 完整信息、在访达中显示可执行文件、打开“活动监视器”。
 - **端口详情侧边栏**：点击任意一行（或工具栏侧栏按钮）打开右侧浮动侧边栏，查看进程、可执行文件路径、用户、PID、识别服务、扫描范围与全部绑定地址，并提供复制、访达显示与活动监视器等操作；还会显示套接字状态（TCP LISTEN / UDP 已绑定）、绑定范围（所有接口 / 仅本机回环 / 指定地址）、地址族（IPv4 / IPv6）、文件描述符、父进程、启动时间与 App Bundle ID，每条地址附带地址族与可达范围说明。侧边栏展开时端口表格保持原有宽度。
 - 顶部提供 **卡片 / 列表模式切换**（默认列表，卡片模式以网格展示端口卡片），选择保存在 `settings.viewMode.ports`。
+- **按进程分组**：筛选栏中带记忆的勾选项（`settings.ports.groupByProcess`）会把同一 PID 的所有监听 / 绑定端口合并为一张卡片，按端口数量排序，显示进程图标、路径、用户、TCP / UDP 数量与各端口行；点击任意行仍会打开详情侧边栏。
+- **变化对比**：同一权限范围内的每次刷新都会按“协议 + 端口 + PID”与上一次扫描比较。可关闭的横幅会汇总新增与关闭的端口，新增的行 / 卡片带有“新增”标记；在“当前用户”和“全部进程”之间切换时会重置基线，避免产生大量无意义的变化提示。
 - **两种范围**：
   - 当前用户：无需授权，覆盖当前用户可见的进程。
   - 全部进程：通过系统标准授权对话框以管理员权限运行一次 `lsof`，结束后立即退出；不安装任何后台服务或特权助手。
@@ -151,7 +153,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **79 个测试**，全部通过，覆盖：
+当前共 **82 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
@@ -160,6 +162,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
 - 信息补全解析与辅助函数：真实抓取的 NBSTAT 应答样本（SMB 名称与工作组）、EUI-64 链路本地地址推导、IPv6 分类、按 EUI-64 / NDP MAC / 接口 / 主机名 AAAA 归属 IPv6、内置 Apple 型号标识表与 Bonjour TXT 提取。
 - **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
 - **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化；Wi-Fi 位置授权状态映射与本地网络 `PolicyDenied` 错误识别。
+- **端口增强**：按 PID 分组与排序、组内排序，扫描差异对比（新增 / 关闭条目、同端口不同 PID 处理、排序），以及分组视图与新增标记在视图模型中的筛选联动。
 - **蓝牙增强**：自定义 BLE 名称覆盖广播名（包括未命名设备）、筛选匹配（未命名 / 可连接 / 厂商 / 服务 UUID）、别名持久化与清除，以及 RSSI 历史节流、无效值过滤与 60 样本上限。
 - **无线分析**：信道宽度解析、占用分组、2.4 GHz 频率重叠与 5 / 6 GHz 信道块重叠、推荐信道选择（含当前信道标记）、6 GHz 处理、空信道过滤与漫游事件摘要。
 - **服务指纹**：HTTP 状态行 / Server / 标题解析与实体解码、被动横幅清洗（SSH / FTP / VNC、拒绝二进制握手）、摘要与 TLS 到期天数计算，以及本机回环 HTTP 与被动横幅实时探测。
@@ -238,6 +241,7 @@ Retilium/
 │   ├── ServiceFingerprintService.swift # 开放端口横幅 / HTTP / TLS 证书指纹识别
 │   ├── WirelessAnalysis.swift     # Wi-Fi 信道占用 / 推荐与漫游事件
 │   ├── LocalPortService.swift     # lsof 解析（普通 / 管理员）
+│   ├── PortChanges.swift          # 按进程分组 + 刷新前后端口对比
 │   ├── WiFiService.swift          # CoreWLAN 封装
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE 实时扫描（惰性初始化、权限状态实时同步）
 │   ├── LocalNetworkPermission.swift # 基于 NWBrowser 的本地网络授权监控
@@ -275,7 +279,8 @@ RetiliumTests/
 ├── NetworkToolsTests.swift        # 工具解析器、子网计算、实时 TCP 探测
 ├── ServiceFingerprintTests.swift  # 指纹解析器 + 实时 HTTP / 横幅探测
 ├── WirelessAnalysisTests.swift    # 信道分析与漫游事件测试
-└── BluetoothEnhancementTests.swift # BLE 别名、筛选与 RSSI 历史
+├── BluetoothEnhancementTests.swift # BLE 别名、筛选与 RSSI 历史
+└── PortEnhancementTests.swift     # 按进程分组与端口差异测试
 Scripts/
 ├── make_icon.swift                # 以 CoreGraphics 渲染 1024px 应用图标
 └── package_release.sh             # Release 构建、签名校验与 dist 打包

@@ -63,6 +63,8 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - Search, TCP/UDP filter, and a context menu for copying the port / PID / full row, revealing the executable in Finder, or opening Activity Monitor.
 - **Port details sidebar:** click any row (or the toolbar sidebar button) to open a floating right sidebar with the process, executable path, user, PID, service, scan scope and every bound address, plus copy and Finder / Activity Monitor actions. It also reports the socket state (TCP LISTEN / UDP bound), bind scope (all interfaces / loopback only / specific), address family (IPv4 / IPv6), file descriptors, parent process, process start time and the app bundle identifier. Per-address rows show family and reachability. The table keeps its full width while the sidebar is open.
 - **Card / list view toggle** in the header (default list; card mode shows a grid of port cards); the preference is stored in `settings.viewMode.ports`.
+- **Group by process:** a remembered filter-bar toggle (`settings.ports.groupByProcess`) merges all listening / bound ports of the same PID into one card, ordered by port count, showing process icon, path, user, TCP/UDP counts and each port row; selecting any row opens the usual inspector.
+- **Change detection:** each refresh in the same privilege scope is compared with the previous scan by transport + port + PID. A dismissible banner summarises newly opened and closed ports, and new rows/cards carry a “New” tag; switching between Current User and All Processes resets the baseline instead of reporting noisy changes.
 - **Two scopes:**
   - Current user: no authorization needed; covers processes visible to the current user.
   - All processes: runs a single `lsof` pass as root through the standard macOS authorization dialog and exits immediately; no helper tool or background daemon is installed.
@@ -151,7 +153,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **79 tests**, all passing:
+There are currently **82 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
@@ -160,6 +162,7 @@ There are currently **79 tests**, all passing:
 - Enrichment parsers and helpers: captured NBSTAT response fixtures (SMB name and workgroup), EUI-64 link-local derivation, IPv6 classification, IPv6 attribution by EUI-64 / NDP MAC / interface / hostname AAAA, and the bundled Apple model identifier table with Bonjour TXT extraction.
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
 - **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme; WiFi authorization-status mapping and Local Network `PolicyDenied` error classification.
+- **Port enhancements:** grouping by PID with ordering and in-group sorting, scan diffing (added/closed entries, same-port/different-PID handling, ordering) and view-model visibility filters for grouped entries and change markers.
 - **Bluetooth enhancements:** custom BLE names overriding broadcast names (including unnamed devices), filter matching (unnamed, connectable, vendor, service UUID), alias persistence/clearing, and RSSI history throttling, sentinel rejection and 60-sample cap.
 - **Wireless analysis:** channel width parsing, occupancy grouping, 2.4 GHz frequency-overlap and 5/6 GHz channel-block overlap, recommendation selection (including current-channel marking), 6 GHz handling, nil-channel filtering and roaming event summaries.
 - **Service fingerprints:** HTTP status/Server/title parsing with entity decoding, passive banner sanitization (SSH/FTP/VNC, binary rejection), summary and TLS expiry-day math, and live loopback HTTP and passive-banner probes.
@@ -238,6 +241,7 @@ Retilium/
 │   ├── ServiceFingerprintService.swift # Banner/HTTP/TLS certificate fingerprinting for open ports
 │   ├── WirelessAnalysis.swift     # Wi-Fi channel occupancy/recommendations + roaming events
 │   ├── LocalPortService.swift     # lsof parsing (user / admin)
+│   ├── PortChanges.swift          # Process grouping + before/after port diff
 │   ├── WiFiService.swift          # CoreWLAN wrapper
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE scanner (lazy central, live authorization sync)
 │   ├── LocalNetworkPermission.swift # NWBrowser-based Local Network authorization monitor
@@ -275,7 +279,8 @@ RetiliumTests/
 ├── NetworkToolsTests.swift        # Tool parsers, subnet calculator, live TCP probe
 ├── ServiceFingerprintTests.swift  # Fingerprint parsers + live HTTP/banner probes
 ├── WirelessAnalysisTests.swift    # Channel analysis + roaming event tests
-└── BluetoothEnhancementTests.swift # BLE aliases, filters, RSSI history
+├── BluetoothEnhancementTests.swift # BLE aliases, filters, RSSI history
+└── PortEnhancementTests.swift     # Process grouping + port diff tests
 Scripts/
 ├── make_icon.swift                # CoreGraphics-rendered 1024px app icon
 └── package_release.sh             # Release build, signature check and dist packaging

@@ -31,6 +31,8 @@ final class LocalPortsViewModel {
     var searchText = ""
     var transportFilter: PortTransportFilter = .all
     var selectedEntryID: String?
+    /// Difference from the previous scan in the same privilege scope, when there is one.
+    var changes: PortChangeSummary?
 
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
@@ -60,6 +62,13 @@ final class LocalPortsViewModel {
         return entries.first { $0.id == selectedEntryID }
     }
 
+    /// Visible entries grouped by owning process, for the grouped presentation.
+    var groupedEntries: [LocalPortGroup] { LocalPortGrouping.group(visibleEntries) }
+
+    func isNewEntry(_ entry: LocalPortEntry) -> Bool {
+        changes?.added.contains(where: { $0.id == entry.id }) ?? false
+    }
+
     var tcpCount: Int { entries.filter { $0.transport == .tcp }.count }
     var udpCount: Int { entries.filter { $0.transport == .udp }.count }
     var processCount: Int { Set(entries.map(\.pid)).count }
@@ -78,6 +87,9 @@ final class LocalPortsViewModel {
         scanTask?.cancel()
         isScanning = true
         errorMessage = nil
+        let previousEntries = entries
+        let previousPrivileged = isPrivileged
+        let hadBaseline = hasScanned && !previousEntries.isEmpty
         let task = Task { [weak self] in
             do {
                 let result = try await LocalPortService.scan(includeSystemProcesses: useAdmin)
@@ -89,6 +101,13 @@ final class LocalPortsViewModel {
                 self.hasScanned = true
                 self.isScanning = false
                 self.errorMessage = nil
+                // Only diff scans with the same privilege scope; switching scopes changes every row.
+                if hadBaseline, previousPrivileged == result.isPrivileged {
+                    let diff = LocalPortDiff.compare(previous: previousEntries, current: result.entries)
+                    self.changes = diff.isEmpty ? nil : diff
+                } else {
+                    self.changes = nil
+                }
                 if let selectedEntryID = self.selectedEntryID,
                    !result.entries.contains(where: { $0.id == selectedEntryID }) {
                     self.selectedEntryID = nil

@@ -5,6 +5,7 @@ struct LocalPortsView: View {
     @Environment(LocalPortsViewModel.self) private var model
     @State private var isInspectorPresented = false
     @AppStorage("settings.viewMode.ports") private var viewModeRaw = CollectionViewMode.list.rawValue
+    @AppStorage("settings.ports.groupByProcess") private var groupByProcess = false
 
     private var viewModeBinding: Binding<CollectionViewMode> {
         Binding(
@@ -28,6 +29,9 @@ struct LocalPortsView: View {
                         onDismiss: { model.errorMessage = nil },
                         tint: model.entries.isEmpty ? Theme.rose : Theme.amber
                     )
+                }
+                if let changes = model.changes, !changes.isEmpty {
+                    portChangesBanner(changes)
                 }
                 filterBar
                 tableCard
@@ -85,6 +89,9 @@ struct LocalPortsView: View {
         PageHeader(title: L("本机端口", "Local Ports"), subtitle: headerSubtitle, symbol: AppSection.ports.symbol) {
             HStack(spacing: 9) {
                 ViewModeToggle(mode: viewModeBinding, tint: Theme.accent)
+                    .disabled(groupByProcess)
+                    .opacity(groupByProcess ? 0.4 : 1)
+                    .help(groupByProcess ? L("按进程分组时固定为分组视图；关闭分组后可切换卡片 / 列表", "Grouped view is fixed while grouping by process; turn grouping off to use card / list view") : L("切换卡片 / 列表视图", "Switch between card and list view"))
                 scopeSelector
                 if model.isScanning {
                     Button {
@@ -204,6 +211,12 @@ struct LocalPortsView: View {
             .background(Capsule().fill(Color.primary.opacity(0.05)))
             .overlay(Capsule().strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8))
 
+            Toggle(L("按进程分组", "Group by Process"), isOn: $groupByProcess)
+                .toggleStyle(.checkbox)
+                .font(.system(size: 12, weight: .medium))
+                .fixedSize()
+                .help(L("将同一进程的多个监听 / 绑定端口合并显示（选择会记住）", "Merge the ports of each process into one card (remembered)"))
+
             Text(L("\(model.visibleEntries.count) 条", "\(model.visibleEntries.count) rows"))
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .foregroundStyle(.secondary)
@@ -211,14 +224,198 @@ struct LocalPortsView: View {
         }
     }
 
+    // MARK: Port changes
+
+    private func portChangesBanner(_ changes: PortChangeSummary) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: "arrow.left.arrow.right.circle.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.blue)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L("与上次刷新相比：新增 \(changes.added.count) 个 · 关闭 \(changes.removed.count) 个", "Since the previous refresh: \(changes.added.count) added · \(changes.removed.count) closed"))
+                    .font(.system(size: 12.5, weight: .semibold))
+                HStack(spacing: 6) {
+                    if !changes.added.isEmpty {
+                        changeList(symbol: "plus", label: L("新增", "Added"), entries: changes.added, tint: Theme.green)
+                    }
+                    if !changes.removed.isEmpty {
+                        changeList(symbol: "minus", label: L("关闭", "Closed"), entries: changes.removed, tint: Theme.rose)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            Spacer(minLength: 6)
+            Button {
+                model.changes = nil
+            } label: {
+                Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help(L("忽略本次变化提示", "Dismiss this change summary"))
+        }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.blue.opacity(0.07)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.blue.opacity(0.18), lineWidth: 1))
+    }
+
+    private func changeList(symbol: String, label: String, entries: [LocalPortEntry], tint: Color) -> some View {
+        let shown = entries.prefix(5).map { "\($0.transport.rawValue):\($0.port) \($0.processName)" }.joined(separator: L("、", ", "))
+        let suffix = entries.count > 5 ? L(" 等 \(entries.count) 个", " +") : ""
+        return HStack(spacing: 4) {
+            Image(systemName: symbol).font(.system(size: 9, weight: .bold))
+            Text("\(label)：\(shown)\(suffix)")
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .foregroundStyle(tint)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2.5)
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(tint.opacity(0.10)))
+    }
+
     // MARK: Table
 
     @ViewBuilder
     private var tableCard: some View {
-        if viewModeBinding.wrappedValue == .card {
+        if groupByProcess {
+            groupedPortsView
+        } else if viewModeBinding.wrappedValue == .card {
             portCards
         } else {
             listTableCard
+        }
+    }
+
+    // MARK: Grouped by process
+
+    private var groupedPortsView: some View {
+        Group {
+            if model.visibleEntries.isEmpty {
+                GlassCard(padding: 0, radius: 12) {
+                    emptyTable
+                }
+                .frame(maxHeight: .infinity)
+            } else {
+                ScrollView(.vertical) {
+                    LazyVStack(spacing: 10) {
+                        ForEach(model.groupedEntries) { group in
+                            portGroupCard(group)
+                        }
+                    }
+                    .padding(.bottom, 8)
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+            }
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private func portGroupCard(_ group: LocalPortGroup) -> some View {
+        let first = group.entries.first
+        let accent: Color = group.udpCount > 0 && group.tcpCount == 0 ? Theme.amber : Theme.accent
+        return GlassCard(padding: 12, radius: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 9) {
+                    groupIcon(pid: group.pid, tint: accent)
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 6) {
+                            Text(group.processName)
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .lineLimit(1)
+                            Text(verbatim: "PID \(group.pid)")
+                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(Color.primary.opacity(0.06)))
+                        }
+                        if let path = first?.executablePath {
+                            Text(path)
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                    }
+                    Spacer(minLength: 6)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(L("\(group.entries.count) 个端口", "\(group.entries.count) ports"))
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(accent)
+                        Text("\(group.user) · TCP \(group.tcpCount) · UDP \(group.udpCount)")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Divider().opacity(0.5)
+                VStack(spacing: 0) {
+                    ForEach(Array(group.entries.enumerated()), id: \.element.id) { index, entry in
+                        groupPortRow(entry)
+                        if index < group.entries.count - 1 {
+                            Divider().opacity(0.35).padding(.leading, 78)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func groupPortRow(_ entry: LocalPortEntry) -> some View {
+        let selected = model.selectedEntryID == entry.id
+        let tint: Color = entry.transport == .tcp ? Theme.accent : Theme.amber
+        return Button {
+            model.selectEntry(entry.id)
+        } label: {
+            HStack(spacing: 10) {
+                Text(verbatim: "\(entry.port)")
+                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(tint)
+                    .frame(width: 56, alignment: .leading)
+                TagView(text: entry.transport.rawValue, color: tint)
+                    .frame(width: 46, alignment: .leading)
+                Text(entry.addresses.joined(separator: ", "))
+                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help(entry.addresses.joined(separator: "\n"))
+                if model.isNewEntry(entry) {
+                    TagView(text: L("新增", "New"), color: Theme.green, icon: "plus")
+                }
+                Text(entry.service.isEmpty ? "—" : entry.service)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(entry.service.isEmpty ? Color.secondary.opacity(0.6) : Color.primary.opacity(0.82))
+                    .lineLimit(1)
+                    .frame(width: 126, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.secondary.opacity(selected ? 0.9 : 0.4))
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6.5)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint.opacity(0.12))
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func groupIcon(pid: Int32, tint: Color) -> some View {
+        if let icon = ProcessIconCache.icon(for: pid) {
+            Image(nsImage: icon)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 30, height: 30)
+        } else {
+            IconBubble(symbol: pid < 500 ? "gearshape.2.fill" : "terminal.fill", tint: tint, size: 30)
         }
     }
 
@@ -236,7 +433,7 @@ struct LocalPortsView: View {
                         spacing: 14
                     ) {
                         ForEach(model.visibleEntries) { entry in
-                            PortCardView(entry: entry, isSelected: model.selectedEntryID == entry.id) {
+                            PortCardView(entry: entry, isNew: model.isNewEntry(entry), isSelected: model.selectedEntryID == entry.id) {
                                 model.selectEntry(entry.id)
                             }
                         }
@@ -263,6 +460,7 @@ struct LocalPortsView: View {
                                 PortRowView(
                                     entry: entry,
                                     isAlternate: index % 2 == 1,
+                                    isNew: model.isNewEntry(entry),
                                     isSelected: model.selectedEntryID == entry.id
                                 ) {
                                     model.selectEntry(entry.id)
@@ -345,6 +543,7 @@ struct LocalPortsView: View {
 
 private struct PortCardView: View {
     let entry: LocalPortEntry
+    var isNew: Bool = false
     let isSelected: Bool
     let onSelect: () -> Void
     @State private var hovering = false
@@ -375,6 +574,9 @@ private struct PortCardView: View {
                                 .font(.system(size: 16, weight: .bold, design: .monospaced))
                                 .foregroundStyle(tint)
                             TagView(text: entry.transport.rawValue, color: tint, filled: hovering)
+                            if isNew {
+                                TagView(text: L("新增", "New"), color: Theme.green, icon: "plus")
+                            }
                         }
                     }
 
@@ -435,6 +637,7 @@ private struct PortCardView: View {
 private struct PortRowView: View {
     let entry: LocalPortEntry
     let isAlternate: Bool
+    var isNew: Bool = false
     let isSelected: Bool
     let onSelect: () -> Void
     @State private var hovering = false
@@ -456,9 +659,14 @@ private struct PortRowView: View {
             HStack(spacing: 7) {
                 processIcon
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(entry.processName)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .lineLimit(1)
+                    HStack(spacing: 5) {
+                        Text(entry.processName)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .lineLimit(1)
+                        if isNew {
+                            TagView(text: L("新增", "New"), color: Theme.green, icon: "plus")
+                        }
+                    }
                     if let path = entry.executablePath {
                         Text(path)
                             .font(.system(size: 9.5, weight: .medium))

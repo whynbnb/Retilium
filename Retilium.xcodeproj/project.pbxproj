@@ -15,6 +15,7 @@
 		1BBB04C45BD38D88CDDB36DA /* ServiceFingerprintService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF88033CEB99D692AC357BC8 /* ServiceFingerprintService.swift */; };
 		1DE24FDB05974EAFF7618F95 /* LocalNetworkPermission.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE149CAED0E2B73303E1D42 /* LocalNetworkPermission.swift */; };
 		202C4AFCED58481F2F624CAB /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7CB47F294FA3DDEDF4D916E /* Localization.swift */; };
+		2071E8933487B0204F67F1F4 /* PortEnhancementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AB11FAF2CE7D5F8AEBE86A5 /* PortEnhancementTests.swift */; };
 		2549AE878C88407C93F27B05 /* QuickLook.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B72C1D5A3F9C0FCEC1D32BED /* QuickLook.framework */; };
 		283839F1E4A0BDB1B28F18EC /* CoreLocation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DCC1D8403BE307C47759CA5F /* CoreLocation.framework */; };
 		2A2BEEA1E4360C4931DA7819 /* LANChangeNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1C2964B083FADE320CC700 /* LANChangeNotifier.swift */; };
@@ -72,6 +73,7 @@
 		DB0343519427316A5C8AB0BD /* ServiceFingerprintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EEFBCE8D67976FBEB37A5DC /* ServiceFingerprintTests.swift */; };
 		DBFD4F805BF7E2CC24E1D0F8 /* BluetoothInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DBCAABCEB621D3B2EB85E35 /* BluetoothInspectorView.swift */; };
 		DC59861E916EDB26473D6830 /* WirelessAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5083437C2615FBC175F92E8A /* WirelessAnalysisTests.swift */; };
+		DDB8842E63A2182D09BC2B62 /* PortChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A5AD685A2F201E74B536096 /* PortChanges.swift */; };
 		DE418213D36244BB05E3E13F /* LANScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECDA43E82400704B9F8B793A /* LANScannerView.swift */; };
 		E49632525FA7AA556EEE0C27 /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0FF71BD94349E6EBD3AED5F7 /* SystemConfiguration.framework */; };
 		E4DE20C1E1213EC8D9D9209E /* apple-models.json in Resources */ = {isa = PBXBuildFile; fileRef = F7D3D72FED73837A34527BE0 /* apple-models.json */; };
@@ -115,6 +117,7 @@
 		358E9975FD11B4DC32DC8095 /* AppSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSection.swift; sourceTree = "<group>"; };
 		35BBEF5E9364F3A24F0A441A /* LANScannerViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANScannerViewModel.swift; sourceTree = "<group>"; };
 		3902C3C82C7C9C368F3EB9FD /* SystemInfoService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemInfoService.swift; sourceTree = "<group>"; };
+		3AB11FAF2CE7D5F8AEBE86A5 /* PortEnhancementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortEnhancementTests.swift; sourceTree = "<group>"; };
 		3B81C6DA441D4EAB7772A727 /* NetworkToolsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkToolsService.swift; sourceTree = "<group>"; };
 		416A6B8EE675BFC5ECE5277D /* DeviceInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceInspectorView.swift; sourceTree = "<group>"; };
 		467D2287E011D5F23208A827 /* BluetoothEnhancementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothEnhancementTests.swift; sourceTree = "<group>"; };
@@ -130,6 +133,7 @@
 		6132F8A3B1457EEAF718738A /* NetworkToolsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkToolsViewModel.swift; sourceTree = "<group>"; };
 		629D7272C4D5BDCC371E5C9C /* WiFiView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiView.swift; sourceTree = "<group>"; };
 		647AE7DC79AAD5C639D7813E /* SystemModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemModels.swift; sourceTree = "<group>"; };
+		6A5AD685A2F201E74B536096 /* PortChanges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortChanges.swift; sourceTree = "<group>"; };
 		6EEFBCE8D67976FBEB37A5DC /* ServiceFingerprintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceFingerprintTests.swift; sourceTree = "<group>"; };
 		71EC8CFC008B489757390536 /* LANExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANExporter.swift; sourceTree = "<group>"; };
 		7E99135234E9BBD5E7E30AD0 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
@@ -277,6 +281,7 @@
 				53D8A7FDDEB6E2458B5BA942 /* NetworkThroughput.swift */,
 				3B81C6DA441D4EAB7772A727 /* NetworkToolsService.swift */,
 				9C6F1D85F23180AD48BFE317 /* OUIStore.swift */,
+				6A5AD685A2F201E74B536096 /* PortChanges.swift */,
 				A5F63771BDF69285C7E0BBA2 /* PortScanner.swift */,
 				4DF0E2C1039EBE9652259DD7 /* ProcessRunner.swift */,
 				4EF57A98839534EE4823F73A /* ReportBuilder.swift */,
@@ -303,6 +308,7 @@
 			children = (
 				467D2287E011D5F23208A827 /* BluetoothEnhancementTests.swift */,
 				A5531890964B940C0BF1E95C /* NetworkToolsTests.swift */,
+				3AB11FAF2CE7D5F8AEBE86A5 /* PortEnhancementTests.swift */,
 				1BB6BFC5412E427DF7A08A33 /* RetiliumCoreTests.swift */,
 				96A28A7EE63186225A0EE5C4 /* RetiliumIntegrationTests.swift */,
 				6EEFBCE8D67976FBEB37A5DC /* ServiceFingerprintTests.swift */,
@@ -489,6 +495,7 @@
 				7B0755B64FC2FC8E3FCF0725 /* NetworkToolsView.swift in Sources */,
 				7220FD8FAAEDFBEDCF2A7E12 /* NetworkToolsViewModel.swift in Sources */,
 				9BE3A69C8A86C2984D064DA1 /* OUIStore.swift in Sources */,
+				DDB8842E63A2182D09BC2B62 /* PortChanges.swift in Sources */,
 				3A669931C54ADF4F4F46CF42 /* PortInspectorView.swift in Sources */,
 				D24FEC6D3C2B449E535DF58A /* PortModels.swift in Sources */,
 				4B5CE10B54C537C39954A833 /* PortScanner.swift in Sources */,
@@ -522,6 +529,7 @@
 			files = (
 				496E722CA463AEDE21DD2C51 /* BluetoothEnhancementTests.swift in Sources */,
 				652028A8F5F0EF2A739B8789 /* NetworkToolsTests.swift in Sources */,
+				2071E8933487B0204F67F1F4 /* PortEnhancementTests.swift in Sources */,
 				71F3F76433FBEA95F4E517FD /* RetiliumCoreTests.swift in Sources */,
 				C77D3DAAD4F54AED3229D781 /* RetiliumIntegrationTests.swift in Sources */,
 				DB0343519427316A5C8AB0BD /* ServiceFingerprintTests.swift in Sources */,

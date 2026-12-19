@@ -34,6 +34,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
   - **ICMP echo sweep:** one non-blocking `SOCK_DGRAM` ICMP socket driven by `poll(2)`, sent in short windows with a retry for unanswered hosts, measuring real round-trip latency.
   - **TCP probes:** a single-thread event loop drives hundreds of non-blocking `connect()` calls (`poll(2)` + `SO_ERROR`) to find live hosts and open ports at the same time.
   - **Bonjour / mDNS:** enumerates `_services._dns-sd._udp` through DNS-SD, browses each service type, resolves SRV/TXT records and IPv4 addresses, and fills in friendly names (e.g. an iPad, `Homelab`, `xiaomi-gateway-hub1-8203`) plus services such as AirPlay, SMB, printing and HomeKit.
+  - **Reverse DNS hostnames:** for every discovered host still lacking a Bonjour name, looks up PTR records through the system resolver so names registered in the router's DHCP table (e.g. `oneplus-pad-pro`, `nx712j`, `xiaomi-15`, `ipad`, `debian`, `desktop-ai040fc`) appear on cards, in search, in the report and in details instead of “Unknown Device”. Numeric placeholder answers are ignored, up to 24 worker threads run concurrently, and a short hard deadline per profile guarantees an unresponsive DNS server can never delay or drop a device.
 - **Offline OUI vendor database:** bundles the IEEE MA-L registry (~40k prefixes); no network lookup is needed.
 - **Three profiles:** Quick (~1–2 s), Balanced (recommended) and Deep (more probe ports).
 - **Device cards:** inferred device kind (router, computer, phone, tablet, printer, TV, speaker, NAS, smart-home, unknown), name, IP, vendor/MAC, latency, open ports, Bonjour services and discovery methods.
@@ -122,12 +123,12 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **35 tests**, all passing:
+There are currently **37 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
 - Offline OUI vendor database (40,000+ prefixes), Bonjour type/TXT parsing, device naming and kind inference.
-- LAN multi-channel merge logic (ICMP + ARP + TCP + Bonjour; filtering local host, wrong interfaces and wrong subnets; gateway inference).
+- LAN multi-channel merge logic (ICMP + ARP + TCP + Bonjour + reverse DNS; filtering local host, wrong interfaces and wrong subnets; gateway inference; PTR hostname trimming and placeholder rejection).
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
 - **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme.
 
@@ -176,6 +177,7 @@ Retilium/
 │   ├── BonjourDiscovery.swift     # DNS-SD meta-query → browse → resolve → address lookup
 │   ├── OUIStore.swift             # Offline OUI vendor lookup
 │   ├── LANScanner.swift           # Multi-channel orchestration, progress, merging
+│   ├── ReverseDNSService.swift    # Concurrent PTR hostname lookups (bounded worker pool + deadline)
 │   ├── LocalPortService.swift     # lsof parsing (user / admin)
 │   ├── WiFiService.swift          # CoreWLAN wrapper
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE scanner (lazy central)
@@ -226,7 +228,7 @@ Scripts/
 - Layout: every screen keeps a fixed operation panel at the top (title, primary actions, filters; the LAN page also folds its summary counts into the control row) with the content scrolling beneath it. List filters (LAN/Local Ports search bars, Wi-Fi band filter, Bluetooth toggles) stay pinned while the list scrolls. The LAN, Local Ports, Wi-Fi and Bluetooth screens share a floating overlay details sidebar over the trailing edge (fast 0.16 s slide, toggled from the native toolbar sidebar button or by selecting an item, dismissed by clicking blank space outside the panel) that leaves the main column width untouched.
 - Periodic polling and BLE flushes are deduplicated: unchanged readings are not published, the raw advertisement counter is only published on flush, and per-row lookups such as process icons are cached.
 - Signal, port and PID values use monospaced digits to avoid layout jitter; port numbers and PIDs are rendered with `Text(verbatim:)` to avoid thousands separators.
-- Scanning shows a lightweight radar sweep and phased progress (ICMP / ARP / TCP / Bonjour); the radar is rendered only while a scan is actually running. Completed scans show an interactive device grid, with clear empty states and next actions when no data is available.
+- Scanning shows a lightweight radar sweep and phased progress (ICMP / ARP / TCP / Bonjour / reverse DNS); the radar is rendered only while a scan is actually running. Completed scans show an interactive device grid, with clear empty states and next actions when no data is available.
 - Key actions have `.help` tooltips and shortcuts (`⌘R` rescan/refresh, `⇧⌘P` Quick Look report, `⇧⌘R` refresh system info).
 - Bluetooth and Location permissions are requested only on their respective pages; launch does not prompt for Bluetooth or Location.
 

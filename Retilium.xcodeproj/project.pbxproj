@@ -33,6 +33,7 @@
 		77C2E48C44606BEF9D5A0E5E /* ReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EF57A98839534EE4823F73A /* ReportBuilder.swift */; };
 		852E4C56B99B90C1CDEF87AD /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E428B22F378A863C0CA5BF5 /* DashboardView.swift */; };
 		8993B6A462408127E8A42EE3 /* SystemInfoService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3902C3C82C7C9C368F3EB9FD /* SystemInfoService.swift */; };
+		8CA393ED838CB6139179D2DA /* ReverseDNSService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DD69A6A3A71F501B5E4F6C2 /* ReverseDNSService.swift */; };
 		8DF0F5F9BC040F1C49232F40 /* DeviceInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 416A6B8EE675BFC5ECE5277D /* DeviceInspectorView.swift */; };
 		8E159D72EE51830D67FE6CF6 /* NetworkInfoService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC8E4BEDFB7EA7064F05F195 /* NetworkInfoService.swift */; };
 		8FF0A3955A62C8447C979251 /* LANScannerViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35BBEF5E9364F3A24F0A441A /* LANScannerViewModel.swift */; };
@@ -86,6 +87,7 @@
 		231940478FEA37E2F8336B03 /* ARPService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARPService.swift; sourceTree = "<group>"; };
 		265876A4CBB90944D535C196 /* SystemInfoViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemInfoViewModel.swift; sourceTree = "<group>"; };
 		27EA7F3061DD1A3AAFEBB704 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
+		2DD69A6A3A71F501B5E4F6C2 /* ReverseDNSService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReverseDNSService.swift; sourceTree = "<group>"; };
 		32729BB9DC4A0CCF1B799E00 /* PortModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortModels.swift; sourceTree = "<group>"; };
 		358E9975FD11B4DC32DC8095 /* AppSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSection.swift; sourceTree = "<group>"; };
 		35BBEF5E9364F3A24F0A441A /* LANScannerViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANScannerViewModel.swift; sourceTree = "<group>"; };
@@ -220,6 +222,7 @@
 				A5F63771BDF69285C7E0BBA2 /* PortScanner.swift */,
 				4DF0E2C1039EBE9652259DD7 /* ProcessRunner.swift */,
 				4EF57A98839534EE4823F73A /* ReportBuilder.swift */,
+				2DD69A6A3A71F501B5E4F6C2 /* ReverseDNSService.swift */,
 				3902C3C82C7C9C368F3EB9FD /* SystemInfoService.swift */,
 				9F9AB32CB2C4F8D32EC22FA6 /* WiFiService.swift */,
 			);
@@ -412,6 +415,7 @@
 				501D7C7DFC185AD471A93428 /* ProcessRunner.swift in Sources */,
 				77C2E48C44606BEF9D5A0E5E /* ReportBuilder.swift in Sources */,
 				6F5E640EA5CBC1098300501F /* RetiliumApp.swift in Sources */,
+				8CA393ED838CB6139179D2DA /* ReverseDNSService.swift in Sources */,
 				4DB0C779E937E6BAE52152A0 /* RootView.swift in Sources */,
 				2BE09A4DB4B961386B38168E /* SettingsView.swift in Sources */,
 				5BAFAF0FE8BF26BA9E097C2B /* SidebarView.swift in Sources */,

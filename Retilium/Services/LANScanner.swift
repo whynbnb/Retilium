@@ -16,11 +16,12 @@ struct LANScanResult: Sendable {
     let interface: LANInterface
 }
 
-/// Orchestrates the four discovery channels used by a LAN scan:
+/// Orchestrates the discovery channels used by a LAN scan:
 /// 1. ARP priming + kernel neighbour table (finds silent L2 neighbours),
 /// 2. ICMP echo sweep (latency and reachability),
 /// 3. TCP connect probes on common ports (open services + hosts that block ICMP),
-/// 4. Bonjour / mDNS (friendly names and services for devices that expose neither ICMP nor probed TCP ports).
+/// 4. Bonjour / mDNS (friendly names and services for devices that expose neither ICMP nor probed TCP ports),
+/// 5. Reverse DNS (PTR hostnames from the router's DHCP registrations for devices without a Bonjour name).
 enum LANScanner {
     static func scan(
         interface: LANInterface,
@@ -78,13 +79,30 @@ enum LANScanner {
 
         await tracker.beginMerging()
         let arpEntries = await ARPService.allEntries()
-        let devices = merge(
+        let discovered = merge(
             interface: interface,
             localIPs: localIPs,
             ping: ping,
             tcpResults: tcpResults,
             arpEntries: arpEntries,
             bonjourRecords: bonjourRecords
+        )
+        // Resolve PTR hostnames only for hosts still lacking a name after Bonjour,
+        // bounded by a short deadline so an unresponsive DNS server cannot delay the scan.
+        let unresolvedHosts = discovered.filter { $0.hostname == nil }.map(\.ip)
+        var reverseDNS: [String: String] = [:]
+        if !unresolvedHosts.isEmpty {
+            await tracker.beginReverseDNS()
+            reverseDNS = await ReverseDNS.lookup(hosts: unresolvedHosts, timeout: profile.reverseDNSTimeout)
+        }
+        let devices = reverseDNS.isEmpty ? discovered : merge(
+            interface: interface,
+            localIPs: localIPs,
+            ping: ping,
+            tcpResults: tcpResults,
+            arpEntries: arpEntries,
+            bonjourRecords: bonjourRecords,
+            reverseDNS: reverseDNS
         )
         await tracker.finish()
 
@@ -124,7 +142,8 @@ enum LANScanner {
         ping: [UInt32: Double],
         tcpResults: [OpenPortResult],
         arpEntries: [ARPEntry],
-        bonjourRecords: [BonjourRecord]
+        bonjourRecords: [BonjourRecord],
+        reverseDNS: [String: String] = [:]
     ) -> [DiscoveredDevice] {
         let network = interface.network
         let now = Date()
@@ -223,7 +242,16 @@ enum LANScanner {
             }
         }
 
-        // Hostname fallback: if Bonjour gave only a hostname, keep it; displayName cleans ".local".
+        // 5. Reverse DNS hostnames for discovered hosts that Bonjour could not name.
+        for (ip, rawName) in reverseDNS {
+            guard let existing = devices[ip], existing.hostname == nil, !localIPs.contains(ip),
+                  let name = ReverseDNS.parseHostname(rawName, ip: ip) else { continue }
+            mutate(ip) { device in
+                if device.hostname == nil { device.hostname = name }
+            }
+        }
+
+        // displayName cleans ".local" from Bonjour hostnames and falls back to the reverse DNS name.
         return devices.values.sorted { lhs, rhs in
             let left = IPv4.parse(lhs.ip) ?? 0
             let right = IPv4.parse(rhs.ip) ?? 0
@@ -327,6 +355,11 @@ private actor LANProgressTracker {
     func beginMerging() async {
         merging = true
         await publish(L("正在解析 ARP 邻居并合并结果…", "Resolving ARP neighbors and merging results…"))
+    }
+
+    func beginReverseDNS() async {
+        merging = true
+        await publish(L("正在解析反向 DNS 主机名…", "Resolving reverse DNS hostnames…"))
     }
 
     func finish() async {

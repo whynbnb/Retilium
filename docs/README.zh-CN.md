@@ -34,6 +34,7 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
   - **ICMP Echo 扫描**：单个非阻塞 `SOCK_DGRAM` ICMP Socket + `poll(2)`，分窗口发送，并在超时前重发未响应主机，测量真实往返延迟。
   - **TCP 端口探测**：单线程事件循环驱动数百路非阻塞 `connect()`（`poll(2)` + `SO_ERROR`），同时发现存活主机与开放端口。
   - **Bonjour / mDNS 解析**：通过 DNS-SD 枚举 `_services._dns-sd._udp`，逐个浏览服务类型、解析 SRV/TXT 与 IPv4 地址，补全设备友好名称（如 `白彬的iPad`、`Homelab`、`xiaomi-gateway-hub1-8203`）及 AirPlay、SMB、打印、HomeKit 等服务。
+  - **反向 DNS 主机名**：对尚未获得 Bonjour 主机名的已发现设备，通过系统解析器查询 PTR 记录，把路由器 DHCP 表中登记的设备名（如 `oneplus-pad-pro`、`nx712j`、`xiaomi-15`、`ipad`、`debian`、`desktop-ai040fc`）显示在卡片、搜索、报告与详情中，而不再只是“未知设备”。以 IP 自身作为占位符的应答会被忽略；最多 24 个工作线程并发查询，并按扫描模式设置硬超时，因此 DNS 无响应也不会拖慢扫描或丢失设备。
 - **离线 OUI 厂商库**：内置 IEEE MA-L 数据库（约 4 万个前缀），无需联网即可识别 MAC 厂商。
 - **三种扫描模式**：极速（约 1–2 秒）/ 均衡（推荐）/ 深度（更多探测端口）。
 - **设备卡片**：自动推断设备类型（路由器、电脑、手机、平板、打印机、电视、音箱、NAS、智能家居），显示名称、IP、厂商/MAC、延迟、开放端口、Bonjour 服务与发现方式。
@@ -122,12 +123,12 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **35 个测试**，全部通过，覆盖：
+当前共 **37 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
 - OUI 厂商库（40,000+ 前缀）、Bonjour 类型/TXT 解析、设备命名与类型推断。
-- 局域网多通道合并逻辑（ICMP + ARP + TCP + Bonjour；过滤本机 / 错误接口 / 错误子网；网关推断）。
+- 局域网多通道合并逻辑（ICMP + ARP + TCP + Bonjour + 反向 DNS；过滤本机 / 错误接口 / 错误子网；网关推断；PTR 主机名去尾点与占位符过滤）。
 - **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
 - **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化。
 
@@ -176,6 +177,7 @@ Retilium/
 │   ├── BonjourDiscovery.swift     # DNS-SD 元查询 → 浏览 → 解析 → 地址解析
 │   ├── OUIStore.swift             # 离线 OUI 厂商库
 │   ├── LANScanner.swift           # 多通道编排、进度聚合、结果合并
+│   ├── ReverseDNSService.swift    # 并发 PTR 主机名解析（有界工作线程 + 超时）
 │   ├── LocalPortService.swift     # lsof 解析（普通 / 管理员）
 │   ├── WiFiService.swift          # CoreWLAN 封装
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE 实时扫描（惰性初始化）
@@ -226,7 +228,7 @@ Scripts/
 - 布局：每个页面顶部保留固定的操作面板（标题、主要操作与筛选；局域网页面同时把汇总数字合并进控制行），内容在下方独立滚动。列表筛选控件（局域网 / 本机端口搜索栏、Wi-Fi 频段筛选、蓝牙筛选开关）在滚动时保持固定可见。局域网、本机端口、Wi-Fi 与蓝牙页面共用覆盖在右侧的浮动详情侧边栏（0.16 秒快速滑入，可通过窗口工具栏侧栏按钮或点击条目展开/隐藏，点击面板外的空白区域也可收起），不会挤压主内容区宽度。
 - 定时轮询与蓝牙列表刷新会合并并去重：数据未变化时不触发视图更新，蓝牙广播计数只在合并刷新时发布，进程图标等逐行查询带缓存。
 - 所有信号、端口、进程等数据均使用等宽数字，避免刷新时跳动；端口号与 PID 使用 `Text(verbatim:)` 禁止千分位分隔。
-- 扫描进行中展示轻量雷达动画与阶段式进度（ICMP / ARP / TCP / Bonjour）；雷达仅在实际扫描时渲染，完成后展示可交互设备网格与明确的空状态。
+- 扫描进行中展示轻量雷达动画与阶段式进度（ICMP / ARP / TCP / Bonjour / 反向 DNS）；雷达仅在实际扫描时渲染，完成后展示可交互设备网格与明确的空状态。
 - 关键操作均带 `.help` 提示与快捷键（`⌘R` 重新扫描 / 刷新，`⇧⌘P` Quick Look 报告，`⇧⌘R` 刷新系统信息）。
 - 蓝牙与位置权限只在对应页面首次需要时触发；应用启动阶段不会请求蓝牙或位置权限。
 

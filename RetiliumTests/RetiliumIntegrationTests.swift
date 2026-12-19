@@ -269,6 +269,48 @@ final class LANMergeTests: XCTestCase {
         XCTAssertEqual(printer.displayName, "办公室打印机")
     }
 
+    func testReverseDNSHostnamesFillMissingNamesWithoutOverridingBonjour() {
+        let interface = makeInterface(gateway: "192.168.50.1")
+        let ping: [UInt32: Double] = [
+            IPv4.parse("192.168.50.1")!: 1.0,
+            IPv4.parse("192.168.50.20")!: 2.0
+        ]
+        let tcp = [OpenPortResult(ip: "192.168.50.40", port: 22, latencyMS: 1.0, service: "SSH")]
+        let bonjour = [
+            BonjourRecord(ip: "192.168.50.20", serviceName: "Homelab", type: "_smb._tcp", port: 445, hostname: "Homelab.local", txt: [:])
+        ]
+        let reverseDNS = [
+            "192.168.50.1": "xiaomi-router.",          // router DHCP name (trailing dot trimmed)
+            "192.168.50.20": "router-alias",           // Bonjour hostname must win
+            "192.168.50.30": "ghost",                  // not discovered: must not create a device
+            "192.168.50.40": "192.168.50.40"           // numeric placeholder must be ignored
+        ]
+        let devices = LANScanner.merge(
+            interface: interface, localIPs: [], ping: ping, tcpResults: tcp, arpEntries: [],
+            bonjourRecords: bonjour, reverseDNS: reverseDNS
+        )
+        let router = devices.first { $0.ip == "192.168.50.1" }
+        XCTAssertEqual(router?.hostname, "xiaomi-router")
+        XCTAssertEqual(router?.displayName, "xiaomi-router")
+        XCTAssertEqual(devices.first { $0.ip == "192.168.50.20" }?.hostname, "Homelab.local")
+        XCTAssertEqual(devices.first { $0.ip == "192.168.50.20" }?.displayName, "Homelab")
+        XCTAssertNil(devices.first { $0.ip == "192.168.50.30" })
+        XCTAssertNil(devices.first { $0.ip == "192.168.50.40" }?.hostname)
+        XCTAssertEqual(devices.first { $0.ip == "192.168.50.40" }?.displayName, "未知设备")
+    }
+
+    func testReverseDNSHostnameParsing() {
+        XCTAssertEqual(ReverseDNS.parseHostname("  oneplus-pad-pro. ", ip: "192.168.31.32"), "oneplus-pad-pro")
+        XCTAssertEqual(ReverseDNS.parseHostname("DESKTOP-AI040FC", ip: "192.168.31.224"), "DESKTOP-AI040FC")
+        XCTAssertEqual(ReverseDNS.parseHostname("ipad", ip: "192.168.31.250"), "ipad")
+        XCTAssertNil(ReverseDNS.parseHostname("192.168.31.101", ip: "192.168.31.101"))
+        XCTAssertNil(ReverseDNS.parseHostname("192.168.31.102", ip: "192.168.31.101"))
+        XCTAssertNil(ReverseDNS.parseHostname("localhost", ip: "127.0.0.1"))
+        XCTAssertNil(ReverseDNS.parseHostname("1.31.168.192.in-addr.arpa", ip: "192.168.31.1"))
+        XCTAssertNil(ReverseDNS.parseHostname("", ip: "192.168.31.1"))
+        XCTAssertNil(ReverseDNS.parseHostname("bad name", ip: "192.168.31.1"))
+    }
+
     func testGatewayInferenceWithoutExplicitGateway() {
         let interface = makeInterface(gateway: nil)
         XCTAssertEqual(LANScanner.inferredGatewayIP(for: interface), "192.168.50.1")

@@ -493,6 +493,15 @@ enum ScanProfile: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Upper bound for the concurrent PTR hostname lookups after discovery finishes.
+    var reverseDNSTimeout: TimeInterval {
+        switch self {
+        case .quick: 0.7
+        case .balanced: 1.1
+        case .deep: 1.5
+        }
+    }
+
     var concurrency: Int {
         switch self {
         case .quick: 320

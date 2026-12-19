@@ -147,6 +147,16 @@ struct NetworkInterfaceInfo: Identifiable, Hashable, Sendable {
 
 // MARK: - Interfaces for LAN scan
 
+/// One of this Mac's own IPv4 interface addresses. When it lies inside the scanned subnet it can
+/// optionally be included in LAN results (marked "This Mac") with its interface identity.
+struct LocalHostInfo: Hashable, Sendable {
+    let ip: String
+    let macAddress: String?
+    let interfaceName: String
+    let interfaceDisplayName: String
+    let hostname: String?
+}
+
 struct LANInterface: Identifiable, Hashable, Sendable {
     let name: String
     let displayName: String
@@ -308,6 +318,20 @@ struct DiscoveredDevice: Identifiable, Hashable, Sendable {
     /// Latency breakdown: ICMP echo round-trip and the fastest TCP handshake to an open port.
     var icmpLatencyMS: Double? = nil
     var tcpLatencyMS: Double? = nil
+    /// True when this entry is one of this Mac's own interface addresses on the scanned subnet.
+    var isLocal: Bool = false
+    /// BSD interface backing a local entry (e.g. `en0`).
+    var localInterfaceName: String? = nil
+    /// Canonical display name of the local interface (e.g. `Ethernet`, `Wi-Fi`).
+    var localInterfaceDisplayName: String? = nil
+
+    /// Localized "Ethernet (en0)" label for local entries.
+    var localInterfaceLabel: String? {
+        guard let localInterfaceName else { return nil }
+        let display = localInterfaceDisplayName.map(localizedInterfaceName) ?? ""
+        guard !display.isEmpty, display != localInterfaceName else { return localInterfaceName }
+        return "\(display) (\(localInterfaceName))"
+    }
 
     var id: String { ip }
 
@@ -368,6 +392,15 @@ struct DiscoveredDevice: Identifiable, Hashable, Sendable {
         DeviceKind.infer(device: self)
     }
 
+    /// Hostname to show next to the IP only when it adds information beyond the display name
+    /// (so `Mac-mini` with hostname `Mac-mini.local` does not repeat itself).
+    var secondaryHostname: String? {
+        guard let hostname, !hostname.isEmpty else { return nil }
+        var cleaned = hostname
+        if cleaned.lowercased().hasSuffix(".local") { cleaned.removeLast(6) }
+        return cleaned.lowercased() == displayName.lowercased() ? nil : hostname
+    }
+
     var sortedPorts: [OpenPort] { openPorts.sorted { $0.port < $1.port } }
 
     /// The first Bonjour instance name that represents the device itself.
@@ -385,6 +418,7 @@ extension DeviceKind {
         let ports = Set(device.openPorts.map(\.port))
 
         if device.isGateway { return .router }
+        if device.isLocal { return .computer }
         if serviceBlob.contains("_ipp.") || serviceBlob.contains("_printer.") || serviceBlob.contains("_pdl-datastream.")
             || ports.contains(9100) || ports.contains(515) || ports.contains(631) {
             return .printer

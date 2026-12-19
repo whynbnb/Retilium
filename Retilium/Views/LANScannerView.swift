@@ -132,7 +132,7 @@ struct LANScannerView: View {
             return model.progressMessage.isEmpty ? L("正在扫描局域网…", "Scanning LAN…") : model.progressMessage
         }
         if let scan = model.lastScan {
-            return L("\(scan.interface.title) · \(scan.interface.network.networkString)/\(scan.interface.network.prefixLength) · 发现 \(scan.devices.count) 台设备，耗时 \(String(format: "%.1f", scan.duration)) 秒", "\(scan.interface.title) · \(scan.interface.network.networkString)/\(scan.interface.network.prefixLength) · \(scan.devices.count) devices found in \(String(format: "%.1f", scan.duration)) s")
+            return L("\(scan.interface.title) · \(scan.interface.network.networkString)/\(scan.interface.network.prefixLength) · 发现 \(model.devices.count) 台设备，耗时 \(String(format: "%.1f", scan.duration)) 秒", "\(scan.interface.title) · \(scan.interface.network.networkString)/\(scan.interface.network.prefixLength) · \(model.devices.count) devices found in \(String(format: "%.1f", scan.duration)) s")
         }
         if model.interfaces.isEmpty {
             return L("正在检测可用的网络接口…", "Detecting available network interfaces…")
@@ -406,6 +406,12 @@ struct LANScannerView: View {
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.045)))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8))
 
+            Toggle(L("包含本机", "Include This Mac"), isOn: $model.includeLocalHosts)
+                .toggleStyle(.checkbox)
+                .font(.system(size: 12.5, weight: .medium))
+                .fixedSize()
+                .help(L("在扫描结果中显示这台 Mac 在当前子网中的地址（默认开启，自动记住）", "Show this Mac's own addresses on the scanned subnet in results (on by default, remembered)"))
+
             Toggle(L("仅有开放端口", "Open Ports Only"), isOn: $model.onlyWithOpenPorts)
                 .toggleStyle(.checkbox)
                 .font(.system(size: 12.5, weight: .medium))
@@ -531,6 +537,9 @@ struct LANDeviceCard: View {
                                     .font(.system(size: 14, weight: .semibold))
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)
+                                if device.isLocal {
+                                    TagView(text: L("本机", "This Mac"), color: Theme.accent, icon: "desktopcomputer")
+                                }
                                 if device.isGateway {
                                     TagView(text: L("网关", "Gateway"), color: Theme.amber, icon: "arrow.triangle.branch")
                                 }
@@ -541,7 +550,13 @@ struct LANDeviceCard: View {
                                     .foregroundStyle(Theme.accent)
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
-                                if let hostname = device.hostname, hostname.lowercased() != device.displayName.lowercased() {
+                                if device.isLocal, let iface = device.localInterfaceName {
+                                    Text("· \(iface)")
+                                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                        .foregroundStyle(Theme.accent.opacity(0.9))
+                                        .lineLimit(1)
+                                }
+                                if let hostname = device.secondaryHostname {
                                     Text("· \(hostname)")
                                         .font(.system(size: 11))
                                         .foregroundStyle(.secondary)
@@ -687,6 +702,9 @@ private struct LANDeviceListRow: View {
                                 .font(.system(size: 13.5, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
+                            if device.isLocal {
+                                TagView(text: L("本机", "This Mac"), color: Theme.accent, icon: "desktopcomputer")
+                            }
                             if device.isGateway {
                                 TagView(text: L("网关", "Gateway"), color: Theme.amber, icon: "arrow.triangle.branch")
                             }
@@ -697,6 +715,12 @@ private struct LANDeviceListRow: View {
                                 .foregroundStyle(Theme.accent)
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
+                            if device.isLocal, let iface = device.localInterfaceName {
+                                Text("· \(iface)")
+                                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(Theme.accent.opacity(0.9))
+                                    .lineLimit(1)
+                            }
                             Text(device.kind.label)
                                 .font(.system(size: 10.5, weight: .medium))
                                 .foregroundStyle(.secondary)
@@ -707,7 +731,7 @@ private struct LANDeviceListRow: View {
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
                             }
-                            if let hostname = device.hostname, hostname.lowercased() != device.displayName.lowercased() {
+                            if let hostname = device.secondaryHostname {
                                 Text("· \(hostname)")
                                     .font(.system(size: 10.5, weight: .medium))
                                     .foregroundStyle(.secondary)

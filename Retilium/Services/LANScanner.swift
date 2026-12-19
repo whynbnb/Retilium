@@ -27,6 +27,7 @@ enum LANScanner {
         interface: LANInterface,
         profile: ScanProfile,
         localIPs: Set<String>,
+        localHosts: [LocalHostInfo] = [],
         cancellation: ScanCancellation,
         onProgress: @escaping @Sendable (LANScanProgress) async -> Void
     ) async -> LANScanResult {
@@ -36,8 +37,18 @@ enum LANScanner {
             return LANScanResult(devices: [], duration: 0, totalHosts: 0, arpDeviceCount: 0, bonjourRecordCount: 0, scannedAt: start, interface: interface)
         }
 
+        // This Mac's own addresses inside the scanned subnet are always probed so they can be
+        // shown (or hidden) instantly by the "Include This Mac" option without rescanning.
+        let scopedLocalHosts = localHosts.filter { host in
+            guard let value = IPv4.parse(host.ip) else { return false }
+            return IPv4.contains(ip: value, network: network.networkAddress, prefix: network.prefixLength)
+        }
+        let includedLocalIPs = Set(scopedLocalHosts.map(\.ip))
         let allHosts = Array(range)
-        let probeHosts = allHosts.filter { !localIPs.contains(IPv4.string($0)) }
+        let probeHosts = allHosts.filter { host in
+            let ip = IPv4.string(host)
+            return !localIPs.contains(ip) || includedLocalIPs.contains(ip)
+        }
         let totalHosts = probeHosts.count
         let tracker = LANProgressTracker(totalHosts: totalHosts, emit: onProgress)
         await tracker.begin()
@@ -85,7 +96,8 @@ enum LANScanner {
             ping: ping,
             tcpResults: tcpResults,
             arpEntries: arpEntries,
-            bonjourRecords: bonjourRecords
+            bonjourRecords: bonjourRecords,
+            localHosts: scopedLocalHosts
         )
         // Resolve PTR hostnames only for hosts still lacking a name after Bonjour,
         // bounded by a short deadline so an unresponsive DNS server cannot delay the scan.
@@ -102,6 +114,7 @@ enum LANScanner {
             tcpResults: tcpResults,
             arpEntries: arpEntries,
             bonjourRecords: bonjourRecords,
+            localHosts: scopedLocalHosts,
             reverseDNS: reverseDNS
         )
         await tracker.finish()
@@ -109,7 +122,8 @@ enum LANScanner {
         let scopedARP = scopedARPMACs(arpEntries, interface: interface, localIPs: localIPs)
         let scopedBonjour = bonjourRecords.filter { record in
             guard let ip = record.ip, let value = IPv4.parse(ip) else { return false }
-            return IPv4.contains(ip: value, network: network.networkAddress, prefix: network.prefixLength) && !localIPs.contains(ip)
+            guard IPv4.contains(ip: value, network: network.networkAddress, prefix: network.prefixLength) else { return false }
+            return !localIPs.contains(ip) || includedLocalIPs.contains(ip)
         }
         return LANScanResult(
             devices: devices,
@@ -143,20 +157,27 @@ enum LANScanner {
         tcpResults: [OpenPortResult],
         arpEntries: [ARPEntry],
         bonjourRecords: [BonjourRecord],
+        localHosts: [LocalHostInfo] = [],
         reverseDNS: [String: String] = [:]
     ) -> [DiscoveredDevice] {
         let network = interface.network
         let now = Date()
+        let localHostIPs = Set(localHosts.map(\.ip))
+        // Local addresses of this Mac are excluded unless explicitly supplied as localHosts.
+        func isExcluded(_ ip: String) -> Bool {
+            localIPs.contains(ip) && !localHostIPs.contains(ip)
+        }
         var devices: [String: DiscoveredDevice] = [:]
 
         func ensure(_ ip: String) -> DiscoveredDevice {
             if let existing = devices[ip] { return existing }
             let value = IPv4.parse(ip) ?? 0
-            let inferredGateway = interface.isPrimary && interface.gateway == nil && value == network.networkAddress + 1
+            let isLocal = localHostIPs.contains(ip)
+            let inferredGateway = !isLocal && interface.isPrimary && interface.gateway == nil && value == network.networkAddress + 1
             let created = DiscoveredDevice(
                 ip: ip, macAddress: nil, vendor: nil, hostname: nil, bonjourName: nil,
                 openPorts: [], bonjourServices: [], latencyMS: nil, discoveryMethods: [],
-                lastSeen: now, isGateway: interface.gateway == ip || inferredGateway
+                lastSeen: now, isGateway: !isLocal && (interface.gateway == ip || inferredGateway)
             )
             devices[ip] = created
             return created
@@ -168,10 +189,29 @@ enum LANScanner {
             devices[ip] = device
         }
 
+        // 0. Local host addresses on this subnet, seeded with their interface identity so they
+        // appear even if local probes are filtered by firewall rules.
+        for host in localHosts {
+            guard localHostIPs.contains(host.ip), let value = IPv4.parse(host.ip),
+                  IPv4.contains(ip: value, network: network.networkAddress, prefix: network.prefixLength) else { continue }
+            mutate(host.ip) { device in
+                device.isLocal = true
+                device.localInterfaceName = host.interfaceName
+                device.localInterfaceDisplayName = host.interfaceDisplayName
+                if let hostname = host.hostname, !hostname.isEmpty, device.hostname == nil {
+                    device.hostname = hostname
+                }
+                if device.macAddress == nil, let mac = host.macAddress, let normalized = ARPService.normalizeMAC(mac) {
+                    device.macAddress = normalized
+                    device.vendor = OUIStore.vendor(forMAC: normalized)
+                }
+            }
+        }
+
         // 1. ICMP echo replies.
         for (hostValue, rtt) in ping {
             let ip = IPv4.string(hostValue)
-            guard !localIPs.contains(ip), IPv4.contains(ip: hostValue, network: network.networkAddress, prefix: network.prefixLength) else { continue }
+            guard !isExcluded(ip), IPv4.contains(ip: hostValue, network: network.networkAddress, prefix: network.prefixLength) else { continue }
             mutate(ip) { device in
                 device.discoveryMethods.insert(.icmp)
                 device.icmpLatencyMS = rtt
@@ -188,7 +228,7 @@ enum LANScanner {
             }
         }
         for (ip, portMap) in portsByIP {
-            guard !localIPs.contains(ip), let value = IPv4.parse(ip),
+            guard !isExcluded(ip), let value = IPv4.parse(ip),
                   IPv4.contains(ip: value, network: network.networkAddress, prefix: network.prefixLength) else { continue }
             let sorted = portMap.values.sorted { $0.port < $1.port }
             let fastest = sorted.compactMap(\.latencyMS).min()
@@ -203,7 +243,7 @@ enum LANScanner {
         // 3. ARP neighbours (only those learned on the selected interface).
         for entry in arpEntries {
             if let entryInterface = entry.interfaceName, entryInterface != interface.name { continue }
-            guard let value = IPv4.parse(entry.ip), !localIPs.contains(entry.ip),
+            guard let value = IPv4.parse(entry.ip), !isExcluded(entry.ip),
                   IPv4.contains(ip: value, network: network.networkAddress, prefix: network.prefixLength) else { continue }
             mutate(entry.ip) { device in
                 device.discoveryMethods.insert(.arp)
@@ -217,7 +257,7 @@ enum LANScanner {
         // 4. Bonjour services.
         var servicesByIP: [String: [BonjourService]] = [:]
         for record in bonjourRecords {
-            guard let ip = record.ip, let value = IPv4.parse(ip), !localIPs.contains(ip),
+            guard let ip = record.ip, let value = IPv4.parse(ip), !isExcluded(ip),
                   IPv4.contains(ip: value, network: network.networkAddress, prefix: network.prefixLength) else { continue }
             let service = record.asService
             var list = servicesByIP[ip] ?? []
@@ -244,7 +284,7 @@ enum LANScanner {
 
         // 5. Reverse DNS hostnames for discovered hosts that Bonjour could not name.
         for (ip, rawName) in reverseDNS {
-            guard let existing = devices[ip], existing.hostname == nil, !localIPs.contains(ip),
+            guard let existing = devices[ip], existing.hostname == nil, !isExcluded(ip),
                   let name = ReverseDNS.parseHostname(rawName, ip: ip) else { continue }
             mutate(ip) { device in
                 if device.hostname == nil { device.hostname = name }

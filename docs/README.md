@@ -35,9 +35,10 @@ Retilium brings local network details, LAN device discovery, port ownership insp
   - **TCP probes:** a single-thread event loop drives hundreds of non-blocking `connect()` calls (`poll(2)` + `SO_ERROR`) to find live hosts and open ports at the same time.
   - **Bonjour / mDNS:** enumerates `_services._dns-sd._udp` through DNS-SD, browses each service type, resolves SRV/TXT records and IPv4 addresses, and fills in friendly names (e.g. an iPad, `Homelab`, `xiaomi-gateway-hub1-8203`) plus services such as AirPlay, SMB, printing and HomeKit.
   - **Reverse DNS hostnames:** for every discovered host still lacking a Bonjour name, looks up PTR records through the system resolver so names registered in the router's DHCP table (e.g. `oneplus-pad-pro`, `nx712j`, `xiaomi-15`, `ipad`, `debian`, `desktop-ai040fc`) appear on cards, in search, in the report and in details instead of “Unknown Device”. Numeric placeholder answers are ignored, up to 24 worker threads run concurrently, and a short hard deadline per profile guarantees an unresponsive DNS server can never delay or drop a device.
+- **Include This Mac:** this Mac's own IPv4 addresses inside the scanned subnet (for example Ethernet and Wi-Fi when both share the same subnet) are probed like any other host and shown with a “This Mac” badge, their interface (`Ethernet (en0)`), interface MAC/vendor and local Bonjour hostname, and are never inferred as the gateway. A remembered checkbox **Include This Mac** (on by default, persisted as `settings.lan.includeLocal`) shows or hides these entries instantly without rescanning; turning it off returns the list and counts to remote devices only.
 - **Offline OUI vendor database:** bundles the IEEE MA-L registry (~40k prefixes); no network lookup is needed.
 - **Three profiles:** Quick (~1–2 s), Balanced (recommended) and Deep (more probe ports).
-- **Device cards:** inferred device kind (router, computer, phone, tablet, printer, TV, speaker, NAS, smart-home, unknown), name, IP, vendor/MAC, latency, open ports, Bonjour services and discovery methods.
+- **Device cards:** inferred device kind (router, computer, phone, tablet, printer, TV, speaker, NAS, smart-home, unknown), name, IP, vendor/MAC, latency, open ports, Bonjour services and discovery methods. Local entries add a “This Mac” badge and their interface name (`en0`, `en1`, …) next to the IP.
 - Search, “only with open ports” filter, and sorting by IP, name, port count or latency.
 - **Card / list view toggle** in the header; the preference is remembered per screen (`settings.viewMode.lan`).
 - **Device inspector:** identity, Bonjour services and all TXT records, open ports, and **deep TCP port scans**. Detailed rows also include IP scope (private / link-local / CGNAT / public), MAC type (universally administered vs. randomized locally administered), OUI prefix, scanned subnet, last-seen time and a latency breakdown (ICMP Echo, TCP handshake, best latency). It opens as a fast floating overlay sidebar on the right, toggled from the native toolbar button (with the standard circular glass appearance) or by selecting a device card, so showing or hiding it never resizes the device grid or operation panel:
@@ -123,12 +124,12 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **37 tests**, all passing:
+There are currently **40 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
 - Offline OUI vendor database (40,000+ prefixes), Bonjour type/TXT parsing, device naming and kind inference.
-- LAN multi-channel merge logic (ICMP + ARP + TCP + Bonjour + reverse DNS; filtering local host, wrong interfaces and wrong subnets; gateway inference; PTR hostname trimming and placeholder rejection).
+- LAN multi-channel merge logic (ICMP + ARP + TCP + Bonjour + reverse DNS; filtering local host, wrong interfaces and wrong subnets; gateway inference; PTR hostname trimming and placeholder rejection; optional local host inclusion with interface identity, “This Mac” flag and no gateway inference; remembered “Include This Mac” option defaulting to on).
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
 - **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme.
 

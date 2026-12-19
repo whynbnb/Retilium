@@ -28,6 +28,28 @@ final class LANScannerViewModel {
     var localIPs: Set<String> = []
     var selectedInterfaceID: String?
     var profile: ScanProfile = .balanced
+    /// Whether this Mac's own addresses on the scanned subnet are shown in results.
+    /// Persisted in `UserDefaults` (`settings.lan.includeLocal`) and enabled by default.
+    var includeLocalHosts: Bool = LANScannerViewModel.storedIncludeLocalHosts() {
+        didSet {
+            guard includeLocalHosts != oldValue else { return }
+            UserDefaults.standard.set(includeLocalHosts, forKey: Self.includeLocalHostsKey)
+            guard let lastScan else { return }
+            devices = visibleDevices(lastScan.devices)
+            if let selectedDeviceID, !devices.contains(where: { $0.ip == selectedDeviceID }) {
+                self.selectedDeviceID = nil
+                cancelDetailScan()
+            }
+        }
+    }
+
+    static let includeLocalHostsKey = "settings.lan.includeLocal"
+
+    private static func storedIncludeLocalHosts() -> Bool {
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: includeLocalHostsKey) != nil else { return true }
+        return defaults.bool(forKey: includeLocalHostsKey)
+    }
 
     // Scan state
     var devices: [DiscoveredDevice] = []
@@ -71,6 +93,31 @@ final class LANScannerViewModel {
 
     var supportedInterfaces: [LANInterface] {
         interfaces.filter(\.isSupported)
+    }
+
+    /// This Mac's own interface addresses; the scanner keeps only those inside the scanned subnet
+    /// and flags them as local entries. They are scanned regardless of `includeLocalHosts` so the
+    /// checkbox can show or hide them instantly without rescanning.
+    private var localHostInfos: [LocalHostInfo] {
+        let hostname = NetworkInfoService.localBonjourHostName()
+        return allInterfaces
+            .filter { $0.isUp && $0.isRunning && !$0.isLoopback && !$0.isPointToPoint }
+            .flatMap { iface in
+                iface.ipv4.map { net in
+                    LocalHostInfo(
+                        ip: net.addressString,
+                        macAddress: iface.macAddress,
+                        interfaceName: iface.name,
+                        interfaceDisplayName: iface.displayName,
+                        hostname: hostname
+                    )
+                }
+            }
+    }
+
+    /// Applies the persisted "Include This Mac" option to a full scan result.
+    private func visibleDevices(_ all: [DiscoveredDevice]) -> [DiscoveredDevice] {
+        includeLocalHosts ? all : all.filter { !$0.isLocal }
     }
 
     var filteredDevices: [DiscoveredDevice] {
@@ -187,12 +234,14 @@ final class LANScannerViewModel {
         cancellation = token
         let profile = self.profile
         let localIPs = self.localIPs
+        let localHosts = self.localHostInfos
 
         scanTask = Task { [weak self] in
             let result = await LANScanner.scan(
                 interface: interface,
                 profile: profile,
                 localIPs: localIPs,
+                localHosts: localHosts,
                 cancellation: token,
                 onProgress: { [weak self] update in
                     await self?.applyProgress(update, token: token)
@@ -214,8 +263,10 @@ final class LANScannerViewModel {
         guard current?.id == result.interface.id else { return }
         cancellation = nil
         scanTask = nil
-        devices = result.devices
+        // Keep the complete result (including this Mac when it was probed) in `lastScan` and
+        // publish only the devices allowed by the persisted "Include This Mac" option.
         lastScan = result
+        devices = visibleDevices(result.devices)
         isScanning = false
         progress = 1
         progressMessage = L("扫描完成", "Scan complete")
@@ -321,21 +372,23 @@ final class LANScannerViewModel {
         detailResultCount = results.count
         detailMessage = L("扫描完成 · 发现 \(results.count) 个开放端口 · 用时 \(DurationFormatter.short(Date().timeIntervalSince(started)))", "Scan complete · \(results.count) open ports found · took \(DurationFormatter.short(Date().timeIntervalSince(started)))")
 
-        guard let index = devices.firstIndex(where: { $0.ip == ip }) else { return }
+        var full = lastScan?.devices ?? devices
+        guard let index = full.firstIndex(where: { $0.ip == ip }) else { return }
         var portMap: [Int: OpenPort] = [:]
-        for existing in devices[index].openPorts { portMap[existing.port] = existing }
+        for existing in full[index].openPorts { portMap[existing.port] = existing }
         for result in results { portMap[result.port] = result.asOpenPort }
-        devices[index].openPorts = portMap.values.sorted { $0.port < $1.port }
-        if !results.isEmpty { devices[index].discoveryMethods.insert(.tcp) }
-        devices[index].lastSeen = Date()
+        full[index].openPorts = portMap.values.sorted { $0.port < $1.port }
+        if !results.isEmpty { full[index].discoveryMethods.insert(.tcp) }
+        full[index].lastSeen = Date()
         if let scan = lastScan {
-            // Keep the summary's device list in sync when the user closes and reopens the inspector.
+            // Keep the summary's full device list in sync when the user closes and reopens the inspector.
             lastScan = LANScanResult(
-                devices: devices, duration: scan.duration, totalHosts: scan.totalHosts,
+                devices: full, duration: scan.duration, totalHosts: scan.totalHosts,
                 arpDeviceCount: scan.arpDeviceCount, bonjourRecordCount: scan.bonjourRecordCount,
                 scannedAt: scan.scannedAt, interface: scan.interface
             )
         }
+        devices = visibleDevices(full)
     }
 
     func cancelDetailScan() {

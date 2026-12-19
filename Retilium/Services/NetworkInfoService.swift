@@ -23,6 +23,15 @@ enum NetworkInfoService {
         )
     }
 
+    /// This Mac's Bonjour hostname (e.g. `Mac-mini.local`), used when the Mac itself is included
+    /// in LAN scan results. Falls back to the system host name if the local host name is unset.
+    static func localBonjourHostName() -> String {
+        if let name = SCDynamicStoreCopyLocalHostName(nil) as String?, !name.isEmpty {
+            return name.hasSuffix(".local") ? name : "\(name).local"
+        }
+        return ProcessInfo.processInfo.hostName
+    }
+
     // MARK: Interfaces via getifaddrs
 
     static func readInterfaces() -> [NetworkInterfaceInfo] {

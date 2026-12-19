@@ -165,7 +165,7 @@ enum ReportBuilder {
                 let mac = device.macAddress.map { "<span class=\"mono\">\(escape($0))</span>" } ?? "—"
                 let vendor = device.vendor.map { "<br><span style=\"color:#61738a;font-size:11.5px\">\(escape($0))</span>" } ?? ""
                 let latency = device.latencyMS.map { String(format: "%.1f ms", $0) } ?? "—"
-                html += "<tr><td><strong>\(escape(device.displayName))</strong>" + (device.isGateway ? " <span class=\"tag amber\">\(L("网关", "Gateway"))</span>" : "") + (device.hostname.map { "<br><span class=\"mono\" style=\"color:#61738a\">\(escape($0))</span>" } ?? "") + "</td><td class=\"mono\">\(escape(device.ip))</td><td>\(mac)\(vendor)</td><td>\(escape(device.kind.label))</td><td>\(latency)</td><td>\(ports.isEmpty ? "—" : ports)</td><td>\(methods)</td></tr>"
+                html += "<tr><td><strong>\(escape(device.displayName))</strong>" + (device.isLocal ? " <span class=\"tag teal\">\(L("本机", "This Mac"))</span>" : "") + (device.isGateway ? " <span class=\"tag amber\">\(L("网关", "Gateway"))</span>" : "") + (device.hostname.map { "<br><span class=\"mono\" style=\"color:#61738a\">\(escape($0))</span>" } ?? "") + "</td><td class=\"mono\">\(escape(device.ip))</td><td>\(mac)\(vendor)</td><td>\(escape(device.kind.label))</td><td>\(latency)</td><td>\(ports.isEmpty ? "—" : ports)</td><td>\(methods)</td></tr>"
             }
             html += "</tbody></table>"
         }

@@ -311,6 +311,135 @@ final class LANMergeTests: XCTestCase {
         XCTAssertNil(ReverseDNS.parseHostname("bad name", ip: "192.168.31.1"))
     }
 
+    func testMergeIncludesLocalHostOnlyWhenProvided() {
+        let interface = makeInterface(gateway: nil)
+        let localIPs: Set<String> = ["192.168.50.10", "10.0.0.5"]
+        let localHosts = [
+            LocalHostInfo(
+                ip: "192.168.50.10", macAddress: "D0:11:E5:79:F0:7D",
+                interfaceName: "en0", interfaceDisplayName: "Ethernet", hostname: "Mac-mini.local"
+            ),
+            LocalHostInfo(
+                ip: "192.168.50.20", macAddress: "D0:11:E5:AA:BB:CC",
+                interfaceName: "en1", interfaceDisplayName: "Wi-Fi", hostname: "Other.local"
+            ),
+            LocalHostInfo(
+                ip: "10.0.0.5", macAddress: "D0:11:E5:00:00:99",
+                interfaceName: "en2", interfaceDisplayName: "Wi-Fi", hostname: "Outside.local"
+            )
+        ]
+        let ping: [UInt32: Double] = [
+            IPv4.parse("192.168.50.1")!: 1.0,
+            IPv4.parse("192.168.50.10")!: 0.2,
+            IPv4.parse("192.168.50.20")!: 0.3
+        ]
+        let tcp = [OpenPortResult(ip: "192.168.50.10", port: 22, latencyMS: 0.15, service: "SSH")]
+        let bonjour = [
+            BonjourRecord(ip: "192.168.50.10", serviceName: "Mac-mini", type: "_companion-link._tcp", port: 49152, hostname: "Mac-mini.local", txt: [:])
+        ]
+        let devices = LANScanner.merge(
+            interface: interface, localIPs: localIPs, ping: ping, tcpResults: tcp, arpEntries: [],
+            bonjourRecords: bonjour, localHosts: localHosts
+        )
+        // Both local addresses inside the scanned subnet are included; the one outside it is not.
+        XCTAssertEqual(devices.map(\.ip), ["192.168.50.1", "192.168.50.10", "192.168.50.20"])
+
+        let local = devices[1]
+        XCTAssertTrue(local.isLocal)
+        XCTAssertFalse(local.isGateway)
+        XCTAssertEqual(local.macAddress, "D0:11:E5:79:F0:7D")
+        XCTAssertEqual(local.vendor, "Apple")
+        XCTAssertEqual(local.hostname, "Mac-mini.local")
+        XCTAssertEqual(local.displayName, "Mac-mini")
+        XCTAssertEqual(local.kind, .computer)
+        XCTAssertEqual(local.sortedPorts.map(\.port), [22])
+        XCTAssertEqual(local.discoveryMethods, [.icmp, .tcp, .bonjour])
+        XCTAssertEqual(local.localInterfaceName, "en0")
+        XCTAssertEqual(local.localInterfaceLabel, "以太网 (en0)")
+        XCTAssertEqual(local.icmpLatencyMS ?? -1, 0.2, accuracy: 0.0001)
+
+        let secondLocal = devices[2]
+        XCTAssertTrue(secondLocal.isLocal)
+        XCTAssertEqual(secondLocal.hostname, "Other.local")
+        XCTAssertEqual(secondLocal.displayName, "Other")
+        XCTAssertEqual(secondLocal.localInterfaceLabel, "Wi-Fi (en1)")
+        XCTAssertFalse(devices.contains { $0.ip == "10.0.0.5" })
+
+        // Without localHosts (the default) local addresses stay excluded, as before.
+        let excluded = LANScanner.merge(
+            interface: interface, localIPs: localIPs, ping: ping, tcpResults: tcp, arpEntries: [], bonjourRecords: bonjour
+        )
+        XCTAssertEqual(excluded.map(\.ip), ["192.168.50.1", "192.168.50.20"])
+    }
+
+    func testLocalHostIsNeverInferredAsGateway() {
+        let network = IPv4Network(address: IPv4.parse("192.168.50.1")!, netmask: IPv4.mask(forPrefix: 24), prefixLength: 24)
+        let interface = LANInterface(name: "en0", displayName: "以太网", network: network, macAddress: "D0:11:E5:79:F0:7D", index: 7, isPrimary: true, gateway: nil)
+        let host = LocalHostInfo(
+            ip: "192.168.50.1", macAddress: "D0:11:E5:79:F0:7D",
+            interfaceName: "en0", interfaceDisplayName: "Ethernet", hostname: "Mac-mini.local"
+        )
+        let devices = LANScanner.merge(
+            interface: interface, localIPs: [], ping: [:], tcpResults: [], arpEntries: [], bonjourRecords: [], localHosts: [host]
+        )
+        XCTAssertEqual(devices.map(\.ip), ["192.168.50.1"])
+        XCTAssertEqual(devices.first?.isLocal, true)
+        XCTAssertEqual(devices.first?.isGateway, false)
+        XCTAssertEqual(devices.first?.localInterfaceLabel, "以太网 (en0)")
+    }
+
+    @MainActor
+    func testIncludeLocalHostsDefaultsOnAndPersists() {
+        let defaults = UserDefaults.standard
+        let key = LANScannerViewModel.includeLocalHostsKey
+        let previous = defaults.object(forKey: key)
+        defer {
+            if let previous {
+                defaults.set(previous, forKey: key)
+            } else {
+                defaults.removeObject(forKey: key)
+            }
+        }
+
+        defaults.removeObject(forKey: key)
+        let first = LANScannerViewModel()
+        XCTAssertTrue(first.includeLocalHosts, "The option must default to on when nothing is stored")
+
+        first.includeLocalHosts = false
+        XCTAssertNotNil(defaults.object(forKey: key))
+        XCTAssertFalse(defaults.bool(forKey: key))
+
+        let second = LANScannerViewModel()
+        XCTAssertFalse(second.includeLocalHosts, "The option must be restored from UserDefaults")
+
+        second.includeLocalHosts = true
+        XCTAssertTrue(defaults.bool(forKey: key))
+        XCTAssertTrue(LANScannerViewModel().includeLocalHosts)
+
+        // Toggling must show/hide local entries in the already-scanned list immediately.
+        let remote = DiscoveredDevice(
+            ip: "192.168.50.1", macAddress: nil, vendor: nil, hostname: nil, bonjourName: nil,
+            openPorts: [], bonjourServices: [], latencyMS: nil, discoveryMethods: [], lastSeen: Date(), isGateway: true
+        )
+        let local = DiscoveredDevice(
+            ip: "192.168.50.10", macAddress: "D0:11:E5:79:F0:7D", vendor: "Apple", hostname: "Mac-mini.local",
+            bonjourName: nil, openPorts: [], bonjourServices: [], latencyMS: nil, discoveryMethods: [],
+            lastSeen: Date(), isGateway: false, isLocal: true
+        )
+        let scan = LANScanResult(
+            devices: [remote, local], duration: 1, totalHosts: 254, arpDeviceCount: 0, bonjourRecordCount: 0,
+            scannedAt: Date(), interface: makeInterface(gateway: "192.168.50.1")
+        )
+        let model = LANScannerViewModel()
+        model.lastScan = scan
+        model.devices = scan.devices
+        model.includeLocalHosts = false
+        XCTAssertEqual(model.devices.map(\.ip), ["192.168.50.1"])
+        XCTAssertEqual(model.lastScan?.devices.count, 2, "The full scan result is kept so re-enabling restores local entries without rescanning")
+        model.includeLocalHosts = true
+        XCTAssertEqual(model.devices.map(\.ip), ["192.168.50.1", "192.168.50.10"])
+    }
+
     func testGatewayInferenceWithoutExplicitGateway() {
         let interface = makeInterface(gateway: nil)
         XCTAssertEqual(LANScanner.inferredGatewayIP(for: interface), "192.168.50.1")

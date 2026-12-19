@@ -71,6 +71,9 @@ private struct DeviceInspectorContent: View {
                     Text(device.kind.label)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
+                    if device.isLocal {
+                        TagView(text: L("本机", "This Mac"), color: Theme.accent, icon: "desktopcomputer")
+                    }
                     if device.isGateway {
                         TagView(text: L("默认网关", "Default Gateway"), color: Theme.amber, icon: "arrow.triangle.branch")
                     }
@@ -164,6 +167,9 @@ private struct DeviceInspectorContent: View {
         InspectorCard(title: L("设备信息", "Device Info"), symbol: "info.circle", tint: Theme.accent) {
             VStack(spacing: 8) {
                 InfoRow(label: "IP", value: device.ip, mono: true, valueColor: Theme.accent, copyable: true)
+                if device.isLocal {
+                    InfoRow(label: L("本机接口", "Local Interface"), value: device.localInterfaceLabel ?? "—")
+                }
                 InfoRow(label: L("IP 类型", "IP Scope"), value: device.ipAddressScopeLabel, valueColor: .secondary)
                 if let mac = device.macAddress {
                     InfoRow(label: "MAC", value: mac, mono: true, copyable: true)

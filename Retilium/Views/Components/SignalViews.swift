@@ -146,6 +146,7 @@ struct RadarSweepView: View {
     var showsNodes: Bool = true
     var opacity: Double = 1
     var period: Double = 3.2
+    @Environment(\.colorScheme) private var colorScheme
 
     private static let nodes: [(angle: Double, fraction: Double, size: CGFloat)] = [
         (0.62, 0.54, 3.6), (1.35, 0.82, 2.8), (2.25, 0.44, 3.2),
@@ -161,18 +162,19 @@ struct RadarSweepView: View {
                 let radius = min(size.width, size.height) / 2 * 0.88
                 guard radius > 8 else { return }
                 context.opacity = opacity
+                let lineColor: Color = colorScheme == .dark ? .white : .primary
 
                 for (index, fraction) in [0.34, 0.62, 0.9].enumerated() {
                     let r = radius * fraction
                     let rect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
-                    context.stroke(Path(ellipseIn: rect), with: .color(.white.opacity([0.16, 0.10, 0.07][index])), lineWidth: 1)
+                    context.stroke(Path(ellipseIn: rect), with: .color(lineColor.opacity([0.16, 0.10, 0.07][index])), lineWidth: 1)
                 }
                 var cross = Path()
                 cross.move(to: CGPoint(x: center.x - radius, y: center.y))
                 cross.addLine(to: CGPoint(x: center.x + radius, y: center.y))
                 cross.move(to: CGPoint(x: center.x, y: center.y - radius))
                 cross.addLine(to: CGPoint(x: center.x, y: center.y + radius))
-                context.stroke(cross, with: .color(.white.opacity(0.07)), lineWidth: 1)
+                context.stroke(cross, with: .color(lineColor.opacity(0.07)), lineWidth: 1)
 
                 // Sweep wedge: a handful of flat segments instead of a per-frame glow.
                 let sweep = (time.truncatingRemainder(dividingBy: period) / period) * .pi * 2

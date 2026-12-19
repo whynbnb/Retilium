@@ -302,50 +302,7 @@ struct LANScannerView: View {
 
     private var scanningHero: some View {
         HeroCard(padding: 22) {
-            HStack(spacing: 24) {
-                RadarSweepView(tint: Theme.accentBright, period: 2.4)
-                    .frame(width: 150, height: 150)
-                VStack(alignment: .leading, spacing: 11) {
-                    HStack(spacing: 7) {
-                        LiveWaveIndicator(tint: Theme.accentBright)
-                        Text(L("正在扫描局域网", "Scanning LAN")).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accentBright)
-                    }
-                    Text(model.selectedInterface.map { "\($0.title) · \($0.network.networkString)/\($0.network.prefixLength)" } ?? L("局域网", "LAN"))
-                        .font(.display(25, .bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Text(model.progressMessage.isEmpty ? L("正在准备探测…", "Preparing probes…") : model.progressMessage)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.72))
-                        .lineLimit(1)
-
-                    HStack(spacing: 10) {
-                        GeometryReader { proxy in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(Color.white.opacity(0.14))
-                                Capsule()
-                                    .fill(Theme.accentBright)
-                                    .frame(width: max(8, proxy.size.width * min(max(model.progress, 0.02), 1)))
-                            }
-                        }
-                        .frame(height: 8)
-                        Text("\(Int(model.progress * 100))%")
-                            .font(.display(17, .bold))
-                            .monospacedDigit()
-                            .foregroundStyle(.white)
-                            .frame(width: 52, alignment: .trailing)
-                    }
-
-                    HStack(spacing: 7) {
-                        TagView(text: "ICMP", color: .white, icon: "wave.3.right")
-                        TagView(text: "ARP", color: .white, icon: "arrow.triangle.branch")
-                        TagView(text: "TCP", color: .white, icon: "cable.connector")
-                        TagView(text: "Bonjour", color: .white, icon: "bonjour")
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            ScanningHeroContent(model: model)
         }
     }
 
@@ -509,6 +466,62 @@ struct LANScannerView: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Scanning hero content
+
+private struct ScanningHeroContent: View {
+    let model: LANScannerViewModel
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var hero: HeroPalette { HeroPalette(isDark: colorScheme == .dark) }
+
+    var body: some View {
+        HStack(spacing: 24) {
+            RadarSweepView(tint: hero.accent, period: 2.4)
+                .frame(width: 150, height: 150)
+            VStack(alignment: .leading, spacing: 11) {
+                HStack(spacing: 7) {
+                    LiveWaveIndicator(tint: hero.accent)
+                    Text(L("正在扫描局域网", "Scanning LAN")).font(.system(size: 12, weight: .semibold)).foregroundStyle(hero.accent)
+                }
+                Text(model.selectedInterface.map { "\($0.title) · \($0.network.networkString)/\($0.network.prefixLength)" } ?? L("局域网", "LAN"))
+                    .font(.display(25, .bold))
+                    .foregroundStyle(hero.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(model.progressMessage.isEmpty ? L("正在准备探测…", "Preparing probes…") : model.progressMessage)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(hero.secondaryText)
+                    .lineLimit(1)
+
+                HStack(spacing: 10) {
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(hero.track)
+                            Capsule()
+                                .fill(hero.accent)
+                                .frame(width: max(8, proxy.size.width * min(max(model.progress, 0.02), 1)))
+                        }
+                    }
+                    .frame(height: 8)
+                    Text("\(Int(model.progress * 100))%")
+                        .font(.display(17, .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(hero.primaryText)
+                        .frame(width: 52, alignment: .trailing)
+                }
+
+                HStack(spacing: 7) {
+                    TagView(text: "ICMP", color: hero.tagColor, icon: "wave.3.right")
+                    TagView(text: "ARP", color: hero.tagColor, icon: "arrow.triangle.branch")
+                    TagView(text: "TCP", color: hero.tagColor, icon: "cable.connector")
+                    TagView(text: "Bonjour", color: hero.tagColor, icon: "bonjour")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

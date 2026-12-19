@@ -3,6 +3,7 @@ import AppKit
 
 struct WiFiView: View {
     @Environment(WiFiViewModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
     @State private var bandFilter = ""
     @State private var selectedNetworkID: String?
     @State private var isInspectorPresented = false
@@ -14,6 +15,8 @@ struct WiFiView: View {
             set: { viewModeRaw = $0.rawValue }
         )
     }
+
+    private var hero: HeroPalette { HeroPalette(isDark: colorScheme == .dark) }
 
     private var selectedNearby: WiFiNetwork? {
         guard let selectedNetworkID else { return nil }
@@ -205,10 +208,10 @@ struct WiFiView: View {
         } else {
             HeroCard(padding: 24) {
                 HStack(spacing: 12) {
-                    ProgressView().controlSize(.small).tint(.white)
+                    ProgressView().controlSize(.small).tint(hero.accent)
                     Text(L("正在读取 Wi-Fi 状态…", "Reading Wi-Fi status…"))
                         .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.8))
+                        .foregroundStyle(hero.secondaryText)
                     Spacer()
                 }
                 .frame(height: 90)
@@ -220,16 +223,16 @@ struct WiFiView: View {
         HeroCard(padding: 22) {
             HStack(spacing: 20) {
                 ZStack {
-                    Circle().fill(Color.white.opacity(0.08)).frame(width: 92, height: 92)
+                    Circle().fill(hero.insetFill).frame(width: 92, height: 92)
                     Image(systemName: "wifi.slash")
                         .font(.system(size: 34, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.75))
+                        .foregroundStyle(hero.secondaryText)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(L("Wi-Fi 已关闭", "Wi-Fi Is Off")).font(.display(23, .bold)).foregroundStyle(.white)
+                    Text(L("Wi-Fi 已关闭", "Wi-Fi Is Off")).font(.display(23, .bold)).foregroundStyle(hero.primaryText)
                     Text(L("无线网卡 \(current.interfaceName) 当前处于关闭状态。打开 Wi-Fi 后即可查看实时信号、信道与附近网络。", "Wireless interface \(current.interfaceName) is currently off. Turn on Wi-Fi to view live signal, channel and nearby networks."))
                         .font(.system(size: 12.5))
-                        .foregroundStyle(Color.white.opacity(0.68))
+                        .foregroundStyle(hero.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                     Button {
                         openWiFiSettings()
@@ -248,16 +251,16 @@ struct WiFiView: View {
         HeroCard(padding: 22) {
             HStack(spacing: 20) {
                 ZStack {
-                    Circle().fill(Color.white.opacity(0.08)).frame(width: 92, height: 92)
+                    Circle().fill(hero.insetFill).frame(width: 92, height: 92)
                     Image(systemName: "wifi.exclamationmark")
                         .font(.system(size: 34, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.75))
+                        .foregroundStyle(hero.secondaryText)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(L("Wi-Fi 未连接", "Wi-Fi Not Connected")).font(.display(23, .bold)).foregroundStyle(.white)
+                    Text(L("Wi-Fi 未连接", "Wi-Fi Not Connected")).font(.display(23, .bold)).foregroundStyle(hero.primaryText)
                     Text(L("无线网卡 \(current.interfaceName) 已开启，但当前没有关联到任何网络。点击右上角“扫描附近网络”查看周围信号。", "Wireless interface \(current.interfaceName) is on but not associated with any network. Click “Scan Nearby” to view surrounding signals."))
                         .font(.system(size: 12.5))
-                        .foregroundStyle(Color.white.opacity(0.68))
+                        .foregroundStyle(hero.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                     Button {
                         model.scanNearby()
@@ -415,30 +418,33 @@ private struct WifiCurrentHero: View {
     let history: [RSSISample]
     let isLocationAuthorized: Bool
     let requestPermission: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var hero: HeroPalette { HeroPalette(isDark: colorScheme == .dark) }
 
     var body: some View {
         HeroCard(padding: 22) {
             VStack(alignment: .leading, spacing: 15) {
                 HStack(alignment: .center, spacing: 22) {
-                    SignalGaugeView(rssi: current.rssi, size: 138)
+                    SignalGaugeView(rssi: current.rssi, size: 138, onDark: hero.isDark)
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 7) {
-                            StatusDot(color: Theme.accentBright, pulsing: true)
-                            Text(L("当前 Wi-Fi", "Current Wi-Fi")).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.white.opacity(0.82))
-                            Text("· \(current.interfaceName)").font(.system(size: 12, weight: .medium)).foregroundStyle(Color.white.opacity(0.5))
+                            StatusDot(color: hero.accent, pulsing: true)
+                            Text(L("当前 Wi-Fi", "Current Wi-Fi")).font(.system(size: 12, weight: .semibold)).foregroundStyle(hero.primaryText.opacity(0.86))
+                            Text("· \(current.interfaceName)").font(.system(size: 12, weight: .medium)).foregroundStyle(hero.tertiaryText)
                         }
                         if let ssid = current.ssid, !ssid.isEmpty {
                             Text(ssid)
                                 .font(.display(28, .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(hero.primaryText)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                         } else {
                             HStack(spacing: 9) {
-                                Image(systemName: "lock.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.white.opacity(0.6))
+                                Image(systemName: "lock.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(hero.secondaryText)
                                 Text(L("网络名称受位置权限保护", "Network Name Protected by Location Access"))
                                     .font(.display(21, .bold))
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(hero.primaryText)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.75)
                             }
@@ -450,12 +456,12 @@ private struct WifiCurrentHero: View {
                         }
                         HStack(spacing: 8) {
                             HStack(spacing: 6) {
-                                SignalBarsView(rssi: current.rssi, tint: Theme.accentBright)
+                                SignalBarsView(rssi: current.rssi, tint: hero.accent)
                                 Text(SignalQuality.label(forRSSI: current.rssi))
                                     .font(.system(size: 12.5, weight: .semibold))
-                                    .foregroundStyle(Color.white.opacity(0.92))
+                                    .foregroundStyle(hero.primaryText)
                             }
-                            TagView(text: current.security, color: current.security == L("开放", "Open") ? Theme.amber : Theme.accentBright, icon: current.security == L("开放", "Open") ? "lock.open.fill" : "lock.fill")
+                            TagView(text: current.security, color: current.security == L("开放", "Open") ? Theme.amber : hero.accent, icon: current.security == L("开放", "Open") ? "lock.open.fill" : "lock.fill")
                             if let phy = current.phyMode {
                                 TagView(text: phy, color: Theme.blue, icon: "wave.3.right")
                             }
@@ -463,12 +469,12 @@ private struct WifiCurrentHero: View {
                         if let bssid = current.bssid {
                             Text("BSSID \(bssid.uppercased())" + (current.countryCode.map { L(" · 地区代码 \($0)", " · Country \($0)") } ?? ""))
                                 .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                                .foregroundStyle(Color.white.opacity(0.45))
+                                .foregroundStyle(hero.faintText)
                         }
                         if let hardwareDetail {
                             Text(hardwareDetail)
                                 .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                                .foregroundStyle(Color.white.opacity(0.45))
+                                .foregroundStyle(hero.faintText)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                         }
@@ -493,14 +499,14 @@ private struct WifiCurrentHero: View {
                                 .font(.system(size: 10.5, weight: .medium))
                         }
                     }
-                    .foregroundStyle(Color.white.opacity(0.58))
-                    RSSISparkline(samples: history, tint: Theme.accentBright)
+                    .foregroundStyle(hero.tertiaryText)
+                    RSSISparkline(samples: history, tint: hero.accent, onDark: hero.isDark)
                         .frame(height: 76)
                 }
                 .padding(.horizontal, 13)
                 .padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.065)))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(hero.softFill))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(hero.insetStroke, lineWidth: 1))
             }
         }
     }
@@ -547,7 +553,7 @@ private struct WifiCurrentHero: View {
             metric(label: L("协商速率", "Link Rate"), value: current.transmitRate > 0 ? "\(Int(current.transmitRate.rounded())) Mbps" : "—", symbol: "speedometer")
         }
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(hero.softFill))
     }
 
     private var snrText: String {
@@ -561,10 +567,10 @@ private struct WifiCurrentHero: View {
                 Image(systemName: symbol).font(.system(size: 9, weight: .semibold))
                 Text(label).font(.system(size: 10.5, weight: .medium))
             }
-            .foregroundStyle(Color.white.opacity(0.50))
+            .foregroundStyle(hero.tertiaryText)
             Text(value)
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundStyle(Color.white.opacity(0.95))
+                .foregroundStyle(hero.primaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
         }
@@ -573,7 +579,7 @@ private struct WifiCurrentHero: View {
     }
 
     private var metricDivider: some View {
-        Rectangle().fill(Color.white.opacity(0.10)).frame(width: 1, height: 30)
+        Rectangle().fill(hero.divider).frame(width: 1, height: 30)
     }
 }
 

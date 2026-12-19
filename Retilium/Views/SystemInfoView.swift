@@ -2,6 +2,9 @@ import SwiftUI
 
 struct SystemInfoView: View {
     @Environment(SystemInfoViewModel.self) private var system
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var hero: HeroPalette { HeroPalette(isDark: colorScheme == .dark) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -71,10 +74,10 @@ struct SystemInfoView: View {
         VStack(spacing: 16) {
             HeroCard(padding: 24) {
                 HStack(spacing: 12) {
-                    ProgressView().controlSize(.small).tint(.white)
+                    ProgressView().controlSize(.small).tint(hero.accent)
                     Text(L("正在读取 Apple Silicon 硬件与 macOS 信息…", "Reading Apple Silicon hardware and macOS information…"))
                         .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.8))
+                        .foregroundStyle(hero.secondaryText)
                     Spacer()
                 }
                 .frame(height: 70)
@@ -97,28 +100,28 @@ struct SystemInfoView: View {
                 HStack(alignment: .center, spacing: 18) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color.white.opacity(0.10))
+                            .fill(hero.insetFill)
                             .frame(width: 66, height: 66)
                         Image(systemName: "cpu")
                             .font(.system(size: 28, weight: .semibold))
-                            .foregroundStyle(Theme.accentBright)
+                            .foregroundStyle(hero.accent)
                     }
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 7) {
-                            StatusDot(color: Theme.accentBright, pulsing: true)
+                            StatusDot(color: hero.accent, pulsing: true)
                             Text("APPLE SILICON")
                                 .font(.system(size: 10.5, weight: .bold))
                                 .tracking(1.3)
-                                .foregroundStyle(Theme.accentBright)
+                                .foregroundStyle(hero.accent)
                         }
                         Text("\(hw.chip) · \(hw.modelName)")
                             .font(.display(28, .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(hero.primaryText)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                         Text(L("型号标识 \(hw.modelIdentifier) · \(hw.architecture) · \(snapshot.software.osName) \(snapshot.software.osVersion)", "Model \(hw.modelIdentifier) · \(hw.architecture) · \(snapshot.software.osName) \(snapshot.software.osVersion)"))
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.6))
+                            .foregroundStyle(hero.secondaryText)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
@@ -138,17 +141,17 @@ struct SystemInfoView: View {
                             Image(systemName: "internaldrive").font(.system(size: 10.5, weight: .semibold))
                             Text(L("内置存储", "Internal Storage")).font(.system(size: 11.5, weight: .semibold))
                         }
-                        .foregroundStyle(Color.white.opacity(0.62))
+                        .foregroundStyle(hero.secondaryText)
                         Spacer()
                         Text(L("已用 \(ByteFormatter.storage(hw.storageUsedBytes)) / 共 \(ByteFormatter.storage(hw.storageTotalBytes)) · 可用 \(ByteFormatter.storage(hw.storageFreeBytes))", "\(ByteFormatter.storage(hw.storageUsedBytes)) used of \(ByteFormatter.storage(hw.storageTotalBytes)) · \(ByteFormatter.storage(hw.storageFreeBytes)) free"))
                             .font(.system(size: 11, weight: .medium, design: .monospaced))
-                            .foregroundStyle(Color.white.opacity(0.58))
+                            .foregroundStyle(hero.secondaryText)
                     }
                     GeometryReader { proxy in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Color.white.opacity(0.13))
+                            Capsule().fill(hero.track)
                             Capsule()
-                                .fill(Theme.accent)
+                                .fill(hero.accent)
                                 .frame(width: max(10, proxy.size.width * usedFraction))
                         }
                     }
@@ -156,7 +159,7 @@ struct SystemInfoView: View {
                 }
                 .padding(.horizontal, 13)
                 .padding(.vertical, 11)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.06)))
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(hero.softFill))
             }
         }
     }
@@ -165,28 +168,28 @@ struct SystemInfoView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.5))
+                .foregroundStyle(hero.tertiaryText)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(value)
                     .font(.display(23, .bold))
                     .monospacedDigit()
-                    .foregroundStyle(.white)
+                    .foregroundStyle(hero.primaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 if !unit.isEmpty {
-                    Text(unit).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Color.white.opacity(0.6))
+                    Text(unit).font(.system(size: 10.5, weight: .medium)).foregroundStyle(hero.secondaryText)
                 }
             }
             Text(detail)
                 .font(.system(size: 9.5, weight: .medium))
-                .foregroundStyle(Color.white.opacity(0.48))
+                .foregroundStyle(hero.faintText)
                 .lineLimit(1)
         }
         .frame(minWidth: 58, alignment: .leading)
     }
 
     private var heroSpecDivider: some View {
-        Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1, height: 36).padding(.horizontal, 12)
+        Rectangle().fill(hero.divider).frame(width: 1, height: 36).padding(.horizontal, 12)
     }
 
     // MARK: Detail cards

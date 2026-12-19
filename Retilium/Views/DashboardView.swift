@@ -77,6 +77,9 @@ private struct DashboardHeroCard: View {
     @Binding var selection: AppSection?
     @Environment(SystemInfoViewModel.self) private var system
     @Environment(WiFiViewModel.self) private var wifi
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var hero: HeroPalette { HeroPalette(isDark: colorScheme == .dark) }
 
     private var network: NetworkSnapshot? { system.network }
     private var primary: NetworkInterfaceInfo? { network?.primaryInterface }
@@ -87,20 +90,20 @@ private struct DashboardHeroCard: View {
             VStack(alignment: .leading, spacing: 13) {
                     HStack(spacing: 8) {
                         HStack(spacing: 7) {
-                            StatusDot(color: isOnline ? Theme.green : Color.white.opacity(0.45), pulsing: isOnline)
+                            StatusDot(color: isOnline ? Theme.green : hero.faintText, pulsing: isOnline)
                             Text(statusTitle)
                                 .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Color.white.opacity(0.92))
+                                .foregroundStyle(hero.primaryText)
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
-                        .background(Capsule().fill(Color.white.opacity(0.10)))
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.8))
+                        .background(Capsule().fill(hero.insetFill))
+                        .overlay(Capsule().strokeBorder(hero.insetStroke, lineWidth: 0.8))
 
                         if let primary {
                             Text("\(primary.kindLabel) · \(primary.name)")
                                 .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(0.62))
+                                .foregroundStyle(hero.secondaryText)
                         }
                         Spacer(minLength: 8)
                     }
@@ -108,21 +111,21 @@ private struct DashboardHeroCard: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L("本机 IP 地址", "Local IP Address"))
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.55))
+                            .foregroundStyle(hero.tertiaryText)
                         HStack(alignment: .center, spacing: 10) {
                             Text(primary?.primaryIPv4?.addressString ?? "—")
                                 .font(.display(36, .bold))
                                 .monospacedDigit()
-                                .foregroundStyle(.white)
+                                .foregroundStyle(hero.primaryText)
                             if let ip = primary?.primaryIPv4?.addressString {
                                 Button {
                                     copyToPasteboard(ip)
                                 } label: {
                                     Image(systemName: "doc.on.doc")
                                         .font(.system(size: 11.5, weight: .semibold))
-                                        .foregroundStyle(.white.opacity(0.8))
+                                        .foregroundStyle(hero.primaryText.opacity(0.8))
                                         .frame(width: 28, height: 28)
-                                        .background(Circle().fill(Color.white.opacity(0.10)))
+                                        .background(Circle().fill(hero.insetFill))
                                 }
                                 .buttonStyle(.plain)
                                 .help(L("复制本机 IP 地址", "Copy local IP address"))
@@ -133,14 +136,14 @@ private struct DashboardHeroCard: View {
                     if let snapshot = system.snapshot {
                         Text("\(snapshot.software.computerName) · \(snapshot.hardware.chip) · \(snapshot.hardware.modelName)")
                             .font(.system(size: 12.5, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.62))
+                            .foregroundStyle(hero.secondaryText)
                             .lineLimit(1)
                     } else {
                         HStack(spacing: 7) {
-                            ProgressView().controlSize(.small).tint(.white)
+                            ProgressView().controlSize(.small).tint(hero.accent)
                             Text(L("正在读取硬件与网络信息…", "Reading hardware and network information…"))
                                 .font(.system(size: 12.5, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(0.62))
+                                .foregroundStyle(hero.secondaryText)
                         }
                     }
 
@@ -172,10 +175,10 @@ private struct DashboardHeroCard: View {
                 Image(systemName: symbol).font(.system(size: 9.5, weight: .semibold))
                 Text(label).font(.system(size: 10.5, weight: .medium))
             }
-            .foregroundStyle(Color.white.opacity(0.50))
+            .foregroundStyle(hero.tertiaryText)
             Text(value)
                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                .foregroundStyle(Color.white.opacity(0.95))
+                .foregroundStyle(hero.primaryText)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .minimumScaleFactor(0.8)
@@ -185,7 +188,7 @@ private struct DashboardHeroCard: View {
 
     private var heroDivider: some View {
         Rectangle()
-            .fill(Color.white.opacity(0.12))
+            .fill(hero.divider)
             .frame(width: 1, height: 32)
             .padding(.horizontal, 14)
     }

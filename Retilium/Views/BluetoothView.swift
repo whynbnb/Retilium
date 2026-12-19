@@ -3,11 +3,14 @@ import AppKit
 
 struct BluetoothView: View {
     @Environment(BluetoothScanner.self) private var bluetooth
+    @Environment(\.colorScheme) private var colorScheme
     @State private var hideUnnamed = false
     @State private var onlyConnectable = false
     @State private var selectedDeviceID: UUID?
     @State private var isInspectorPresented = false
     @AppStorage("settings.viewMode.bluetooth") private var viewModeRaw = CollectionViewMode.card.rawValue
+
+    private var hero: HeroPalette { HeroPalette(isDark: colorScheme == .dark) }
 
     private var viewModeBinding: Binding<CollectionViewMode> {
         Binding(
@@ -153,16 +156,16 @@ struct BluetoothView: View {
         return HeroCard(padding: 22) {
             VStack(alignment: .leading, spacing: 9) {
                     HStack(spacing: 7) {
-                        LiveWaveIndicator(tint: Theme.accentBright)
+                        LiveWaveIndicator(tint: hero.accent)
                         Text(bluetooth.isScanning ? L("实时监听中", "Listening Live") : L("已暂停监听", "Listening Paused"))
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Theme.accentBright)
+                            .foregroundStyle(hero.accent)
                         Spacer(minLength: 8)
                         if let started = bluetooth.scanStartedAt, bluetooth.isScanning {
                             TimelineView(.periodic(from: .now, by: 1)) { context in
                                 Text(L("已监听 \(formatElapsed(context.date.timeIntervalSince(started)))", "Listening \(formatElapsed(context.date.timeIntervalSince(started)))"))
                                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(Color.white.opacity(0.55))
+                                    .foregroundStyle(hero.tertiaryText)
                             }
                         }
                     }
@@ -171,34 +174,34 @@ struct BluetoothView: View {
                         Text(verbatim: "\(bluetooth.devices.count)")
                             .font(.display(36, .bold))
                             .monospacedDigit()
-                            .foregroundStyle(.white)
+                            .foregroundStyle(hero.primaryText)
                         Text(L("台 BLE 设备", "BLE devices"))
                             .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.68))
+                            .foregroundStyle(hero.secondaryText)
                     }
 
                     if let strongest {
                         HStack(spacing: 7) {
-                            SignalBarsView(rssi: strongest.rssi, bluetooth: true, tint: Theme.accentBright)
+                            SignalBarsView(rssi: strongest.rssi, bluetooth: true, tint: hero.accent)
                             Text(L("最强信号：\(strongest.displayName) · \(strongest.rssi) dBm", "Strongest: \(strongest.displayName) · \(strongest.rssi) dBm"))
                                 .font(.system(size: 12.5, weight: .semibold))
-                                .foregroundStyle(Color.white.opacity(0.88))
+                                .foregroundStyle(hero.primaryText.opacity(0.9))
                                 .lineLimit(1)
                         }
                     } else {
                         Text(L("正在等待附近设备发出广播…", "Waiting for nearby devices to advertise…"))
                             .font(.system(size: 12.5, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.68))
+                            .foregroundStyle(hero.secondaryText)
                     }
 
                     HStack(spacing: 7) {
-                        TagView(text: L("有名称 \(namedCount)", "Named \(namedCount)"), color: .white, icon: "tag.fill")
-                        TagView(text: L("可连接 \(connectableCount)", "Connectable \(connectableCount)"), color: .white, icon: "link")
-                        TagView(text: L("含厂商数据 \(manufacturerCount)", "With Vendor Data \(manufacturerCount)"), color: .white, icon: "building.2.fill")
+                        TagView(text: L("有名称 \(namedCount)", "Named \(namedCount)"), color: hero.tagColor, icon: "tag.fill")
+                        TagView(text: L("可连接 \(connectableCount)", "Connectable \(connectableCount)"), color: hero.tagColor, icon: "link")
+                        TagView(text: L("含厂商数据 \(manufacturerCount)", "With Vendor Data \(manufacturerCount)"), color: hero.tagColor, icon: "building.2.fill")
                         if bluetooth.totalAdvertisements > 0 {
                             Text(L("累计 \(bluetooth.totalAdvertisements) 次广播", "\(bluetooth.totalAdvertisements) advertisements"))
                                 .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(Color.white.opacity(0.48))
+                                .foregroundStyle(hero.faintText)
                                 .lineLimit(1)
                         }
                     }
@@ -212,22 +215,22 @@ struct BluetoothView: View {
         return HeroCard(padding: 22) {
             HStack(spacing: 20) {
                 ZStack {
-                    Circle().fill(Color.white.opacity(0.08)).frame(width: 90, height: 90)
+                    Circle().fill(hero.insetFill).frame(width: 90, height: 90)
                     if availability == .unknown || availability == .resetting {
-                        ProgressView().controlSize(.regular).tint(.white)
+                        ProgressView().controlSize(.regular).tint(hero.accent)
                     } else {
                         Image(systemName: availability.symbolName)
                             .font(.system(size: 32, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.8))
+                            .foregroundStyle(hero.secondaryText)
                     }
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(availability.title)
                         .font(.display(23, .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(hero.primaryText)
                     Text(availability.detail)
                         .font(.system(size: 12.5))
-                        .foregroundStyle(Color.white.opacity(0.68))
+                        .foregroundStyle(hero.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 9) {
                         switch availability {
@@ -248,7 +251,7 @@ struct BluetoothView: View {
                         case .unknown, .resetting:
                             Text(L("系统蓝牙服务就绪后会自动开始扫描", "Scanning starts automatically once the Bluetooth service is ready"))
                                 .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(0.55))
+                                .foregroundStyle(hero.faintText)
                         default:
                             EmptyView()
                         }

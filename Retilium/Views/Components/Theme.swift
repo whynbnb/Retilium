@@ -60,23 +60,66 @@ struct GlassCard<Content: View>: View {
     }
 }
 
-/// Quiet, solid dark panel used for the primary status readout on each page.
+/// Semantic palette for content rendered inside a `HeroCard`. Hero cards keep their deep
+/// slate surface in dark appearance and switch to a calm, light mint-tinted panel in light
+/// appearance so they no longer read as a black block on a light page.
+struct HeroPalette {
+    let isDark: Bool
+
+    private static let lightInk = Color(red: 0.07, green: 0.11, blue: 0.13)
+    private static let lightTint = Color(red: 0.06, green: 0.50, blue: 0.47)
+
+    var background: Color {
+        isDark ? Color(red: 0.11, green: 0.12, blue: 0.14) : Color(red: 0.918, green: 0.953, blue: 0.949)
+    }
+    var border: Color {
+        isDark ? Color.white.opacity(0.08) : Self.lightTint.opacity(0.22)
+    }
+    var primaryText: Color { isDark ? .white : Self.lightInk }
+    var secondaryText: Color { isDark ? Color.white.opacity(0.68) : Self.lightInk.opacity(0.66) }
+    var tertiaryText: Color { isDark ? Color.white.opacity(0.52) : Self.lightInk.opacity(0.54) }
+    var faintText: Color { isDark ? Color.white.opacity(0.46) : Self.lightInk.opacity(0.46) }
+    var accent: Color { isDark ? Theme.accentBright : Self.lightTint }
+    var insetFill: Color { isDark ? Color.white.opacity(0.08) : Color.white.opacity(0.74) }
+    var insetStroke: Color { isDark ? Color.white.opacity(0.12) : Self.lightTint.opacity(0.16) }
+    var softFill: Color { isDark ? Color.white.opacity(0.06) : Color.white.opacity(0.58) }
+    var track: Color { isDark ? Color.white.opacity(0.14) : Self.lightTint.opacity(0.16) }
+    var divider: Color { isDark ? Color.white.opacity(0.12) : Self.lightInk.opacity(0.11) }
+    var tagColor: Color { isDark ? .white : Self.lightInk.opacity(0.74) }
+}
+
+private struct HeroPaletteKey: EnvironmentKey {
+    static let defaultValue = HeroPalette(isDark: true)
+}
+
+extension EnvironmentValues {
+    var heroPalette: HeroPalette {
+        get { self[HeroPaletteKey.self] }
+        set { self[HeroPaletteKey.self] = newValue }
+    }
+}
+
+/// Quiet, solid panel used for the primary status readout on each page.
+/// It adapts to the appearance: deep slate in dark mode, soft mint-tinted light surface in light mode.
 struct HeroCard<Content: View>: View {
     var padding: CGFloat = 22
     var radius: CGFloat = 14
     @ViewBuilder var content: Content
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let palette = HeroPalette(isDark: colorScheme == .dark)
         content
             .padding(padding)
             .background {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(Color(red: 0.11, green: 0.12, blue: 0.14))
+                    .fill(palette.background)
             }
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                    .strokeBorder(palette.border, lineWidth: 1)
             }
+            .environment(\.heroPalette, palette)
     }
 }
 
@@ -127,20 +170,55 @@ struct HeroButtonStyle: ButtonStyle {
     var filled: Bool = true
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(filled ? Color(red: 0.07, green: 0.16, blue: 0.19) : Color.white)
-            .padding(.horizontal, 13)
-            .padding(.vertical, 8)
-            .background {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(filled ? Color.white.opacity(configuration.isPressed ? 0.78 : 0.94) : Color.white.opacity(configuration.isPressed ? 0.22 : 0.12))
+        HeroButtonBody(configuration: configuration, filled: filled)
+    }
+
+    private struct HeroButtonBody: View {
+        let configuration: ButtonStyleConfiguration
+        let filled: Bool
+        @Environment(\.heroPalette) private var palette
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(foreground)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 8)
+                .background {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(background)
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(stroke, lineWidth: 1)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+
+        private var foreground: Color {
+            if filled {
+                return palette.isDark ? Color(red: 0.07, green: 0.16, blue: 0.19) : .white
             }
-            .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color.white.opacity(filled ? 0 : 0.20), lineWidth: 1)
+            return palette.isDark ? .white : palette.primaryText
+        }
+
+        private var background: Color {
+            if filled {
+                return palette.isDark
+                    ? Color.white.opacity(configuration.isPressed ? 0.78 : 0.94)
+                    : Theme.accent.opacity(configuration.isPressed ? 0.80 : 1)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            return palette.isDark
+                ? Color.white.opacity(configuration.isPressed ? 0.22 : 0.12)
+                : Theme.accent.opacity(configuration.isPressed ? 0.20 : 0.12)
+        }
+
+        private var stroke: Color {
+            if palette.isDark {
+                return Color.white.opacity(filled ? 0 : 0.20)
+            }
+            return filled ? Color.clear : Theme.accent.opacity(0.30)
+        }
     }
 }
 

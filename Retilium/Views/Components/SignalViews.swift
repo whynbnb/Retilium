@@ -43,22 +43,16 @@ struct SignalGaugeView: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke((onDark ? Color.white : Color.primary).opacity(0.12), lineWidth: 9)
+                .stroke((onDark ? Color.white : Color.primary).opacity(0.12), lineWidth: 8)
             Circle()
                 .trim(from: 0, to: score)
-                .stroke(
-                    AngularGradient(colors: [tint.opacity(0.55), tint, Theme.accentBright], center: .center, startAngle: .degrees(0), endAngle: .degrees(360 * score)),
-                    style: StrokeStyle(lineWidth: 9, lineCap: .round)
-                )
+                .stroke(tint, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .shadow(color: tint.opacity(0.5), radius: 8)
-                .animation(.easeOut(duration: 0.45), value: score)
             VStack(spacing: 1) {
                 Text("\(rssi)")
-                    .font(.rounded(size * 0.27, .bold))
+                    .font(.display(size * 0.27, .bold))
                     .monospacedDigit()
                     .foregroundStyle(onDark ? .white : .primary)
-                    .contentTransition(.numericText())
                 Text("dBm")
                     .font(.system(size: size * 0.085, weight: .semibold))
                     .foregroundStyle((onDark ? Color.white : Color.primary).opacity(0.55))
@@ -128,20 +122,12 @@ struct RSSISparkline: View {
                         area.addLine(to: CGPoint(x: size.width - inset, y: size.height))
                         area.addLine(to: CGPoint(x: inset, y: size.height))
                         area.closeSubpath()
-                        context.fill(
-                            area,
-                            with: .linearGradient(
-                                Gradient(colors: [tint.opacity(0.30), tint.opacity(0.0)]),
-                                startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 0, y: size.height)
-                            )
-                        )
+                        context.fill(area, with: .color(tint.opacity(0.12)))
                     }
-                    context.stroke(line, with: .color(tint), style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                    context.stroke(line, with: .color(tint), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 }
 
                 let lastPoint = point(at: count - 1)
-                let halo = Path(ellipseIn: CGRect(x: lastPoint.x - 5.5, y: lastPoint.y - 5.5, width: 11, height: 11))
-                context.fill(halo, with: .color(tint.opacity(0.28)))
                 let dot = Path(ellipseIn: CGRect(x: lastPoint.x - 3, y: lastPoint.y - 3, width: 6, height: 6))
                 context.fill(dot, with: .color(onDark ? .white : tint))
             }
@@ -154,15 +140,21 @@ struct RSSISparkline: View {
     }
 }
 
-/// Animated radar sweep used while scanning and as a decorative brand element on dark hero cards.
+/// Lightweight radar sweep shown only while an active scan is running.
 struct RadarSweepView: View {
     var tint: Color = Theme.accentBright
     var showsNodes: Bool = true
     var opacity: Double = 1
     var period: Double = 3.2
 
+    private static let nodes: [(angle: Double, fraction: Double, size: CGFloat)] = [
+        (0.62, 0.54, 3.6), (1.35, 0.82, 2.8), (2.25, 0.44, 3.2),
+        (2.95, 0.86, 3.8), (3.75, 0.66, 2.8), (4.72, 0.80, 3.0),
+        (5.45, 0.50, 2.6)
+    ]
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: false)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
             Canvas { context, size in
                 let center = CGPoint(x: size.width / 2, y: size.height / 2)
@@ -170,11 +162,10 @@ struct RadarSweepView: View {
                 guard radius > 8 else { return }
                 context.opacity = opacity
 
-                // Static rings and cross hairs.
                 for (index, fraction) in [0.34, 0.62, 0.9].enumerated() {
                     let r = radius * fraction
                     let rect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
-                    context.stroke(Path(ellipseIn: rect), with: .color(.white.opacity([0.16, 0.10, 0.07][index])), lineWidth: 1.2)
+                    context.stroke(Path(ellipseIn: rect), with: .color(.white.opacity([0.16, 0.10, 0.07][index])), lineWidth: 1)
                 }
                 var cross = Path()
                 cross.move(to: CGPoint(x: center.x - radius, y: center.y))
@@ -183,10 +174,10 @@ struct RadarSweepView: View {
                 cross.addLine(to: CGPoint(x: center.x, y: center.y + radius))
                 context.stroke(cross, with: .color(.white.opacity(0.07)), lineWidth: 1)
 
-                // Sweep wedge.
+                // Sweep wedge: a handful of flat segments instead of a per-frame glow.
                 let sweep = (time.truncatingRemainder(dividingBy: period) / period) * .pi * 2
                 let sweepWidth: Double = 0.95
-                let segments = 26
+                let segments = 8
                 for i in 0..<segments {
                     let t0 = Double(i) / Double(segments)
                     let t1 = Double(i + 1) / Double(segments)
@@ -196,58 +187,37 @@ struct RadarSweepView: View {
                     wedge.move(to: center)
                     wedge.addArc(center: center, radius: radius * 0.9, startAngle: .radians(a0), endAngle: .radians(a1), clockwise: false)
                     wedge.closeSubpath()
-                    context.fill(wedge, with: .color(tint.opacity(0.02 + 0.26 * pow(t0, 2.4))))
+                    context.fill(wedge, with: .color(tint.opacity(0.03 + 0.20 * t0 * t0)))
                 }
                 var edge = Path()
                 edge.move(to: center)
                 edge.addLine(to: CGPoint(x: center.x + cos(sweep) * radius * 0.9, y: center.y + sin(sweep) * radius * 0.9))
-                context.stroke(edge, with: .color(tint.opacity(0.55)), lineWidth: 1.6)
+                context.stroke(edge, with: .color(tint.opacity(0.55)), lineWidth: 1.5)
 
                 if showsNodes {
-                    let nodes: [(angle: Double, fraction: Double, size: CGFloat, glow: Bool)] = [
-                        (0.62, 0.54, 4.0, true), (1.35, 0.82, 3.0, false), (2.25, 0.44, 3.6, false),
-                        (2.95, 0.86, 4.4, true), (3.75, 0.66, 3.0, false), (4.72, 0.80, 3.4, false),
-                        (5.45, 0.50, 2.8, false)
-                    ]
-                    for (index, node) in nodes.enumerated() {
+                    for node in Self.nodes {
                         let x = center.x + cos(node.angle) * radius * node.fraction
                         let y = center.y + sin(node.angle) * radius * node.fraction
-                        let pulse = 0.65 + 0.35 * sin(time * 2.1 + Double(index) * 1.37)
-                        if node.glow {
-                            let halo = radius * 0.075 * (0.8 + 0.3 * pulse)
-                            context.fill(Path(ellipseIn: CGRect(x: x - halo, y: y - halo, width: halo * 2, height: halo * 2)), with: .color(tint.opacity(0.14 * pulse)))
-                        }
-                        context.fill(Path(ellipseIn: CGRect(x: x - node.size, y: y - node.size, width: node.size * 2, height: node.size * 2)), with: .color(node.glow ? .white.opacity(0.95) : tint.opacity(0.55 + 0.35 * pulse)))
+                        context.fill(
+                            Path(ellipseIn: CGRect(x: x - node.size, y: y - node.size, width: node.size * 2, height: node.size * 2)),
+                            with: .color(tint.opacity(0.7))
+                        )
                     }
                 }
 
-                // Center beacon.
-                let pulse = 0.5 + 0.5 * sin(time * 2.6)
-                let ringRadius = radius * (0.10 + 0.05 * pulse)
-                context.stroke(Path(ellipseIn: CGRect(x: center.x - ringRadius, y: center.y - ringRadius, width: ringRadius * 2, height: ringRadius * 2)), with: .color(tint.opacity(0.35 + 0.25 * pulse)), lineWidth: 1.4)
-                context.fill(Path(ellipseIn: CGRect(x: center.x - 3.5, y: center.y - 3.5, width: 7, height: 7)), with: .color(.white))
+                context.fill(Path(ellipseIn: CGRect(x: center.x - 3, y: center.y - 3, width: 6, height: 6)), with: .color(tint.opacity(0.95)))
             }
         }
     }
 }
 
-/// Compact animated equalizer used as a "live" indicator in headers and cards.
+/// Static status dot used in headers/rows. No continuous animation.
 struct LiveWaveIndicator: View {
     var tint: Color = Theme.accent
-    @State private var animating = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 18.0)) { timeline in
-            let time = timeline.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .center, spacing: 2.2) {
-                ForEach(0..<4, id: \.self) { index in
-                    let phase = time * 5.2 + Double(index) * 1.15
-                    let height = animating ? 4 + 8 * abs(sin(phase)) : 5
-                    Capsule().fill(tint).frame(width: 2.6, height: height)
-                }
-            }
-            .frame(width: 18, height: 14)
-        }
-        .onAppear { animating = true }
+        Circle()
+            .fill(tint)
+            .frame(width: 6, height: 6)
     }
 }

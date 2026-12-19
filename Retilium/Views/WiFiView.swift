@@ -100,8 +100,8 @@ struct WiFiView: View {
                 .fixedSize()
         }
         .padding(13)
-        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(tint.opacity(0.09)))
-        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(tint.opacity(0.20), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tint.opacity(0.09)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(tint.opacity(0.20), lineWidth: 1))
     }
 
     // MARK: Current connection hero
@@ -137,7 +137,7 @@ struct WiFiView: View {
     }
 
     private func wifiOffHero(_ current: WiFiCurrent) -> some View {
-        HeroCard(gradient: Theme.wifiGradient, padding: 24) {
+        HeroCard(padding: 22) {
             HStack(spacing: 20) {
                 ZStack {
                     Circle().fill(Color.white.opacity(0.08)).frame(width: 92, height: 92)
@@ -146,7 +146,7 @@ struct WiFiView: View {
                         .foregroundStyle(Color.white.opacity(0.75))
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Wi-Fi 已关闭").font(.rounded(23, .bold)).foregroundStyle(.white)
+                    Text("Wi-Fi 已关闭").font(.display(23, .bold)).foregroundStyle(.white)
                     Text("无线网卡 \(current.interfaceName) 当前处于关闭状态。打开 Wi-Fi 后即可查看实时信号、信道与附近网络。")
                         .font(.system(size: 12.5))
                         .foregroundStyle(Color.white.opacity(0.68))
@@ -165,7 +165,7 @@ struct WiFiView: View {
     }
 
     private func wifiDisconnectedHero(_ current: WiFiCurrent) -> some View {
-        HeroCard(gradient: Theme.wifiGradient, padding: 24) {
+        HeroCard(padding: 22) {
             HStack(spacing: 20) {
                 ZStack {
                     Circle().fill(Color.white.opacity(0.08)).frame(width: 92, height: 92)
@@ -174,7 +174,7 @@ struct WiFiView: View {
                         .foregroundStyle(Color.white.opacity(0.75))
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Wi-Fi 未连接").font(.rounded(23, .bold)).foregroundStyle(.white)
+                    Text("Wi-Fi 未连接").font(.display(23, .bold)).foregroundStyle(.white)
                     Text("无线网卡 \(current.interfaceName) 已开启，但当前没有关联到任何网络。点击右上角“扫描附近网络”查看周围信号。")
                         .font(.system(size: 12.5))
                         .foregroundStyle(Color.white.opacity(0.68))
@@ -216,7 +216,7 @@ struct WiFiView: View {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {
-                        Text("附近网络").font(.rounded(18, .bold))
+                        Text("附近网络").font(.display(18, .bold))
                         if !model.nearby.isEmpty {
                             Text("\(filteredNearby.count)")
                                 .font(.system(size: 11, weight: .bold, design: .rounded))
@@ -322,7 +322,7 @@ private struct WifiCurrentHero: View {
     let requestPermission: () -> Void
 
     var body: some View {
-        HeroCard(gradient: Theme.wifiGradient, padding: 24) {
+        HeroCard(padding: 22) {
             VStack(alignment: .leading, spacing: 15) {
                 HStack(alignment: .center, spacing: 22) {
                     SignalGaugeView(rssi: current.rssi, size: 138)
@@ -334,7 +334,7 @@ private struct WifiCurrentHero: View {
                         }
                         if let ssid = current.ssid, !ssid.isEmpty {
                             Text(ssid)
-                                .font(.rounded(28, .bold))
+                                .font(.display(28, .bold))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
@@ -342,7 +342,7 @@ private struct WifiCurrentHero: View {
                             HStack(spacing: 9) {
                                 Image(systemName: "lock.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.white.opacity(0.6))
                                 Text("网络名称受位置权限保护")
-                                    .font(.rounded(21, .bold))
+                                    .font(.display(21, .bold))
                                     .foregroundStyle(.white)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.75)
@@ -397,8 +397,8 @@ private struct WifiCurrentHero: View {
                 }
                 .padding(.horizontal, 13)
                 .padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.white.opacity(0.065)))
-                .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.065)))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
             }
         }
     }
@@ -416,7 +416,7 @@ private struct WifiCurrentHero: View {
             metric(label: "协商速率", value: current.transmitRate > 0 ? "\(Int(current.transmitRate.rounded())) Mbps" : "—", symbol: "speedometer")
         }
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.white.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.06)))
     }
 
     private var snrText: String {
@@ -460,7 +460,7 @@ private struct WiFiNetworkCard: View {
     private var score: Double { min(max(SignalQuality.score(forRSSI: network.rssi), 0.03), 1) }
 
     var body: some View {
-        GlassCard(padding: 14, radius: 17) {
+        GlassCard(padding: 14, radius: 12) {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(alignment: .center, spacing: 10) {
                     ZStack {
@@ -504,7 +504,7 @@ private struct WiFiNetworkCard: View {
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.primary.opacity(0.07))
                         Capsule()
-                            .fill(LinearGradient(colors: [color.opacity(0.55), color], startPoint: .leading, endPoint: .trailing))
+                            .fill(color)
                             .frame(width: max(5, proxy.size.width * score))
                     }
                 }
@@ -526,7 +526,7 @@ private struct WiFiNetworkCard: View {
             }
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 17, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(color.opacity(hovering ? 0.35 : 0), lineWidth: 1)
         }
         .onHover { hovering = $0 }

@@ -88,7 +88,7 @@ struct SystemInfoView: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .center, spacing: 18) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(Color.white.opacity(0.10))
                             .frame(width: 66, height: 66)
                         Image(systemName: "cpu")
@@ -104,7 +104,7 @@ struct SystemInfoView: View {
                                 .foregroundStyle(Theme.accentBright)
                         }
                         Text("\(hw.chip) · \(hw.modelName)")
-                            .font(.rounded(28, .bold))
+                            .font(.display(28, .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
@@ -140,7 +140,7 @@ struct SystemInfoView: View {
                         ZStack(alignment: .leading) {
                             Capsule().fill(Color.white.opacity(0.13))
                             Capsule()
-                                .fill(LinearGradient(colors: [Theme.accentBright, Theme.blue], startPoint: .leading, endPoint: .trailing))
+                                .fill(Theme.accent)
                                 .frame(width: max(10, proxy.size.width * usedFraction))
                         }
                     }
@@ -148,7 +148,7 @@ struct SystemInfoView: View {
                 }
                 .padding(.horizontal, 13)
                 .padding(.vertical, 11)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.06)))
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.06)))
             }
         }
     }
@@ -160,7 +160,7 @@ struct SystemInfoView: View {
                 .foregroundStyle(Color.white.opacity(0.5))
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(value)
-                    .font(.rounded(23, .bold))
+                    .font(.display(23, .bold))
                     .monospacedDigit()
                     .foregroundStyle(.white)
                     .lineLimit(1)
@@ -187,7 +187,7 @@ struct SystemInfoView: View {
         let hw = snapshot.hardware
         let sw = snapshot.software
         return HStack(alignment: .top, spacing: 16) {
-            GlassCard(padding: 18, radius: 19) {
+            GlassCard(padding: 18, radius: 12) {
                 VStack(alignment: .leading, spacing: 13) {
                     cardHeader(symbol: "cpu", tint: Theme.accent, title: "硬件详情", subtitle: "Apple Silicon 片上系统")
                     VStack(spacing: 9) {
@@ -216,7 +216,7 @@ struct SystemInfoView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            GlassCard(padding: 18, radius: 19) {
+            GlassCard(padding: 18, radius: 12) {
                 VStack(alignment: .leading, spacing: 13) {
                     cardHeader(symbol: "gearshape", tint: Theme.blue, title: "软件详情", subtitle: "macOS 与运行环境")
                     VStack(spacing: 9) {
@@ -268,7 +268,7 @@ struct SystemInfoView: View {
     // MARK: Network interfaces
 
     private func networkCard(_ network: NetworkSnapshot) -> some View {
-        GlassCard(padding: 18, radius: 19) {
+        GlassCard(padding: 18, radius: 12) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
                     cardHeader(symbol: "network", tint: Theme.violet, title: "网络接口", subtitle: "接口、地址、网关与 DNS")
@@ -389,11 +389,11 @@ struct SystemInfoView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background {
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(isPrimary ? Theme.accent.opacity(0.055) : Color.primary.opacity(0.028))
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(isPrimary ? Theme.accent.opacity(0.18) : Color.primary.opacity(0.05), lineWidth: 1)
         }
     }

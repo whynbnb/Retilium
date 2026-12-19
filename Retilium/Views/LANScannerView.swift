@@ -146,7 +146,7 @@ struct LANScannerView: View {
                         .padding(.vertical, 6.5)
                         .background {
                             if selected {
-                                Capsule().fill(Theme.accentGradient)
+                                Capsule().fill(Theme.accent)
                             }
                         }
                         .contentShape(Capsule())
@@ -200,17 +200,17 @@ struct LANScannerView: View {
     }
 
     private var scanningHero: some View {
-        HeroCard(padding: 24) {
-            HStack(spacing: 26) {
+        HeroCard(padding: 22) {
+            HStack(spacing: 24) {
                 RadarSweepView(tint: Theme.accentBright, period: 2.4)
-                    .frame(width: 190, height: 190)
+                    .frame(width: 150, height: 150)
                 VStack(alignment: .leading, spacing: 11) {
                     HStack(spacing: 7) {
                         LiveWaveIndicator(tint: Theme.accentBright)
                         Text("正在扫描局域网").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accentBright)
                     }
                     Text(model.selectedInterface.map { "\($0.title) · \($0.network.networkString)/\($0.network.prefixLength)" } ?? "局域网")
-                        .font(.rounded(25, .bold))
+                        .font(.display(25, .bold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -224,14 +224,13 @@ struct LANScannerView: View {
                             ZStack(alignment: .leading) {
                                 Capsule().fill(Color.white.opacity(0.14))
                                 Capsule()
-                                    .fill(LinearGradient(colors: [Theme.accentBright, Theme.blue], startPoint: .leading, endPoint: .trailing))
+                                    .fill(Theme.accentBright)
                                     .frame(width: max(8, proxy.size.width * min(max(model.progress, 0.02), 1)))
-                                    .animation(.easeOut(duration: 0.25), value: model.progress)
                             }
                         }
                         .frame(height: 8)
                         Text("\(Int(model.progress * 100))%")
-                            .font(.rounded(17, .bold))
+                            .font(.display(17, .bold))
                             .monospacedDigit()
                             .foregroundStyle(.white)
                             .frame(width: 52, alignment: .trailing)
@@ -258,7 +257,7 @@ struct LANScannerView: View {
     }
 
     private func explainerCard(symbol: String, tint: Color, title: String, detail: String) -> some View {
-        GlassCard(padding: 15, radius: 17) {
+        GlassCard(padding: 15, radius: 12) {
             VStack(alignment: .leading, spacing: 8) {
                 IconBubble(symbol: symbol, tint: tint, size: 32)
                 Text(title).font(.system(size: 13, weight: .semibold))
@@ -269,7 +268,7 @@ struct LANScannerView: View {
     }
 
     private var summaryStrip: some View {
-        GlassCard(padding: 13, radius: 18) {
+        GlassCard(padding: 13, radius: 12) {
             HStack(spacing: 10) {
                 summaryTile(symbol: "point.3.connected.trianglepath.dotted", tint: Theme.accent, label: "设备", value: "\(model.devices.count)", unit: "台")
                 summaryDivider
@@ -293,7 +292,7 @@ struct LANScannerView: View {
                     .minimumScaleFactor(0.8)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(value)
-                        .font(.rounded(17, .bold))
+                        .font(.display(17, .bold))
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
@@ -329,8 +328,8 @@ struct LANScannerView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.accent.opacity(0.08)))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.accent.opacity(0.18), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.accent.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.accent.opacity(0.18), lineWidth: 1))
     }
 
     private var filterBar: some View {
@@ -463,7 +462,7 @@ struct LANDeviceCard: View {
 
     var body: some View {
         Button(action: action) {
-            GlassCard(padding: 15, radius: 18) {
+            GlassCard(padding: 15, radius: 12) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .center, spacing: 10) {
                         IconBubble(symbol: device.kind.symbolName, tint: tint, size: 38)
@@ -481,6 +480,8 @@ struct LANDeviceCard: View {
                                 Text(device.ip)
                                     .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(Theme.accent)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                                 if let hostname = device.hostname, hostname.lowercased() != device.displayName.lowercased() {
                                     Text("· \(hostname)")
                                         .font(.system(size: 11))
@@ -577,7 +578,7 @@ struct LANDeviceCard: View {
                 .frame(maxWidth: .infinity, minHeight: 122, alignment: .topLeading)
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(isSelected ? Theme.accent.opacity(0.85) : Theme.accent.opacity(hovering ? 0.28 : 0), lineWidth: isSelected ? 1.5 : 1)
             }
         }

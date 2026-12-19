@@ -105,7 +105,7 @@ struct LocalPortsView: View {
             .padding(.vertical, 6)
             .background {
                 if active {
-                    Capsule().fill(LinearGradient(colors: [tint, tint.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    Capsule().fill(tint)
                 }
             }
             .contentShape(Capsule())
@@ -116,7 +116,7 @@ struct LocalPortsView: View {
     // MARK: Summary
 
     private var statsStrip: some View {
-        GlassCard(padding: 13, radius: 18) {
+        GlassCard(padding: 13, radius: 12) {
             HStack(spacing: 10) {
                 statTile(symbol: "list.bullet.rectangle.portrait", tint: Theme.accent, label: "全部条目", value: "\(model.entries.count)")
                 statDivider
@@ -146,7 +146,7 @@ struct LocalPortsView: View {
             IconBubble(symbol: symbol, tint: tint, size: 31)
             VStack(alignment: .leading, spacing: 1) {
                 Text(label).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary)
-                Text(value).font(.rounded(17, .bold)).monospacedDigit()
+                Text(value).font(.display(17, .bold)).monospacedDigit()
             }
             Spacer(minLength: 2)
         }
@@ -195,7 +195,7 @@ struct LocalPortsView: View {
                             .padding(.vertical, 6)
                             .background {
                                 if active {
-                                    Capsule().fill(filter == .udp ? AnyShapeStyle(Theme.amber) : (filter == .tcp ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Theme.accentGradient)))
+                                    Capsule().fill(filter == .udp ? Theme.amber : Theme.accent)
                                 }
                             }
                             .contentShape(Capsule())
@@ -217,7 +217,7 @@ struct LocalPortsView: View {
     // MARK: Table
 
     private var tableCard: some View {
-        GlassCard(padding: 0, radius: 18) {
+        GlassCard(padding: 0, radius: 12) {
             VStack(spacing: 0) {
                 tableHeader
                 Divider().opacity(0.6)
@@ -238,7 +238,7 @@ struct LocalPortsView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .frame(maxHeight: .infinity)
     }
@@ -392,10 +392,10 @@ private struct PortRowView: View {
 
     @ViewBuilder
     private var processIcon: some View {
-        if let app = NSRunningApplication(processIdentifier: entry.pid), let icon = app.icon {
+        if let icon = ProcessIconCache.icon(for: entry.pid) {
             Image(nsImage: icon)
                 .resizable()
-                .interpolation(.high)
+                .interpolation(.medium)
                 .frame(width: 20, height: 20)
         } else {
             Image(systemName: entry.pid < 500 ? "gearshape.2.fill" : "terminal.fill")
@@ -404,5 +404,24 @@ private struct PortRowView: View {
                 .frame(width: 20, height: 20)
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(tint.opacity(0.12)))
         }
+    }
+}
+
+/// Caches `NSRunningApplication` icon lookups per PID. Looking the application up on every
+/// body evaluation made scrolling the port table noticeably slow.
+@MainActor
+private enum ProcessIconCache {
+    private static var icons: [Int32: NSImage] = [:]
+    private static var missing: Set<Int32> = []
+
+    static func icon(for pid: Int32) -> NSImage? {
+        if let cached = icons[pid] { return cached }
+        if missing.contains(pid) { return nil }
+        if let app = NSRunningApplication(processIdentifier: pid), let icon = app.icon {
+            icons[pid] = icon
+            return icon
+        }
+        missing.insert(pid)
+        return nil
     }
 }

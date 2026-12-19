@@ -76,11 +76,8 @@ struct BluetoothView: View {
         let manufacturerCount = bluetooth.devices.filter { $0.manufacturerID != nil }.count
         let strongest = bluetooth.devices.first
 
-        return HeroCard(gradient: Theme.bleGradient, padding: 24) {
-            HStack(spacing: 22) {
-                RadarSweepView(tint: Color(red: 0.72, green: 0.70, blue: 1.0), period: 2.3)
-                    .frame(width: 160, height: 160)
-                VStack(alignment: .leading, spacing: 9) {
+        return HeroCard(padding: 22) {
+            VStack(alignment: .leading, spacing: 9) {
                     HStack(spacing: 7) {
                         LiveWaveIndicator(tint: Theme.accentBright)
                         Text(bluetooth.isScanning ? "实时监听中" : "已暂停监听")
@@ -97,11 +94,10 @@ struct BluetoothView: View {
                     }
 
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("\(bluetooth.devices.count)")
-                            .font(.rounded(38, .bold))
+                        Text(verbatim: "\(bluetooth.devices.count)")
+                            .font(.display(36, .bold))
                             .monospacedDigit()
                             .foregroundStyle(.white)
-                            .contentTransition(.numericText())
                         Text("台 BLE 设备")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(Color.white.opacity(0.68))
@@ -132,15 +128,14 @@ struct BluetoothView: View {
                                 .lineLimit(1)
                         }
                     }
-                }
-                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     private var statusHero: some View {
         let availability = bluetooth.availability
-        return HeroCard(gradient: Theme.bleGradient, padding: 24) {
+        return HeroCard(padding: 22) {
             HStack(spacing: 20) {
                 ZStack {
                     Circle().fill(Color.white.opacity(0.08)).frame(width: 90, height: 90)
@@ -154,7 +149,7 @@ struct BluetoothView: View {
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(availability.title)
-                        .font(.rounded(23, .bold))
+                        .font(.display(23, .bold))
                         .foregroundStyle(.white)
                     Text(availability.detail)
                         .font(.system(size: 12.5))
@@ -198,7 +193,7 @@ struct BluetoothView: View {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {
-                        Text("附近设备").font(.rounded(18, .bold))
+                        Text("附近设备").font(.display(18, .bold))
                         Text("\(filteredDevices.count)")
                             .font(.system(size: 11, weight: .bold, design: .rounded))
                             .foregroundStyle(Theme.violet)
@@ -206,7 +201,7 @@ struct BluetoothView: View {
                             .padding(.vertical, 2)
                             .background(Capsule().fill(Theme.violet.opacity(0.13)))
                     }
-                    Text("按信号强度从强到弱实时排序 · 广播密集时列表约每 0.24 秒刷新一次")
+                    Text("按信号强度从强到弱排序 · 广播密集时列表约每 0.5 秒刷新一次")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
@@ -283,8 +278,8 @@ struct BluetoothView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Theme.violet.opacity(0.06)))
-        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Theme.violet.opacity(0.13), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.violet.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.violet.opacity(0.13), lineWidth: 1))
     }
 
     private func formatElapsed(_ interval: TimeInterval) -> String {
@@ -314,12 +309,12 @@ private struct BLEDeviceCard: View {
     }
 
     var body: some View {
-        GlassCard(padding: 14, radius: 17) {
+        GlassCard(padding: 14, radius: 12) {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(alignment: .center, spacing: 10) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .fill(LinearGradient(colors: [Theme.violet.opacity(0.20), Theme.blue.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(Theme.violet.opacity(0.12))
                             .frame(width: 38, height: 38)
                         Image(systemName: symbolName)
                             .font(.system(size: 15.5, weight: .semibold))
@@ -349,7 +344,7 @@ private struct BLEDeviceCard: View {
                     VStack(alignment: .trailing, spacing: 3) {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             Text("\(device.rssi)")
-                                .font(.rounded(20, .bold))
+                                .font(.display(20, .bold))
                                 .monospacedDigit()
                                 .foregroundStyle(color)
                             Text("dBm")
@@ -369,7 +364,7 @@ private struct BLEDeviceCard: View {
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.primary.opacity(0.07))
                         Capsule()
-                            .fill(LinearGradient(colors: [color.opacity(0.5), color], startPoint: .leading, endPoint: .trailing))
+                            .fill(color)
                             .frame(width: max(5, proxy.size.width * score))
                     }
                 }
@@ -409,16 +404,14 @@ private struct BLEDeviceCard: View {
                             .help("根据广播中的 TX Power 与当前 RSSI 进行对数路径损耗估算，实际距离受遮挡影响很大")
                     }
                     Spacer(minLength: 4)
-                    TimelineView(.periodic(from: .now, by: 2)) { context in
-                        Text(TimestampFormatter.relative(device.lastSeen, now: context.date))
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(TimestampFormatter.relative(device.lastSeen, now: Date()))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
                 }
             }
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 17, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Theme.violet.opacity(hovering ? 0.32 : 0), lineWidth: 1)
         }
         .onHover { hovering = $0 }

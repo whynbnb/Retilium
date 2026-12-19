@@ -50,6 +50,23 @@ struct WiFiCurrent: Equatable, Sendable {
     var snr: Int { rssi - noise }
     var isAssociated: Bool { ssid != nil || rssi != 0 }
     var hasName: Bool { !(ssid ?? "").isEmpty }
+
+    /// Ignores `timestamp` so unchanged readings from the periodic poll do not invalidate views.
+    static func == (lhs: WiFiCurrent, rhs: WiFiCurrent) -> Bool {
+        lhs.isPowerOn == rhs.isPowerOn
+            && lhs.interfaceName == rhs.interfaceName
+            && lhs.ssid == rhs.ssid
+            && lhs.bssid == rhs.bssid
+            && lhs.rssi == rhs.rssi
+            && lhs.noise == rhs.noise
+            && lhs.channelNumber == rhs.channelNumber
+            && lhs.band == rhs.band
+            && lhs.channelWidth == rhs.channelWidth
+            && lhs.phyMode == rhs.phyMode
+            && lhs.transmitRate == rhs.transmitRate
+            && lhs.security == rhs.security
+            && lhs.countryCode == rhs.countryCode
+    }
 }
 
 struct WiFiNetwork: Identifiable, Hashable, Sendable {

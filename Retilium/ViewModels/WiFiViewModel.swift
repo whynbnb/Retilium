@@ -53,26 +53,29 @@ final class WiFiViewModel {
         guard !isRefreshing else { return }
         isRefreshing = true
         let snapshot = await WiFiService.currentAsync()
-        locationStatus = locationManager.authorizationStatus
+        let status = locationManager.authorizationStatus
+        if status != locationStatus { locationStatus = status }
         isRefreshing = false
-        current = snapshot
+        // Only publish when something actually changed; otherwise the 1-second poll would
+        // invalidate every view observing this model and cause periodic scroll hitching.
+        if current != snapshot { current = snapshot }
         guard let snapshot, snapshot.isPowerOn, snapshot.isAssociated, snapshot.rssi < 0 else {
             if snapshot?.isPowerOn == false || snapshot?.isAssociated == false {
-                history = []
+                if !history.isEmpty { history = [] }
                 lastSampleAt = nil
                 lastBSSID = nil
             }
             return
         }
         if lastBSSID != snapshot.bssid {
-            history = []
+            if !history.isEmpty { history = [] }
             lastSampleAt = nil
             lastBSSID = snapshot.bssid
         }
         let now = Date()
         let shouldAppend = lastSampleAt == nil
             || history.last?.rssi != snapshot.rssi
-            || now.timeIntervalSince(lastSampleAt ?? .distantPast) >= 1.4
+            || now.timeIntervalSince(lastSampleAt ?? .distantPast) >= 2.0
         if shouldAppend {
             history.append(RSSISample(date: now, rssi: snapshot.rssi))
             if history.count > 48 { history.removeFirst(history.count - 48) }

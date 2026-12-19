@@ -15,7 +15,7 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: 18) {
                 PageHeader(
                     title: "网络概览",
-                    subtitle: "本机网络、局域网设备、端口与无线信号，一眼掌握。",
+                    subtitle: "本机网络状态、局域网设备、端口占用与无线信号概览。",
                     symbol: AppSection.dashboard.symbol
                 ) {
                     Button {
@@ -75,14 +75,8 @@ private struct DashboardHeroCard: View {
     private var isOnline: Bool { !(network?.activeInterfaces.isEmpty ?? true) }
 
     var body: some View {
-        HeroCard(padding: 24) {
-            ZStack(alignment: .trailing) {
-                RadarSweepView(tint: Theme.accentBright, opacity: 0.72, period: 5.2)
-                    .frame(width: 250, height: 250)
-                    .offset(x: 26, y: 0)
-                    .allowsHitTesting(false)
-
-                VStack(alignment: .leading, spacing: 13) {
+        HeroCard(padding: 22) {
+            VStack(alignment: .leading, spacing: 13) {
                     HStack(spacing: 8) {
                         HStack(spacing: 7) {
                             StatusDot(color: isOnline ? Theme.green : Color.white.opacity(0.45), pulsing: isOnline)
@@ -109,10 +103,9 @@ private struct DashboardHeroCard: View {
                             .foregroundStyle(Color.white.opacity(0.55))
                         HStack(alignment: .center, spacing: 10) {
                             Text(primary?.primaryIPv4?.addressString ?? "—")
-                                .font(.rounded(38, .bold))
+                                .font(.display(36, .bold))
                                 .monospacedDigit()
                                 .foregroundStyle(.white)
-                                .contentTransition(.numericText())
                             if let ip = primary?.primaryIPv4?.addressString {
                                 Button {
                                     copyToPasteboard(ip)
@@ -155,9 +148,8 @@ private struct DashboardHeroCard: View {
                         heroMetric(symbol: "wifi", label: "Wi-Fi", value: wifi.current?.ssid ?? (wifi.current?.isPowerOn == false ? "已关闭" : (wifi.isConnected ? "已连接" : "—")))
                     }
                     .padding(.top, 2)
-                }
-                .padding(.trailing, 130)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -204,7 +196,7 @@ private struct DashboardStatCard<Content: View>: View {
 
     var body: some View {
         Button(action: action) {
-            GlassCard(padding: 16, radius: 19) {
+            GlassCard(padding: 16, radius: 12) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 9) {
                         IconBubble(symbol: symbol, tint: tint, size: 29)
@@ -321,7 +313,7 @@ private struct DashboardLANCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 let hasData = lan.hasAutoScanned || lan.isScanning
                 Text(hasData ? "\(lan.devices.count)" : "未扫描")
-                    .font(.rounded(hasData ? 30 : 21, .bold))
+                    .font(.display(hasData ? 30 : 21, .bold))
                     .monospacedDigit()
                     .foregroundStyle(hasData ? Color.primary : Color.secondary)
                 if hasData {
@@ -415,7 +407,7 @@ private struct DashboardPortsCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 let hasData = ports.hasScanned || ports.isScanning
                 Text(hasData ? "\(ports.entries.count)" : "未读取")
-                    .font(.rounded(hasData ? 30 : 21, .bold))
+                    .font(.display(hasData ? 30 : 21, .bold))
                     .monospacedDigit()
                     .foregroundStyle(hasData ? Color.primary : Color.secondary)
                 if hasData {
@@ -491,7 +483,7 @@ private struct DashboardBluetoothCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 let hasData = bluetooth.isScanning || !bluetooth.devices.isEmpty
                 Text(hasData ? "\(bluetooth.devices.count)" : "未扫描")
-                    .font(.rounded(hasData ? 30 : 21, .bold))
+                    .font(.display(hasData ? 30 : 21, .bold))
                     .monospacedDigit()
                     .foregroundStyle(hasData ? Color.primary : Color.secondary)
                 if hasData {
@@ -575,7 +567,7 @@ private struct DashboardSystemStrip: View {
 
     var body: some View {
         Button(action: action) {
-            GlassCard(padding: 16, radius: 19) {
+            GlassCard(padding: 16, radius: 12) {
                 if let snapshot = system.snapshot {
                     let hw = snapshot.hardware
                     let sw = snapshot.software

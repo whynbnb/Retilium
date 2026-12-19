@@ -6,8 +6,9 @@ import CoreBluetooth
 ///
 /// CoreBluetooth delivers callbacks on the main queue. Delegate methods are declared `nonisolated`
 /// to satisfy the Objective-C protocols under Swift 6, then hop onto the main actor synchronously via
-/// `MainActor.assumeIsolated`. Advertisements are coalesced into ~4 UI updates per second so a busy
-/// radio environment does not cause constant SwiftUI re-renders.
+/// `MainActor.assumeIsolated`. Advertisements are coalesced into ~2 UI updates per second so a busy
+/// radio environment does not cause constant SwiftUI re-renders. The raw advertisement counter is
+/// kept outside observation and only published on flush.
 @MainActor
 @Observable
 final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
@@ -22,6 +23,7 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
     @ObservationIgnored private var central: CBCentralManager?
     @ObservationIgnored private var store: [UUID: BLEDevice] = [:]
     @ObservationIgnored private var flushTask: Task<Void, Never>?
+    @ObservationIgnored private var advertisementCounter = 0
 
     override init() {
         super.init()
@@ -60,6 +62,7 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
         flushTask = nil
         store.removeAll()
         devices.removeAll()
+        advertisementCounter = 0
         totalAdvertisements = 0
         lastFlush = nil
         scanStartedAt = nil
@@ -77,6 +80,7 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
         flushTask = nil
         store.removeAll()
         devices.removeAll()
+        advertisementCounter = 0
         totalAdvertisements = 0
         lastFlush = nil
     }
@@ -175,7 +179,7 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
         let overflowUUIDs = ((advertisementData[CBAdvertisementDataOverflowServiceUUIDsKey] as? [CBUUID]) ?? []).map(\.uuidString)
         let connectable = (advertisementData[CBAdvertisementDataIsConnectable] as? NSNumber)?.boolValue ?? false
 
-        totalAdvertisements += 1
+        advertisementCounter += 1
 
         if var existing = store[peripheral.identifier] {
             if let resolvedName, !resolvedName.isEmpty { existing.name = resolvedName }
@@ -214,7 +218,7 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
     private func scheduleFlush() {
         guard flushTask == nil else { return }
         flushTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(240))
+            try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             self?.flushNow()
         }
@@ -223,6 +227,9 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
     private func flushNow() {
         flushTask?.cancel()
         flushTask = nil
+        if totalAdvertisements != advertisementCounter {
+            totalAdvertisements = advertisementCounter
+        }
         guard !store.isEmpty || !devices.isEmpty else { return }
         devices = store.values.sorted { lhs, rhs in
             if lhs.rssi != rhs.rssi { return lhs.rssi > rhs.rssi }

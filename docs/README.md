@@ -61,7 +61,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 ### 5. Bluetooth LE Scanner
 - CoreBluetooth scans nearby **Bluetooth Low Energy** advertisements continuously (`AllowDuplicates` for live RSSI updates).
 - Shows name (or “Unnamed device”), manufacturer (Company Identifier), manufacturer data, service UUIDs (common 16-bit services mapped to readable names), RSSI, signal-quality bars, connectable flag, advertisement count, last-seen time and a rough distance estimate from TX power.
-- Toggle to hide unnamed devices or show only connectable devices; UI updates are coalesced to roughly every 0.24 seconds to avoid constant re-rendering in busy radio environments.
+- Toggle to hide unnamed devices or show only connectable devices; UI updates are coalesced to roughly every 0.5 seconds to avoid constant re-rendering in busy radio environments.
 - Dedicated status screens for Bluetooth off, unauthorized, unsupported and resetting states.
 - **Lazy initialization:** `CBCentralManager` is created only when the Bluetooth page is opened, so launch never triggers the Bluetooth permission prompt early.
 - macOS public frameworks expose BLE advertisements only; classic Bluetooth signal strength cannot be read, and the UI states this explicitly.
@@ -205,9 +205,10 @@ Scripts/
 
 ## Design Notes
 
-- System material cards (`.regularMaterial`) plus dark gradient hero cards adapt automatically to light and dark appearance.
+- Calm, native surfaces: opaque card backgrounds with hairline borders, no backdrop materials, shadows or background gradients; the dark status panel is a solid colour. This keeps scrolling smooth and avoids a flashy look.
+- Periodic polling and BLE flushes are deduplicated: unchanged readings are not published, the raw advertisement counter is only published on flush, and per-row lookups such as process icons are cached.
 - Signal, port and PID values use monospaced digits to avoid layout jitter; port numbers and PIDs are rendered with `Text(verbatim:)` to avoid thousands separators.
-- Scanning shows an animated radar and phased progress (ICMP / ARP / TCP / Bonjour); completed scans show an interactive device grid, with clear empty states and next actions when no data is available.
+- Scanning shows a lightweight radar sweep and phased progress (ICMP / ARP / TCP / Bonjour); the radar is rendered only while a scan is actually running. Completed scans show an interactive device grid, with clear empty states and next actions when no data is available.
 - Key actions have `.help` tooltips and shortcuts (`⌘R` rescan/refresh, `⇧⌘P` Quick Look report, `⇧⌘R` refresh system info).
 - Bluetooth and Location permissions are requested only on their respective pages; launch does not prompt for Bluetooth or Location.
 

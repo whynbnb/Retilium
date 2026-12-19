@@ -55,7 +55,7 @@ private struct DeviceInspectorContent: View {
             IconBubble(symbol: device.kind.symbolName, tint: tint, size: 46)
             VStack(alignment: .leading, spacing: 4) {
                 Text(device.displayName)
-                    .font(.rounded(19, .bold))
+                    .font(.display(19, .bold))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6) {
@@ -101,14 +101,14 @@ private struct DeviceInspectorContent: View {
             fact(value: "\(device.discoveryMethods.count)", unit: "种", label: "发现方式", color: Theme.violet)
         }
         .padding(.vertical, 11)
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.primary.opacity(0.04)))
-        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.04)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
     }
 
     private func fact(value: String, unit: String, label: String, color: Color) -> some View {
         VStack(spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(value).font(.rounded(16, .bold)).monospacedDigit().foregroundStyle(color)
+                Text(value).font(.display(16, .bold)).monospacedDigit().foregroundStyle(color)
                 Text(unit).font(.system(size: 9.5, weight: .medium)).foregroundStyle(.secondary)
             }
             Text(label).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
@@ -398,7 +398,7 @@ struct InspectorCard<Content: View>: View {
         }
         .padding(13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.primary.opacity(0.035)))
-        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.primary.opacity(0.065), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.035)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.065), lineWidth: 1))
     }
 }

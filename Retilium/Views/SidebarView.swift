@@ -50,11 +50,10 @@ struct SidebarView: View {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 42, height: 42)
-                .shadow(color: Theme.accent.opacity(0.28), radius: 8, x: 0, y: 4)
+                .frame(width: 38, height: 38)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Retilium")
-                    .font(.rounded(19, .bold))
+                    .font(.display(19, .bold))
                     .tracking(-0.3)
                 Text("网络信息与安全扫描")
                     .font(.system(size: 10.5, weight: .medium))
@@ -163,12 +162,12 @@ struct SidebarView: View {
         }
         .padding(12)
         .background {
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .fill(.regularMaterial)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.primary.opacity(0.045))
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
         }
     }
 }
@@ -202,22 +201,13 @@ private struct SidebarNavButton: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8.5)
             .background {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isSelected
-                          ? AnyShapeStyle(LinearGradient(colors: [Theme.accent.opacity(0.22), Theme.blue.opacity(0.12)], startPoint: .leading, endPoint: .trailing))
-                          : AnyShapeStyle(Color.primary.opacity(hovering ? 0.055 : 0)))
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.primary.opacity(isSelected ? 0.09 : (hovering ? 0.05 : 0)))
             }
-            .overlay {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Theme.accent.opacity(0.26), lineWidth: 0.8)
-                }
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.14), value: hovering)
     }
 
     @ViewBuilder

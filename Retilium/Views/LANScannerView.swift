@@ -576,6 +576,8 @@ struct LANScannerView: View {
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.045)))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8))
 
+            watchMenu
+
             Toggle(L("包含本机", "Include This Mac"), isOn: $model.includeLocalHosts)
                 .toggleStyle(.checkbox)
                 .font(.system(size: 12.5, weight: .medium))
@@ -609,6 +611,47 @@ struct LANScannerView: View {
                 .foregroundStyle(.secondary)
                 .frame(minWidth: 44, alignment: .trailing)
         }
+    }
+
+    /// Auto-scan watch mode menu: toggle, interval and change notifications.
+    private var watchMenu: some View {
+        @Bindable var model = model
+        return Menu {
+            Toggle(L("自动定时扫描", "Automatic Rescan"), isOn: $model.autoScanEnabled)
+            if model.autoScanEnabled {
+                Picker(L("扫描间隔", "Interval"), selection: $model.autoScanInterval) {
+                    ForEach(AutoScanInterval.allCases) { interval in
+                        Text(interval.title).tag(interval)
+                    }
+                }
+                Divider()
+                Toggle(L("发现变化时发送通知", "Notify on Changes"), isOn: $model.notifyOnChanges)
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: model.autoScanEnabled ? "dot.radiowaves.left.and.right" : "timer")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(model.autoScanEnabled ? Theme.accent : Color.secondary)
+                Text(model.autoScanEnabled
+                     ? L("监测中 · \(model.autoScanInterval.shortTitle)", "Watching · \(model.autoScanInterval.shortTitle)")
+                     : L("自动监测", "Watch"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 7.5, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6.5)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(model.autoScanEnabled ? Theme.accent.opacity(0.12) : Color.primary.opacity(0.045)))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(model.autoScanEnabled ? Theme.accent.opacity(0.25) : Color.primary.opacity(0.07), lineWidth: 0.8))
+            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(L("定时自动重新扫描局域网，并在出现新设备或新端口时发送本地通知", "Rescan the LAN periodically and send a local notification when devices or ports change"))
     }
 
     @ViewBuilder

@@ -20,6 +20,7 @@ Retilium is a native, Apple Silicon-only macOS network toolkit for inspecting lo
 - **Device actions** — right-click any device (or open its inspector) to copy its IP, MAC or a plain-text summary, open a detected web interface or file share, copy an `ssh` command, or send a **Wake-on-LAN** magic packet to its MAC address.
 - **Device inspector** — Bonjour services and TXT records, open ports, plus deep TCP port scans (common 64, `1–1024`, `1–10000`, all `1–65535`, or custom ranges).
 - **Precise details** — latency breakdown (ICMP/TCP), IP/MAC classification, OUI, IPv6 link-local/global addresses, DNS/mDNS/SMB names, SMB domain, device model (Apple identifiers mapped offline), editable custom names (remembered) and Clear Results; port socket state, bind scope, address family, file descriptors, parent process, start time and bundle ID; Wi-Fi center frequency, AP vendor, country code, beacon interval and adapter TX power; BLE average/min/max RSSI, advertisement rate/interval, service data and manufacturer payload.
+- **Watch mode** — optionally rescans the LAN every 30 seconds, 1 minute or 5 minutes and sends a local notification when devices appear or new ports open (permission is requested only when watch mode is enabled).
 - **Device history** — remembers previously seen LAN devices and marks new devices, returning devices, newly opened ports and known devices missing from the current scan; history is stored locally and can be pruned or cleared.
 - **Export** — save the currently filtered LAN device list as a CSV spreadsheet (UTF-8 BOM, RFC 4180 quoting) or a structured JSON snapshot.
 - **Local ports** — TCP listeners and bound UDP sockets via `lsof`, with process name/icon, PID, user and addresses; optional one-shot admin scan for system daemons.
@@ -47,7 +48,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData build
 ```
 
-Run the test suite (55 tests):
+Run the test suite (57 tests):
 
 ```bash
 xcodebuild -project Retilium.xcodeproj -scheme Retilium \

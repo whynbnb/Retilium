@@ -16,6 +16,7 @@
 		202C4AFCED58481F2F624CAB /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7CB47F294FA3DDEDF4D916E /* Localization.swift */; };
 		2549AE878C88407C93F27B05 /* QuickLook.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B72C1D5A3F9C0FCEC1D32BED /* QuickLook.framework */; };
 		283839F1E4A0BDB1B28F18EC /* CoreLocation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DCC1D8403BE307C47759CA5F /* CoreLocation.framework */; };
+		2A2BEEA1E4360C4931DA7819 /* LANChangeNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1C2964B083FADE320CC700 /* LANChangeNotifier.swift */; };
 		2A3E31E33C0201900941F28C /* WiFiService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F9AB32CB2C4F8D32EC22FA6 /* WiFiService.swift */; };
 		2BE09A4DB4B961386B38168E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F63EA6512AC78504D90D97FC /* SettingsView.swift */; };
 		30E75334AD58706B73233C56 /* NetBIOSService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 261C5BFA3856A1CD3A6C908F /* NetBIOSService.swift */; };
@@ -128,6 +129,7 @@
 		A63E3D8ED422F5C690F24F6B /* CoreBluetooth.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreBluetooth.framework; path = System/Library/Frameworks/CoreBluetooth.framework; sourceTree = SDKROOT; };
 		A6445B6EA1EF331DBB8A1C51 /* LocalPortsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalPortsView.swift; sourceTree = "<group>"; };
 		A8F73D9391D2B33C0AAA0DCC /* BonjourDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BonjourDiscovery.swift; sourceTree = "<group>"; };
+		AD1C2964B083FADE320CC700 /* LANChangeNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANChangeNotifier.swift; sourceTree = "<group>"; };
 		ADD2088A7EC3D5429893DDA5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B45010A198DA6A833A008A9B /* SignalViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignalViews.swift; sourceTree = "<group>"; };
 		B71103376715F88169FF99AA /* BluetoothView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothView.swift; sourceTree = "<group>"; };
@@ -242,6 +244,7 @@
 				F088F7162AC084004049B728 /* DeviceIdentification.swift */,
 				DFFE491BB51BE0830DBE80DD /* ICMPPinger.swift */,
 				527F342F71414F68844B3798 /* IPv6Discovery.swift */,
+				AD1C2964B083FADE320CC700 /* LANChangeNotifier.swift */,
 				71EC8CFC008B489757390536 /* LANExporter.swift */,
 				1EE6743FA79C512E95D502F5 /* LANScanner.swift */,
 				CEE149CAED0E2B73303E1D42 /* LocalNetworkPermission.swift */,
@@ -437,6 +440,7 @@
 				A5ED41594C3B691937659337 /* ICMPPinger.swift in Sources */,
 				4056C80074F8E1230769427D /* IPv6Discovery.swift in Sources */,
 				AB4F1804A3E6F81810317BE6 /* InspectorSidebar.swift in Sources */,
+				2A2BEEA1E4360C4931DA7819 /* LANChangeNotifier.swift in Sources */,
 				F18666340C8BEE35286B91FE /* LANExporter.swift in Sources */,
 				EF298CFC1D570E28871F4A7A /* LANScanner.swift in Sources */,
 				DE418213D36244BB05E3E13F /* LANScannerView.swift in Sources */,

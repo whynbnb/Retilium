@@ -45,11 +45,69 @@ final class LANScannerViewModel {
 
     static let includeLocalHostsKey = "settings.lan.includeLocal"
     static let aliasesKey = "settings.lan.aliases"
+    static let autoScanEnabledKey = "settings.lan.autoScan"
+    static let autoScanIntervalKey = "settings.lan.autoScanInterval"
+    static let notifyChangesKey = "settings.lan.notifyChanges"
+
+    /// Whether LAN watch mode periodically rescans the selected subnet. Persisted and off by default.
+    var autoScanEnabled: Bool = LANScannerViewModel.storedBool(autoScanEnabledKey, default: false) {
+        didSet {
+            guard autoScanEnabled != oldValue else { return }
+            UserDefaults.standard.set(autoScanEnabled, forKey: Self.autoScanEnabledKey)
+            if autoScanEnabled {
+                if notifyOnChanges {
+                    let requester = notificationAuthorizationRequester
+                    Task { _ = await requester() }
+                }
+                restartAutoScanLoop()
+            } else {
+                autoScanTask?.cancel()
+                autoScanTask = nil
+            }
+        }
+    }
+
+    /// Rescan cadence for watch mode. Persisted; defaults to one minute.
+    var autoScanInterval: AutoScanInterval = LANScannerViewModel.storedInterval() {
+        didSet {
+            guard autoScanInterval != oldValue else { return }
+            UserDefaults.standard.set(autoScanInterval.rawValue, forKey: Self.autoScanIntervalKey)
+            if autoScanEnabled { restartAutoScanLoop() }
+        }
+    }
+
+    /// Whether watch mode sends a local notification when devices or ports change. Persisted; on by default.
+    var notifyOnChanges: Bool = LANScannerViewModel.storedBool(notifyChangesKey, default: true) {
+        didSet {
+            guard notifyOnChanges != oldValue else { return }
+            UserDefaults.standard.set(notifyOnChanges, forKey: Self.notifyChangesKey)
+            if notifyOnChanges, autoScanEnabled {
+                let requester = notificationAuthorizationRequester
+                Task { _ = await requester() }
+            }
+        }
+    }
+
+    /// Injectable for tests so enabling watch mode does not trigger a system notification prompt.
+    @ObservationIgnored var notificationAuthorizationRequester: @Sendable () async -> Bool = {
+        await LANChangeNotifier.requestAuthorization()
+    }
 
     private static func storedIncludeLocalHosts() -> Bool {
+        storedBool(includeLocalHostsKey, default: true)
+    }
+
+    private static func storedBool(_ key: String, default fallback: Bool) -> Bool {
         let defaults = UserDefaults.standard
-        guard defaults.object(forKey: includeLocalHostsKey) != nil else { return true }
-        return defaults.bool(forKey: includeLocalHostsKey)
+        guard defaults.object(forKey: key) != nil else { return fallback }
+        return defaults.bool(forKey: key)
+    }
+
+    private static func storedInterval() -> AutoScanInterval {
+        let defaults = UserDefaults.standard
+        guard let stored = defaults.object(forKey: autoScanIntervalKey) as? Int,
+              let interval = AutoScanInterval(rawValue: stored) else { return .oneMinute }
+        return interval
     }
 
     private static func storedAliases() -> [String: String] {
@@ -102,6 +160,7 @@ final class LANScannerViewModel {
     @ObservationIgnored private var actionNoticeTask: Task<Void, Never>?
     @ObservationIgnored private var historyRecords: [String: KnownDeviceRecord] = DeviceHistoryStore.load()
     @ObservationIgnored private var previousScanKeys: Set<String> = []
+    @ObservationIgnored private var autoScanTask: Task<Void, Never>?
     /// Persisted custom display names keyed by `DiscoveredDevice.aliasKey` (MAC or IP).
     @ObservationIgnored private var aliases: [String: String] = LANScannerViewModel.storedAliases()
 
@@ -213,10 +272,38 @@ final class LANScannerViewModel {
     func onAppear() async {
         await reloadInterfaces()
         ensureLocalNetworkMonitor()
+        if autoScanEnabled, autoScanTask == nil {
+            restartAutoScanLoop()
+        }
         if !hasAutoScanned {
             hasAutoScanned = true
             if selectedInterface?.isSupported == true {
                 startScan()
+            }
+        }
+    }
+
+    // MARK: Watch mode
+
+    /// Starts or restarts the periodic background rescan loop. The task sleeps between scans and
+    /// skips a tick while a scan is already running or Local Network access is denied.
+    private func restartAutoScanLoop() {
+        autoScanTask?.cancel()
+        autoScanTask = nil
+        guard autoScanEnabled else { return }
+        autoScanTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                let interval = self.autoScanInterval.seconds
+                do {
+                    try await Task.sleep(for: .seconds(interval))
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, self.autoScanEnabled else { return }
+                guard !self.isScanning, self.selectedInterface?.isSupported == true else { continue }
+                if self.localNetworkStatus == .denied { continue }
+                self.startScan()
             }
         }
     }
@@ -373,6 +460,13 @@ final class LANScannerViewModel {
             subnet: result.interface.network.cidr,
             now: result.scannedAt
         )
+        // Compare against the immediately previous scan before the baseline is replaced.
+        let changeSummary = LANChangeSummary.compare(
+            previousKeys: previousScanKeys,
+            devices: result.devices,
+            addedPorts: historyUpdate.addedPorts
+        )
+        let shouldNotify = autoScanEnabled && notifyOnChanges && !changeSummary.isEmpty
         historyRecords = historyUpdate.records
         DeviceHistoryStore.save(historyRecords)
         newDeviceKeys = historyUpdate.newKeys
@@ -380,6 +474,9 @@ final class LANScannerViewModel {
         addedPortsByKey = historyUpdate.addedPorts
         offlineDevices = historyUpdate.offline
         previousScanKeys = historyUpdate.currentKeys
+        if shouldNotify {
+            Task { await LANChangeNotifier.notify(changeSummary) }
+        }
         isScanning = false
         progress = 1
         progressMessage = L("扫描完成", "Scan complete")

@@ -633,6 +633,87 @@ final class LocalizationAndSettingsTests: XCTestCase {
         XCTAssertTrue(DeviceHistoryStore.load(from: defaults).isEmpty)
     }
 
+    func testAutoScanIntervalAndLANChangeSummary() {
+        XCTAssertEqual(AutoScanInterval.thirtySeconds.seconds, 30)
+        XCTAssertEqual(AutoScanInterval.oneMinute.seconds, 60)
+        XCTAssertEqual(AutoScanInterval.fiveMinutes.seconds, 300)
+        XCTAssertEqual(AutoScanInterval(rawValue: 60), .oneMinute)
+        XCTAssertNil(AutoScanInterval(rawValue: 45))
+
+        func makeDevice(ip: String, mac: String, hostname: String, isLocal: Bool = false) -> DiscoveredDevice {
+            DiscoveredDevice(
+                ip: ip, macAddress: mac, vendor: nil, hostname: hostname, bonjourName: nil,
+                openPorts: [], bonjourServices: [], latencyMS: nil, discoveryMethods: [],
+                lastSeen: Date(), isGateway: false, isLocal: isLocal
+            )
+        }
+        let a = makeDevice(ip: "192.168.1.10", mac: "AA:BB:CC:00:00:01", hostname: "alpha")
+        let b = makeDevice(ip: "192.168.1.11", mac: "AA:BB:CC:00:00:02", hostname: "beta")
+        let local = makeDevice(ip: "192.168.1.50", mac: "AA:BB:CC:00:00:50", hostname: "mymac", isLocal: true)
+        let keyA = a.aliasKey
+        let keyB = b.aliasKey
+        let keyLocal = local.aliasKey
+
+        // No baseline yet → nothing reported.
+        XCTAssertTrue(LANChangeSummary.compare(previousKeys: [], devices: [a, b], addedPorts: [keyA: [445]]).isEmpty)
+        // Only appeared devices and newly opened ports on previously seen devices are reported.
+        let summary = LANChangeSummary.compare(
+            previousKeys: [keyA],
+            devices: [a, b, local],
+            addedPorts: [keyA: [445, 139], keyB: [80], keyLocal: [22]]
+        )
+        XCTAssertEqual(summary.appeared, ["beta"])
+        XCTAssertEqual(summary.portChanges, [.init(device: "alpha", ports: [139, 445])])
+        XCTAssertFalse(summary.isEmpty)
+        XCTAssertFalse(summary.title.isEmpty)
+        XCTAssertTrue(summary.body.contains("beta"))
+        XCTAssertTrue(summary.body.contains("alpha"))
+        XCTAssertTrue(summary.body.contains("139, 445"))
+        XCTAssertFalse(summary.body.contains("mymac"))
+
+        let none = LANChangeSummary.compare(previousKeys: [keyA, keyB, keyLocal], devices: [a, b, local], addedPorts: [:])
+        XCTAssertTrue(none.isEmpty)
+        XCTAssertEqual(none.body, "")
+    }
+
+    @MainActor
+    func testWatchModeSettingsPersist() {
+        let defaults = UserDefaults.standard
+        let keys = [
+            LANScannerViewModel.autoScanEnabledKey,
+            LANScannerViewModel.autoScanIntervalKey,
+            LANScannerViewModel.notifyChangesKey
+        ]
+        let backup = keys.map { defaults.object(forKey: $0) }
+        defer {
+            for (key, value) in zip(keys, backup) {
+                if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
+            }
+        }
+        for key in keys { defaults.removeObject(forKey: key) }
+
+        let first = LANScannerViewModel()
+        XCTAssertFalse(first.autoScanEnabled, "Watch mode is off by default")
+        XCTAssertTrue(first.notifyOnChanges, "Change notifications default to on when watch mode is enabled")
+        XCTAssertEqual(first.autoScanInterval, .oneMinute)
+        first.notificationAuthorizationRequester = { true }
+
+        first.autoScanInterval = .thirtySeconds
+        first.notifyOnChanges = false
+        XCTAssertEqual(defaults.integer(forKey: LANScannerViewModel.autoScanIntervalKey), 30)
+        XCTAssertFalse(defaults.bool(forKey: LANScannerViewModel.notifyChangesKey))
+
+        first.autoScanEnabled = true
+        XCTAssertTrue(defaults.bool(forKey: LANScannerViewModel.autoScanEnabledKey))
+        let restored = LANScannerViewModel()
+        XCTAssertTrue(restored.autoScanEnabled)
+        XCTAssertEqual(restored.autoScanInterval, .thirtySeconds)
+        XCTAssertFalse(restored.notifyOnChanges)
+
+        first.autoScanEnabled = false
+        XCTAssertFalse(defaults.bool(forKey: LANScannerViewModel.autoScanEnabledKey))
+    }
+
     func testSettingsPersistLanguageAndTheme() {
         let suiteName = "RetiliumTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

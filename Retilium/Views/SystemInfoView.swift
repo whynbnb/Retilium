@@ -186,7 +186,7 @@ struct SystemInfoView: View {
     private func detailColumns(_ snapshot: SystemSnapshot) -> some View {
         let hw = snapshot.hardware
         let sw = snapshot.software
-        return HStack(alignment: .top, spacing: 16) {
+        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], alignment: .leading, spacing: 16) {
             GlassCard(padding: 18, radius: 12) {
                 VStack(alignment: .leading, spacing: 13) {
                     cardHeader(symbol: "cpu", tint: Theme.accent, title: L("硬件详情", "Hardware"), subtitle: L("Apple Silicon 片上系统", "Apple Silicon system on a chip"))
@@ -213,7 +213,7 @@ struct SystemInfoView: View {
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
 
             GlassCard(padding: 18, radius: 12) {
@@ -233,7 +233,7 @@ struct SystemInfoView: View {
                         detailRow("Retilium", L("版本 \(sw.appVersion)", "Version \(sw.appVersion)"), mono: true)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
     }

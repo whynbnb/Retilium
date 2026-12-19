@@ -211,12 +211,13 @@ private struct DashboardStatCard<Content: View>: View {
                     content
                     Spacer(minLength: 0)
                 }
-                .frame(maxWidth: .infinity, minHeight: 138, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: 138, maxHeight: .infinity, alignment: .topLeading)
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 19, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(tint.opacity(hovering ? 0.35 : 0), lineWidth: 1.2)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
@@ -607,7 +608,7 @@ private struct DashboardSystemStrip: View {
                 }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 19, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(Theme.blue.opacity(hovering ? 0.3 : 0), lineWidth: 1.2)
             }
         }

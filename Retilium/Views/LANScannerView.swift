@@ -249,7 +249,7 @@ struct LANScannerView: View {
     }
 
     private var scanExplainer: some View {
-        HStack(alignment: .top, spacing: 14) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 240, maximum: 520), spacing: 14)], alignment: .leading, spacing: 14) {
             explainerCard(symbol: "arrow.triangle.branch", tint: Theme.accent, title: L("二层邻居探测", "Layer-2 Neighbor Discovery"), detail: L("UDP 触发 ARP 解析并读取内核邻居表，发现不响应 ICMP 的静默设备。", "UDP traffic triggers ARP resolution and the kernel neighbor table reveals silent devices that ignore ICMP."))
             explainerCard(symbol: "wave.3.right", tint: Theme.blue, title: L("并发 ICMP + TCP", "Concurrent ICMP + TCP"), detail: L("单 Socket 批量 Echo 与数百路非阻塞连接同时进行，快速定位存活主机与开放端口。", "Batch ICMP echo on a single socket runs alongside hundreds of non-blocking connects to find live hosts and open ports quickly."))
             explainerCard(symbol: "bonjour", tint: Theme.violet, title: L("Bonjour 服务解析", "Bonjour Resolution"), detail: L("枚举 mDNS 服务类型并解析实例与地址，为设备补全友好名称与 AirPlay、打印等服务。", "Enumerates mDNS service types and resolves instances and addresses to add friendly names plus AirPlay, printing and other services."))
@@ -262,8 +262,9 @@ struct LANScannerView: View {
                 IconBubble(symbol: symbol, tint: tint, size: 32)
                 Text(title).font(.system(size: 13, weight: .semibold))
                 Text(detail).font(.system(size: 11.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
@@ -521,8 +522,12 @@ struct LANDeviceCard: View {
                         Spacer(minLength: 0)
                     }
 
-                    if !device.bonjourServices.isEmpty {
-                        HStack(spacing: 5) {
+                    // Always reserve the same height for the Bonjour row so every card in a grid
+                    // row keeps its identity line, divider and port row aligned.
+                    HStack(spacing: 5) {
+                        if device.bonjourServices.isEmpty {
+                            Color.clear.frame(width: 1, height: 12)
+                        } else {
                             Image(systemName: "bonjour")
                                 .font(.system(size: 10.5, weight: .bold))
                                 .foregroundStyle(Theme.blue)
@@ -534,7 +539,9 @@ struct LANDeviceCard: View {
                                 Text("+\(device.bonjourServices.count - 3)").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
                             }
                         }
+                        Spacer(minLength: 0)
                     }
+                    .frame(height: 16, alignment: .leading)
 
                     Divider().opacity(0.55)
 
@@ -575,12 +582,13 @@ struct LANDeviceCard: View {
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: 122, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: 136, maxHeight: .infinity, alignment: .topLeading)
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(isSelected ? Theme.accent.opacity(0.85) : Theme.accent.opacity(hovering ? 0.28 : 0), lineWidth: isSelected ? 1.5 : 1)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }

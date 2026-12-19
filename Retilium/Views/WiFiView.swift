@@ -368,8 +368,8 @@ struct WiFiView: View {
                     EmptyStateView(
                         symbol: "wifi",
                         title: model.hasScannedNearby ? L("未发现附近网络", "No Nearby Networks Found") : L("尚未扫描附近网络", "Nearby Networks Not Scanned Yet"),
-                        message: model.locationStatus == .notDetermined || model.isLocationDenied
-                            ? L("macOS 只有在允许“位置”权限后才会返回附近网络的名称与 BSSID。请先授权，然后点击“扫描附近网络”。", "macOS only returns nearby network names and BSSIDs after Location access is granted. Authorize first, then click “Scan Nearby”.")
+                        message: !model.isLocationAuthorized
+                            ? L("macOS 只有在允许“位置”权限后才会返回附近网络的名称与 BSSID。授权后会自动开始扫描。", "macOS only returns nearby network names and BSSIDs after Location access is granted. Scanning starts automatically once you authorize.")
                             : L("点击“扫描附近网络”，列出周围 Wi-Fi 的 SSID、信号强度、信道与安全类型。", "Click “Scan Nearby” to list surrounding Wi-Fi SSIDs, signal strength, channels and security."),
                         actionTitle: model.isScanningNearby ? nil : L("扫描附近网络", "Scan Nearby"),
                         action: model.isScanningNearby ? nil : { model.scanNearby() }

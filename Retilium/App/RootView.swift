@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import QuickLook
 
 struct RootView: View {
@@ -54,6 +55,14 @@ struct RootView: View {
         .task {
             await bootstrap()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            // Returning from System Settings (or any app switch) is the moment a permission
+            // decision may have changed; resync every permission-backed model instead of
+            // trusting the state captured when a scan first started.
+            wifiModel.refreshPermissionStatus()
+            bluetoothModel.refreshFromSystem()
+            lanModel.refreshLocalNetworkPermission()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .requestReportPreview)) { _ in
             presentReport()
         }
@@ -88,7 +97,9 @@ struct RootView: View {
     /// Kicks off all independent data sources at launch so the dashboard is populated immediately.
     private func bootstrap() async {
         Task { await portsModel.loadIfNeeded() }
+        wifiModel.refreshPermissionStatus()
         Task { await wifiModel.refreshCurrent() }
+        bluetoothModel.refreshFromSystem()
         Task { await lanModel.onAppear() }
         await systemModel.loadIfNeeded()
         // Development hooks used for UI automation/screenshots; inert in normal launches.

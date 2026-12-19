@@ -44,7 +44,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData build
 ```
 
-Run the test suite (46 tests):
+Run the test suite (48 tests):
 
 ```bash
 xcodebuild -project Retilium.xcodeproj -scheme Retilium \
@@ -70,6 +70,8 @@ Retilium is not sandboxed because network diagnostics need raw sockets, ARP visi
 | Bluetooth | First visit to the Bluetooth page | BLE advertisement scanning and RSSI |
 | Location | First visit to the Wi-Fi page | Read SSID/BSSID and scan nearby network names |
 | Administrator | Clicking “All Processes” on the Ports page | Run one `lsof` pass as root; no helper or daemon is installed |
+
+Permission state is synchronized live rather than cached from the first scan. Location and Bluetooth update through system callbacks and are re-checked whenever Retilium becomes active, so access granted in System Settings takes effect without restarting the app: pending or permission-blocked scans resume or re-run automatically, and stale “permission required” notices are cleared. The LAN page detects Local Network denial and offers a System Settings shortcut plus a Re-check action. Permission prompts are localized for Chinese and English, and permissions are still requested lazily on the pages that need them.
 
 Bonjour browsing follows the `NSBonjourServices` allowlist in `Info.plist` (110+ common service types plus the meta-query entries). Private service types outside the list are skipped; see the detailed guide to extend it.
 

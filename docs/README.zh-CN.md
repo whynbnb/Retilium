@@ -67,7 +67,7 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - **扫描附近网络**：SSID、BSSID、RSSI、信道/频段/带宽、PHY、安全类型；按信号强度排序，可按频段筛选，标记当前已连接网络。
 - **网络详情侧边栏**：点击任意附近网络卡片（或工具栏侧栏按钮）打开右侧浮动侧边栏，查看 SSID、BSSID、信道、频段、带宽、PHY 模式、安全类型、连接状态，以及 RSSI、噪声、SNR 与相对信号强度条。
 - 附近网络支持顶部 **卡片 / 列表模式切换**，选择保存在 `settings.viewMode.wifi`。
-- 位置权限引导：未授权 / 被拒绝时给出清晰说明与系统设置入口；即使没有位置权限，RSSI、信道与速率仍可正常显示。
+- 位置权限引导：未授权 / 被拒绝时给出清晰说明与系统设置入口；授权状态实时更新（代理回调 + 回到前台复查），授权前发起的扫描会在允许后自动开始，受阻的扫描会在授权后自动重扫。即使没有位置权限，RSSI、信道与速率仍可正常显示。
 - 更精确的信息：当前连接面板显示网卡 MAC、发射功率（mW 与 dBm）、接口模式、支持信道数与信道中心频率；附近网络详情补充中心频率（MHz）、接入点厂商（BSSID OUI）、地区代码、信标间隔、基础结构 / IBSS 模式、噪声与 SNR。
 
 ### 5. 蓝牙信号扫描
@@ -76,7 +76,7 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - 可隐藏未命名设备、仅看可连接设备；约每 0.5 秒合并刷新一次 UI，避免密集广播造成频繁重绘。
 - **设备详情侧边栏**：点击任意 BLE 卡片（或工具栏侧栏按钮）打开右侧浮动侧边栏，查看实时标识符、广播本地名、厂商 / 厂商 ID、当前 / 平均 / 最低 / 最高 RSSI、信号质量、TX Power、估算距离、首次 / 最近发现时间、广播次数、平均广播速率与间隔、广播与请求服务 UUID、服务数据以及厂商数据（完整十六进制与去掉厂商 ID 后的负载数据）。
 - 顶部提供 **卡片 / 列表模式切换**，选择保存在 `settings.viewMode.bluetooth`。
-- 蓝牙关闭 / 未授权 / 不支持 / 正在重置等状态有独立引导页。
+- 蓝牙关闭 / 未授权 / 不支持 / 正在重置等状态有独立引导页；应用回到前台时会重新同步授权状态，若已在系统设置中开启蓝牙但控制器仍停留在未授权状态，会自动重建控制器并继续扫描。
 - **惰性初始化**：首次进入蓝牙页面时才创建 `CBCentralManager`，应用启动时不会提前弹出蓝牙授权框。
 - macOS 公开框架只暴露 BLE 广播，经典蓝牙设备的信号强度无法读取；界面会明确说明这一点。
 
@@ -128,7 +128,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **46 个测试**，全部通过，覆盖：
+当前共 **48 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
@@ -136,7 +136,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
 - 局域网多通道合并逻辑（ICMP + ARP + TCP + Bonjour + 反向 DNS + NetBIOS + IPv6；过滤本机 / 错误接口 / 错误子网；网关推断；PTR 主机名去尾点与占位符过滤；DNS 名称 / mDNS 名称 / SMB 名称与域 / 设备型号的独立记录；IPv6 分类；可选的本机条目合并（含接口信息、“本机”标记、不推断为网关）；默认开启且带记忆的“包含本机”选项；持久化自定义别名与清除结果）。
 - 信息补全解析与辅助函数：真实抓取的 NBSTAT 应答样本（SMB 名称与工作组）、EUI-64 链路本地地址推导、IPv6 分类、按 EUI-64 / NDP MAC / 接口 / 主机名 AAAA 归属 IPv6、内置 Apple 型号标识表与 Bonjour TXT 提取。
 - **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
-- **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化。
+- **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化；Wi-Fi 位置授权状态映射与本地网络 `PolicyDenied` 错误识别。
 
 ---
 
@@ -150,6 +150,15 @@ Retilium 不使用 App Sandbox（网络诊断工具需要原始套接字、非�
 | 蓝牙 | 首次进入“蓝牙扫描”页面 | BLE 广播扫描与 RSSI（`NSBluetoothAlwaysUsageDescription`） |
 | 位置 | 首次进入“Wi-Fi 信号”页面 | 读取 SSID / BSSID 与扫描附近网络名称（`NSLocationWhenInUseUsageDescription`） |
 | 管理员授权 | 点击“全部进程”时 | 仅以 root 运行一次 `/usr/sbin/lsof` 读取系统守护进程端口，不安装任何常驻组件 |
+
+### 权限状态实时同步
+系统权限只在对应页面首次需要时触发申请，但不会把第一次申请时的状态当成永久结果：
+
+- **位置（Wi-Fi）**：`WiFiViewModel` 通过 `CLLocationManagerDelegate` 接收授权变化，并在应用每次回到前台时重新读取 `authorizationStatus`。在授权结果尚未确定时发起扫描，会等待系统弹窗并在允许后自动开始；因缺少位置权限而被隐藏名称或结果受限的扫描，会在授权后自动重新扫描，同时清除过期的“需要位置权限”提示。
+- **蓝牙**：`BluetoothScanner` 在应用回到前台、进入蓝牙页面以及延迟复查时重新读取 `CBManager.authorization`。如果访问权限已在系统设置中开启，但仍停留在 `.unauthorized` 的控制器会被重建，待扫描请求会在蓝牙就绪后自动继续。
+- **本地网络（局域网）**：`LocalNetworkMonitor` 维持一个轻量 `NWBrowser` 来推断 macOS 15+ 的本地网络授权结果（`.ready` 表示允许，DNS `PolicyDenied` / `EPERM` 表示拒绝）。被拒绝时局域网页面会显示权限横幅，提供“打开系统设置”和“重新检测”；从系统设置返回后会自动复查，并在授权后自动重跑之前受阻的扫描。
+- **回到前台统一复查**：`RootView` 监听 `NSApplication.didBecomeActiveNotification`，每次回到前台都会重新同步位置、蓝牙与本地网络三个权限模型，在系统设置中修改授权后无需重启即可生效。
+- **权限弹窗本地化**：权限用途说明提供 `en.lproj/InfoPlist.strings` 与 `zh-Hans.lproj/InfoPlist.strings` 本地化，系统授权弹窗跟随 macOS 语言显示。
 
 ### Bonjour 服务类型白名单
 macOS 15+ 会按 `Info.plist` 中的 `NSBonjourServices` 校验 DNS-SD 浏览请求。Retilium 已内置 110+ 个常见服务类型（AirPlay、RAOP、Companion Link、HomeKit、Matter、Miot、SMB、AFP、IPP、AirPrint、Google Cast、Spotify Connect、Sonos、Plex、打印机、NAS、智能家居、远程桌面等），并包含系统元查询所需的 `_services._dns-sd._udp` 与 `_dns-sd._udp`。
@@ -189,7 +198,8 @@ Retilium/
 │   ├── DeviceIdentification.swift # Apple 型号标识 → 市场名称、Bonjour TXT 型号提示
 │   ├── LocalPortService.swift     # lsof 解析（普通 / 管理员）
 │   ├── WiFiService.swift          # CoreWLAN 封装
-│   ├── BluetoothScanner.swift     # CoreBluetooth BLE 实时扫描（惰性初始化）
+│   ├── BluetoothScanner.swift     # CoreBluetooth BLE 实时扫描（惰性初始化、权限状态实时同步）
+│   ├── LocalNetworkPermission.swift # 基于 NWBrowser 的本地网络授权监控
 │   ├── SystemInfoService.swift    # system_profiler + sysctl + 网络信息
 │   ├── ReportBuilder.swift        # 自包含 HTML 诊断报告
 │   └── ProcessRunner.swift        # 异步子进程执行、sysctl、文件描述符上限
@@ -212,6 +222,8 @@ Retilium/
 └── Resources/
     ├── Assets.xcassets            # App 图标与强调色
     ├── Info.plist                 # 权限说明、Bonjour 白名单、最低系统版本
+    ├── en.lproj/InfoPlist.strings # 英文权限用途说明
+    ├── zh-Hans.lproj/InfoPlist.strings # 中文权限用途说明
     ├── oui.json                   # IEEE MA-L 离线厂商库（约 4 万条）
     └── apple-models.json          # Apple 型号标识 → 市场名称（SOFA 数据，600+ 条）
 RetiliumTests/
@@ -240,7 +252,7 @@ Scripts/
 - 所有信号、端口、进程等数据均使用等宽数字，避免刷新时跳动；端口号与 PID 使用 `Text(verbatim:)` 禁止千分位分隔。
 - 扫描进行中展示轻量雷达动画与阶段式进度（ICMP / ARP / TCP / Bonjour / 信息补全：反向 DNS、SMB、IPv6）；雷达仅在实际扫描时渲染，完成后展示可交互设备网格与明确的空状态。
 - 关键操作均带 `.help` 提示与快捷键（`⌘R` 重新扫描 / 刷新，`⇧⌘P` Quick Look 报告，`⇧⌘R` 刷新系统信息）。
-- 蓝牙与位置权限只在对应页面首次需要时触发；应用启动阶段不会请求蓝牙或位置权限。
+- 蓝牙与位置权限只在对应页面首次需要时触发；应用启动阶段不会请求蓝牙或位置权限。权限状态会在应用回到前台时实时同步，在系统设置中完成的授权无需重启即可生效，受阻的扫描会自动继续或重扫。
 
 ---
 
@@ -248,7 +260,8 @@ Scripts/
 
 - **仅支持 Apple Silicon**：`ARCHS = arm64`，未提供 x86_64 构建。
 - **蓝牙**：仅 BLE；经典蓝牙（如旧款耳机）不会出现在列表中，也无法读取其 RSSI。
-- **Wi-Fi**：SSID / BSSID / 附近网络名称依赖“位置”权限；被拒绝时仍能读取 RSSI、噪声、信道与速率，并给出引导。
+- **Wi-Fi**：SSID / BSSID / 附近网络名称依赖“位置”权限；被拒绝时仍能读取 RSSI、噪声、信道与速率，并给出引导。在系统设置中开启授权后，应用回到前台会自动识别并继续附近网络扫描。
+- **本地网络**：macOS 没有直接查询本地网络授权的公开 API，Retilium 通过 `NWBrowser` 状态推断拒绝并在应用回到前台时复查。如果扫描在系统弹窗尚未作答时就已结束，授权后会自动重新扫描。
 - **本机端口**：普通模式只覆盖当前用户可见的进程；系统守护进程需要管理员模式。管理员模式每次刷新都会重新弹出系统授权框。
 - **局域网**：
   - 单个子网超过 4094 台主机（大于 `/20`）时会被拒绝并提示切换接口。

@@ -1,4 +1,6 @@
 import XCTest
+import Network
+import dnssd
 @testable import Retilium
 
 final class RetiliumCoreTests: XCTestCase {
@@ -322,6 +324,34 @@ final class LocalizationAndSettingsTests: XCTestCase {
         XCTAssertTrue(html.contains("Network Overview"))
         XCTAssertTrue(html.contains("lang=\"en\""))
         XCTAssertFalse(html.contains("网络概览"))
+    }
+
+    func testWiFiAuthorizationStatusMapping() {
+        let model = WiFiViewModel()
+        model.locationStatus = .authorizedAlways
+        XCTAssertTrue(model.isLocationAuthorized)
+        XCTAssertFalse(model.isLocationDenied)
+
+        model.locationStatus = .denied
+        XCTAssertFalse(model.isLocationAuthorized)
+        XCTAssertTrue(model.isLocationDenied)
+
+        model.locationStatus = .restricted
+        XCTAssertFalse(model.isLocationAuthorized)
+        XCTAssertTrue(model.isLocationDenied)
+
+        model.locationStatus = .notDetermined
+        XCTAssertFalse(model.isLocationAuthorized)
+        XCTAssertFalse(model.isLocationDenied)
+    }
+
+    func testLocalNetworkPermissionRecognizesPolicyDeniedErrors() {
+        XCTAssertTrue(LocalNetworkPermission.isPolicyDenied(.dns(DNSServiceErrorType(kDNSServiceErr_PolicyDenied))))
+        XCTAssertFalse(LocalNetworkPermission.isPolicyDenied(.dns(DNSServiceErrorType(kDNSServiceErr_NoSuchRecord))))
+        XCTAssertTrue(LocalNetworkPermission.isPolicyDenied(.posix(.EPERM)))
+        XCTAssertTrue(LocalNetworkPermission.isPolicyDenied(.posix(.EACCES)))
+        XCTAssertFalse(LocalNetworkPermission.isPolicyDenied(.posix(.ECONNREFUSED)))
+        XCTAssertFalse(LocalNetworkPermission.isPolicyDenied(.dns(DNSServiceErrorType(kDNSServiceErr_Timeout))))
     }
 
     func testSettingsPersistLanguageAndTheme() {

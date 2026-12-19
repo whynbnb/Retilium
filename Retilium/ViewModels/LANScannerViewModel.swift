@@ -64,6 +64,9 @@ final class LANScannerViewModel {
     var lastScan: LANScanResult?
     var errorMessage: String?
     var hasAutoScanned = false
+    /// Inferred Local Network privacy status (macOS 15+). `unknown` means the system has not
+    /// decided yet, e.g. the prompt is still showing.
+    var localNetworkStatus: LocalNetworkAuthorization = .unknown
 
     // List controls
     var selectedDeviceID: String?
@@ -86,6 +89,8 @@ final class LANScannerViewModel {
     @ObservationIgnored private var cancellation: ScanCancellation?
     @ObservationIgnored private var detailTask: Task<Void, Never>?
     @ObservationIgnored private var detailCancellation: ScanCancellation?
+    @ObservationIgnored private var localNetworkMonitor: LocalNetworkMonitor?
+    @ObservationIgnored private var rescanAfterLocalNetworkGrant = false
     /// Persisted custom display names keyed by `DiscoveredDevice.aliasKey` (MAC or IP).
     @ObservationIgnored private var aliases: [String: String] = LANScannerViewModel.storedAliases()
 
@@ -196,6 +201,7 @@ final class LANScannerViewModel {
 
     func onAppear() async {
         await reloadInterfaces()
+        ensureLocalNetworkMonitor()
         if !hasAutoScanned {
             hasAutoScanned = true
             if selectedInterface?.isSupported == true {
@@ -240,6 +246,51 @@ final class LANScannerViewModel {
         }
     }
 
+    // MARK: Local Network permission
+
+    private func ensureLocalNetworkMonitor() {
+        guard localNetworkMonitor == nil else { return }
+        let monitor = LocalNetworkMonitor { [weak self] status in
+            Task { @MainActor [weak self] in
+                self?.applyLocalNetworkStatus(status)
+            }
+        }
+        localNetworkMonitor = monitor
+        monitor.start()
+    }
+
+    /// Re-queues the Local Network authorization check. Call on app activation and from the
+    /// permission banner's Re-check button so a decision made in System Settings is picked up.
+    func refreshLocalNetworkPermission() {
+        ensureLocalNetworkMonitor()
+        localNetworkMonitor?.restart()
+    }
+
+    private func applyLocalNetworkStatus(_ status: LocalNetworkAuthorization) {
+        let previous = localNetworkStatus
+        guard status != previous else { return }
+        localNetworkStatus = status
+        guard status == .authorized else { return }
+        let hadNoRemoteDevices = lastScan.map { scan in
+            !scan.devices.contains { !$0.isLocal }
+        } ?? false
+        let shouldRescan = rescanAfterLocalNetworkGrant || (previous == .denied && hadNoRemoteDevices)
+        guard shouldRescan else {
+            rescanAfterLocalNetworkGrant = false
+            return
+        }
+        if isScanning {
+            // The in-flight scan may have started before access was granted; let finishScan
+            // decide whether it needs one more pass.
+            rescanAfterLocalNetworkGrant = true
+        } else {
+            rescanAfterLocalNetworkGrant = false
+            if selectedInterface?.isSupported == true {
+                startScan()
+            }
+        }
+    }
+
     // MARK: Main LAN scan
 
     func startScan() {
@@ -250,6 +301,11 @@ final class LANScannerViewModel {
         guard interface.isSupported else {
             errorMessage = L("子网 \(interface.network.cidr) 过大（\(interface.network.hostCount) 台主机），请选择 /20 或更小的子网。", "Subnet \(interface.network.cidr) is too large (\(interface.network.hostCount) hosts). Choose a /20 or smaller subnet.")
             return
+        }
+        if localNetworkStatus != .authorized {
+            // Remember that this pass may overlap the system permission prompt; finishScan
+            // clears the flag if remote devices prove access is already working.
+            rescanAfterLocalNetworkGrant = true
         }
         cancelScan(silent: true)
         cancelDetailScan()
@@ -297,6 +353,21 @@ final class LANScannerViewModel {
         isScanning = false
         progress = 1
         progressMessage = L("扫描完成", "Scan complete")
+        let hasRemoteDevices = result.devices.contains { !$0.isLocal }
+        if hasRemoteDevices {
+            // A remote device proves local network access is working.
+            localNetworkStatus = .authorized
+            rescanAfterLocalNetworkGrant = false
+        } else if localNetworkStatus != .authorized {
+            // The scan may have overlapped the permission prompt. If access is granted later,
+            // refresh automatically instead of leaving an empty result behind.
+            rescanAfterLocalNetworkGrant = true
+            ensureLocalNetworkMonitor()
+        } else if rescanAfterLocalNetworkGrant {
+            // Access was granted while this scan was running; give it one clean pass.
+            rescanAfterLocalNetworkGrant = false
+            scheduleRescanAfterGrant()
+        }
         if let selectedDeviceID, !devices.contains(where: { $0.ip == selectedDeviceID }) {
             self.selectedDeviceID = nil
             cancelDetailScan()
@@ -305,6 +376,14 @@ final class LANScannerViewModel {
            let wanted = ProcessInfo.processInfo.environment["RETILIUM_OPEN_DEVICE"],
            devices.contains(where: { $0.ip == wanted }) {
             self.selectedDeviceID = wanted
+        }
+    }
+
+    private func scheduleRescanAfterGrant() {
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard let self, !self.isScanning, self.selectedInterface?.isSupported == true else { return }
+            self.startScan()
         }
     }
 
@@ -333,6 +412,7 @@ final class LANScannerViewModel {
         progress = 0
         progressMessage = ""
         errorMessage = nil
+        rescanAfterLocalNetworkGrant = false
     }
 
     /// Renames a device for display. Empty / whitespace-only names remove the custom alias.

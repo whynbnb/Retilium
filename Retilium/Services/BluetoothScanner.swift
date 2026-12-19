@@ -24,6 +24,9 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
     @ObservationIgnored private var store: [UUID: BLEDevice] = [:]
     @ObservationIgnored private var flushTask: Task<Void, Never>?
     @ObservationIgnored private var advertisementCounter = 0
+    @ObservationIgnored private var authorizationSyncTask: Task<Void, Never>?
+    @ObservationIgnored private var authorizationSyncGeneration = 0
+    @ObservationIgnored private var staleRecoveryAttempts = 0
 
     override init() {
         super.init()
@@ -43,8 +46,76 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
 
     // MARK: Controls
 
+    /// Re-reads the system Bluetooth authorization / controller state without prompting.
+    /// Called when the app becomes active (for example after changing Settings) and when the
+    /// Bluetooth page appears, so an approval made in System Settings takes effect immediately.
+    func refreshFromSystem() {
+        authorizationSyncGeneration += 1
+        staleRecoveryAttempts = 0
+        let generation = authorizationSyncGeneration
+        syncWithSystem()
+        scheduleAuthorizationRecheck(
+            generation: generation,
+            delays: [.milliseconds(450), .seconds(1.2)]
+        )
+    }
+
+    private func syncWithSystem() {
+        let authorization = CBManager.authorization
+        if authorization == .denied || authorization == .restricted {
+            if availability != .unauthorized {
+                availability = .unauthorized
+                isScanning = false
+                scanStartedAt = nil
+            }
+            return
+        }
+        if let central {
+            // A manager created while access was denied can keep reporting `.unauthorized`
+            // even after Bluetooth is allowed in System Settings. Recreate it in that case.
+            if central.state == .unauthorized, authorization == .allowedAlways {
+                if staleRecoveryAttempts < 2 {
+                    staleRecoveryAttempts += 1
+                    central.stopScan()
+                    self.central = nil
+                    isScanning = false
+                    scanStartedAt = nil
+                    ensureCentral()
+                    return
+                }
+            }
+            handleStateUpdate(central)
+        } else if authorization == .allowedAlways {
+            if wantsScanning {
+                ensureCentral()
+            } else if availability == .unauthorized {
+                availability = .idle
+            }
+        } else if authorization == .notDetermined, availability == .unauthorized {
+            availability = .idle
+        }
+    }
+
+    private func scheduleAuthorizationRecheck(generation: Int, delays: [Duration]) {
+        authorizationSyncTask?.cancel()
+        authorizationSyncTask = Task { [weak self] in
+            for delay in delays {
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled, let self, self.authorizationSyncGeneration == generation else { return }
+                self.syncWithSystem()
+            }
+        }
+    }
+
     func startScanning() {
         wantsScanning = true
+        let authorization = CBManager.authorization
+        if authorization == .denied || authorization == .restricted {
+            availability = .unauthorized
+            isScanning = false
+            scanStartedAt = nil
+            return
+        }
         ensureCentral()
         beginScanIfPossible()
     }
@@ -67,6 +138,12 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
         lastFlush = nil
         scanStartedAt = nil
         wantsScanning = true
+        let authorization = CBManager.authorization
+        if authorization == .denied || authorization == .restricted {
+            availability = .unauthorized
+            isScanning = false
+            return
+        }
         ensureCentral()
         if let central, central.state == .poweredOn {
             if central.isScanning { central.stopScan() }
@@ -127,6 +204,7 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
         switch central.state {
         case .poweredOn:
             availability = .poweredOn
+            staleRecoveryAttempts = 0
             beginScanIfPossible()
         case .poweredOff:
             availability = .poweredOff
@@ -136,6 +214,10 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
             availability = .unauthorized
             isScanning = false
             scanStartedAt = nil
+            if CBManager.authorization == .allowedAlways {
+                let generation = authorizationSyncGeneration
+                scheduleAuthorizationRecheck(generation: generation, delays: [.milliseconds(500)])
+            }
         case .unsupported:
             availability = .unsupported
             isScanning = false

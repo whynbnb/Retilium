@@ -61,6 +61,7 @@ struct BluetoothView: View {
                         Label(bluetooth.isScanning ? L("停止扫描", "Stop Scanning") : L("开始扫描", "Start Scanning"), systemImage: bluetooth.isScanning ? "stop.fill" : "play.fill")
                     }
                     .buttonStyle(PrimaryButtonStyle(tint: bluetooth.isScanning ? Theme.rose : Theme.violet))
+                    .disabled(bluetooth.availability == .unauthorized || bluetooth.availability == .unsupported)
                 }
             }
             .padding(.horizontal, 28)
@@ -103,6 +104,7 @@ struct BluetoothView: View {
             toggleInspector()
         }
         .task {
+            bluetooth.refreshFromSystem()
             bluetooth.startScanning()
         }
         .onDisappear {

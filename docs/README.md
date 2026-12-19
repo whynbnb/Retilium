@@ -67,7 +67,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - **Nearby network scan:** SSID, BSSID, RSSI, channel/band/width, PHY and security; sorted by signal strength, filterable by band, and marks the currently connected network.
 - **Network details sidebar:** click any nearby network card (or the toolbar sidebar button) to open a floating right sidebar with SSID, BSSID, channel, band, width, PHY mode, security, connection status plus RSSI, noise, SNR and a relative signal meter.
 - **Card / list view toggle** in the header for nearby networks; the preference is stored in `settings.viewMode.wifi`.
-- Location-permission guidance: clear explanation and a System Settings shortcut when undetermined or denied. RSSI, channel and link rate still work without Location access.
+- Location-permission guidance: clear explanation and a System Settings shortcut when undetermined or denied. Permission status updates live (delegate + app-activation re-check); a scan requested before authorization starts as soon as the prompt is allowed, and blocked scans re-run automatically after access is granted. RSSI, channel and link rate still work without Location access.
 - Extra precision: current-connection panel shows adapter MAC, transmit power (mW and dBm), interface mode, supported channel count and channel center frequency; nearby network details add center frequency in MHz, AP vendor (from BSSID OUI), country code, beacon interval, infrastructure / IBSS mode, noise and SNR.
 
 ### 5. Bluetooth LE Scanner
@@ -76,7 +76,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - Toggle to hide unnamed devices or show only connectable devices; UI updates are coalesced to roughly every 0.5 seconds to avoid constant re-rendering in busy radio environments.
 - **Device details sidebar:** click any BLE card (or the toolbar sidebar button) to open a floating right sidebar with the live identifier, advertised local name, vendor / company ID, current / average / min / max RSSI, signal quality, TX power, estimated distance, first / last seen times, advertisement count, average advertisement rate and interval, advertised and solicited service UUIDs, service data and manufacturer data (raw hex plus payload after the Company ID).
 - **Card / list view toggle** in the header; the preference is stored in `settings.viewMode.bluetooth`.
-- Dedicated status screens for Bluetooth off, unauthorized, unsupported and resetting states.
+- Dedicated status screens for Bluetooth off, unauthorized, unsupported and resetting states; authorization is re-synced with the system on app activation and a previously unauthorized manager is recreated after access is granted in System Settings.
 - **Lazy initialization:** `CBCentralManager` is created only when the Bluetooth page is opened, so launch never triggers the Bluetooth permission prompt early.
 - macOS public frameworks expose BLE advertisements only; classic Bluetooth signal strength cannot be read, and the UI states this explicitly.
 
@@ -128,7 +128,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **46 tests**, all passing:
+There are currently **48 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
@@ -136,7 +136,7 @@ There are currently **46 tests**, all passing:
 - LAN multi-channel merge logic (ICMP + ARP + TCP + Bonjour + reverse DNS + NetBIOS + IPv6; filtering local host, wrong interfaces and wrong subnets; gateway inference; PTR hostname trimming and placeholder rejection; separate DNS name / mDNS name / SMB name & domain / identification; IPv6 bucketing; optional local host inclusion with interface identity, “This Mac” flag and no gateway inference; remembered “Include This Mac” option defaulting to on; persisted custom aliases and Clear Results).
 - Enrichment parsers and helpers: captured NBSTAT response fixtures (SMB name and workgroup), EUI-64 link-local derivation, IPv6 classification, IPv6 attribution by EUI-64 / NDP MAC / interface / hostname AAAA, and the bundled Apple model identifier table with Bonjour TXT extraction.
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
-- **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme.
+- **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme; WiFi authorization-status mapping and Local Network `PolicyDenied` error classification.
 
 ---
 
@@ -150,6 +150,15 @@ Retilium does not use App Sandbox because network diagnostics need raw sockets, 
 | Bluetooth | First visit to the Bluetooth page | BLE advertisement scanning and RSSI (`NSBluetoothAlwaysUsageDescription`) |
 | Location | First visit to the Wi-Fi page | Read SSID/BSSID and nearby network names (`NSLocationWhenInUseUsageDescription`) |
 | Administrator | Clicking “All Processes” on the Ports page | Run `/usr/sbin/lsof` once as root for system daemons; no resident component is installed |
+
+### Live permission synchronization
+System permissions are requested lazily on the page that needs them, but their state is never cached from that first attempt:
+
+- **Location (Wi-Fi):** `WiFiViewModel` uses a `CLLocationManagerDelegate` and also re-reads `authorizationStatus` whenever the app becomes active. A scan requested while authorization is undecided waits for the prompt and starts automatically once allowed; a scan blocked by missing Location access is re-run automatically after access is granted, and stale permission notices are cleared.
+- **Bluetooth:** `BluetoothScanner` re-reads `CBManager.authorization` on app activation, when the Bluetooth page appears, and on delayed rechecks. A manager stuck in `.unauthorized` after access was granted in System Settings is recreated, and a pending scan resumes once the controller is powered on.
+- **Local Network (LAN):** `LocalNetworkMonitor` keeps a lightweight `NWBrowser` alive to infer the macOS 15+ decision (`.ready` = allowed, DNS `PolicyDenied` / `EPERM` = denied). The LAN page shows a permission banner with Open System Settings and Re-check actions when denied; returning from System Settings re-checks automatically and re-runs a blocked scan after access is granted.
+- **Activation hook:** `RootView` listens for `NSApplication.didBecomeActiveNotification` and resynchronizes all three permission-backed models, so changes made in System Settings apply immediately without relaunching.
+- **Localized prompts:** usage descriptions are localized in `en.lproj/InfoPlist.strings` and `zh-Hans.lproj/InfoPlist.strings`, so system permission prompts follow the macOS language.
 
 ### Bonjour service allowlist
 macOS 15+ validates DNS-SD browse requests against `NSBonjourServices` in `Info.plist`. Retilium ships with 110+ common service types (AirPlay, RAOP, Companion Link, HomeKit, Matter, Miot, SMB, AFP, IPP, AirPrint, Google Cast, Spotify Connect, Sonos, Plex, printers, NAS, smart home, remote desktop and more), plus `_services._dns-sd._udp` and `_dns-sd._udp`, which the meta-query path requires on current macOS releases.
@@ -189,7 +198,8 @@ Retilium/
 │   ├── DeviceIdentification.swift # Apple model identifier → marketing name, Bonjour TXT model hints
 │   ├── LocalPortService.swift     # lsof parsing (user / admin)
 │   ├── WiFiService.swift          # CoreWLAN wrapper
-│   ├── BluetoothScanner.swift     # CoreBluetooth BLE scanner (lazy central)
+│   ├── BluetoothScanner.swift     # CoreBluetooth BLE scanner (lazy central, live authorization sync)
+│   ├── LocalNetworkPermission.swift # NWBrowser-based Local Network authorization monitor
 │   ├── SystemInfoService.swift    # system_profiler + sysctl + network info
 │   ├── ReportBuilder.swift        # Self-contained HTML diagnostics report
 │   └── ProcessRunner.swift        # Async subprocess runner, sysctl, FD limit helpers
@@ -212,6 +222,8 @@ Retilium/
 └── Resources/
     ├── Assets.xcassets            # App icon and accent color
     ├── Info.plist                 # Usage descriptions, Bonjour allowlist, minimum OS
+    ├── en.lproj/InfoPlist.strings # English permission usage descriptions
+    ├── zh-Hans.lproj/InfoPlist.strings # Chinese permission usage descriptions
     ├── oui.json                   # IEEE MA-L vendor database (~40k prefixes)
     └── apple-models.json          # Apple model identifiers → marketing names (SOFA data, 600+ entries)
 RetiliumTests/
@@ -240,7 +252,7 @@ Scripts/
 - Signal, port and PID values use monospaced digits to avoid layout jitter; port numbers and PIDs are rendered with `Text(verbatim:)` to avoid thousands separators.
 - Scanning shows a lightweight radar sweep and phased progress (ICMP / ARP / TCP / Bonjour / enrichment: reverse DNS, SMB, IPv6); the radar is rendered only while a scan is actually running. Completed scans show an interactive device grid, with clear empty states and next actions when no data is available.
 - Key actions have `.help` tooltips and shortcuts (`⌘R` rescan/refresh, `⇧⌘P` Quick Look report, `⇧⌘R` refresh system info).
-- Bluetooth and Location permissions are requested only on their respective pages; launch does not prompt for Bluetooth or Location.
+- Bluetooth and Location permissions are requested only on their respective pages; launch does not prompt for Bluetooth or Location. Permission state is synchronized live on app activation so approvals made in System Settings take effect immediately, and permission-blocked scans resume or re-run automatically.
 
 ---
 
@@ -248,7 +260,8 @@ Scripts/
 
 - **Apple Silicon only:** `ARCHS = arm64`; no x86_64 build.
 - **Bluetooth:** BLE only; classic Bluetooth devices (such as older headphones) do not appear and their RSSI cannot be read.
-- **Wi-Fi:** SSID/BSSID and nearby names depend on Location access. Without it, RSSI, noise, channel and rate remain available with guidance in the UI.
+- **Wi-Fi:** SSID/BSSID and nearby names depend on Location access. Without it, RSSI, noise, channel and rate remain available with guidance in the UI. Granting access in System Settings is picked up when the app becomes active and the nearby scan resumes automatically.
+- **Local Network:** macOS does not expose a direct authorization query; Retilium infers denial from `NWBrowser` state and re-checks on app activation. If a scan runs before the system prompt is answered, it re-runs automatically once access is granted.
 - **Local ports:** the default scope covers only processes visible to the current user. System daemons require the admin mode, which prompts for authorization again on each refresh.
 - **LAN scanning:**
   - Subnets with more than 4094 hosts (larger than `/20`) are rejected with a prompt to choose another interface.

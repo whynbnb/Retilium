@@ -461,6 +461,17 @@ func openLocationPrivacySettings() {
 }
 
 @MainActor
+func openLocalNetworkPrivacySettings() {
+    let candidates = [
+        "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork",
+        "x-apple.systempreferences:com.apple.preference.security?Privacy"
+    ]
+    for candidate in candidates {
+        if let url = URL(string: candidate), NSWorkspace.shared.open(url) { return }
+    }
+}
+
+@MainActor
 func openBluetoothPrivacySettings() {
     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth") {
         NSWorkspace.shared.open(url)

@@ -32,6 +32,9 @@ struct LANScannerView: View {
 
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 14) {
+                    if model.localNetworkStatus == .denied {
+                        localNetworkBanner
+                    }
                     if let error = model.errorMessage {
                         ErrorBanner(message: error, tint: Theme.amber)
                     }
@@ -90,6 +93,41 @@ struct LANScannerView: View {
     private func closeInspector() {
         updateInspector(presented: false)
         model.selectDevice(nil)
+    }
+
+    // MARK: Local Network permission banner
+
+    private var localNetworkBanner: some View {
+        HStack(alignment: .center, spacing: 12) {
+            IconBubble(symbol: "network.slash", tint: Theme.rose, size: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L("本地网络权限已关闭，无法发现局域网设备", "Local Network Access Is Off; LAN Devices Are Hidden"))
+                    .font(.system(size: 13, weight: .semibold))
+                Text(L("macOS 正在阻止 Retilium 访问本地网络。请在“系统设置 › 隐私与安全性 › 本地网络”中允许 Retilium；返回应用后会自动重新检测并重新扫描。", "macOS is blocking Retilium from accessing the local network. Allow Retilium in System Settings › Privacy & Security › Local Network; when you return, Retilium re-checks and scans again automatically."))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 10)
+            HStack(spacing: 8) {
+                Button {
+                    model.refreshLocalNetworkPermission()
+                } label: {
+                    Label(L("重新检测", "Re-check"), systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(SecondaryButtonStyle(compact: true, tint: Theme.rose))
+                Button {
+                    openLocalNetworkPrivacySettings()
+                } label: {
+                    Label(L("打开系统设置", "Open System Settings"), systemImage: "gearshape")
+                }
+                .buttonStyle(SecondaryButtonStyle(compact: true, tint: Theme.rose))
+            }
+            .fixedSize()
+        }
+        .padding(13)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.rose.opacity(0.09)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.rose.opacity(0.20), lineWidth: 1))
     }
 
     // MARK: Header
@@ -420,6 +458,16 @@ struct LANScannerView: View {
                         message: L("上一次扫描已取消或尚未开始。点击“开始扫描”发现局域网中的设备、Bonjour 服务与开放端口。", "The previous scan was cancelled or has not started. Click “Start Scan” to discover LAN devices, Bonjour services and open ports."),
                         actionTitle: L("开始扫描", "Start Scan"),
                         action: { model.startScan() }
+                    )
+                }
+            } else if model.localNetworkStatus == .denied {
+                GlassCard {
+                    EmptyStateView(
+                        symbol: "network.slash",
+                        title: L("无法访问本地网络", "Local Network Access Is Off"),
+                        message: L("请在“系统设置 › 隐私与安全性 › 本地网络”中允许 Retilium，然后点击“重新检测”。授权后会自动重新扫描。", "Allow Retilium in System Settings › Privacy & Security › Local Network, then click “Re-check”. Scanning resumes automatically after access is granted."),
+                        actionTitle: L("打开系统设置", "Open System Settings"),
+                        action: { openLocalNetworkPrivacySettings() }
                     )
                 }
             } else {

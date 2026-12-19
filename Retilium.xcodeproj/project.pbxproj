@@ -64,6 +64,7 @@
 		E4DE20C1E1213EC8D9D9209E /* apple-models.json in Resources */ = {isa = PBXBuildFile; fileRef = F7D3D72FED73837A34527BE0 /* apple-models.json */; };
 		EF298CFC1D570E28871F4A7A /* LANScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE6743FA79C512E95D502F5 /* LANScanner.swift */; };
 		F01247B08B9FE960F0F894FC /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C4CC2B58160DACA2E42C5C0E /* InfoPlist.strings */; };
+		F1C45D069225857090F08FC3 /* DeviceActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF32C45F399BD623A2A66D53 /* DeviceActions.swift */; };
 		FA651FDF8B80747E775C8E17 /* SystemModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 647AE7DC79AAD5C639D7813E /* SystemModels.swift */; };
 /* End PBXBuildFile section */
 
@@ -131,6 +132,7 @@
 		D287AC7FA625B3B09E1EBF44 /* PortInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortInspectorView.swift; sourceTree = "<group>"; };
 		D7CB47F294FA3DDEDF4D916E /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
 		DCC1D8403BE307C47759CA5F /* CoreLocation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreLocation.framework; path = System/Library/Frameworks/CoreLocation.framework; sourceTree = SDKROOT; };
+		DF32C45F399BD623A2A66D53 /* DeviceActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceActions.swift; sourceTree = "<group>"; };
 		DFFE491BB51BE0830DBE80DD /* ICMPPinger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICMPPinger.swift; sourceTree = "<group>"; };
 		E07C4AA4481545CC100A2B1E /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		E8D8DD00567B6550EB309589 /* InspectorSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorSidebar.swift; sourceTree = "<group>"; };
@@ -229,6 +231,7 @@
 				231940478FEA37E2F8336B03 /* ARPService.swift */,
 				0E6B4D1CFBF6DE0796561CD9 /* BluetoothScanner.swift */,
 				A8F73D9391D2B33C0AAA0DCC /* BonjourDiscovery.swift */,
+				DF32C45F399BD623A2A66D53 /* DeviceActions.swift */,
 				F088F7162AC084004049B728 /* DeviceIdentification.swift */,
 				DFFE491BB51BE0830DBE80DD /* ICMPPinger.swift */,
 				527F342F71414F68844B3798 /* IPv6Discovery.swift */,
@@ -418,6 +421,7 @@
 				B7877C6DC9BA9D601763B357 /* BluetoothView.swift in Sources */,
 				C3B164D0AD90AD3562B77153 /* BonjourDiscovery.swift in Sources */,
 				852E4C56B99B90C1CDEF87AD /* DashboardView.swift in Sources */,
+				F1C45D069225857090F08FC3 /* DeviceActions.swift in Sources */,
 				BE7CA52F47BB65BF811F4382 /* DeviceIdentification.swift in Sources */,
 				8DF0F5F9BC040F1C49232F40 /* DeviceInspectorView.swift in Sources */,
 				A5ED41594C3B691937659337 /* ICMPPinger.swift in Sources */,

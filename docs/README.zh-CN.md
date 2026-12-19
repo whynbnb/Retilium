@@ -42,6 +42,7 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - **离线 OUI 厂商库**：内置 IEEE MA-L 数据库（约 4 万个前缀），无需联网即可识别 MAC 厂商。
 - **三种扫描模式**：极速（约 2–3 秒）/ 均衡（约 4–5 秒，推荐）/ 深度（约 5–7 秒，更多探测端口）。
 - **设备卡片**：自动推断设备类型（路由器、电脑、手机、平板、打印机、电视、音箱、NAS、智能家居），显示名称、IP、厂商/MAC、延迟、开放端口、Bonjour 服务与发现方式；本机条目额外显示“本机”标记与接口名（`en0`、`en1` 等）。
+- **快捷操作与网络唤醒**：在设备卡片 / 列表行右键（或使用详情侧边栏的“快捷操作”卡片）可以复制 IP、MAC 或纯文本设备摘要，打开检测到的 Web 界面（常见端口上的 `http` / `https`）或文件共享（`smb://` / `afp://`），复制 `ssh` 命令，或向设备 MAC 发送 Wake-on-LAN 魔术包（UDP 9 端口，同时发往受限广播、子网定向广播与设备单播地址）。网络唤醒仅对拥有有效 MAC 的非本机设备提供，不需要额外权限。
 - **自定义名称与清除结果**：详情侧边栏标题旁的铅笔按钮可编辑设备显示名称；别名会持久化（`settings.lan.aliases`，按 MAC 或 IP 索引），在卡片、列表、概览、搜索与报告中优先于所有自动识别的名称，也可一键恢复默认名称。顶部的 **清除结果** 按钮会清空当前扫描结果与选中状态，但保留自定义名称、视图选项与“包含本机”偏好。
 - 支持搜索、仅看有开放端口的设备、按 IP / 名称 / 端口数 / 延迟排序。
 - 顶部提供 **卡片 / 列表模式切换**，每个页面独立记忆选择（`settings.viewMode.lan`）。
@@ -128,7 +129,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **48 个测试**，全部通过，覆盖：
+当前共 **50 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
@@ -137,6 +138,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
 - 信息补全解析与辅助函数：真实抓取的 NBSTAT 应答样本（SMB 名称与工作组）、EUI-64 链路本地地址推导、IPv6 分类、按 EUI-64 / NDP MAC / 接口 / 主机名 AAAA 归属 IPv6、内置 Apple 型号标识表与 Bonjour TXT 提取。
 - **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
 - **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化；Wi-Fi 位置授权状态映射与本地网络 `PolicyDenied` 错误识别。
+- **设备快捷操作**：Wake-on-LAN 魔术包构造与 MAC 规范化（冒号、短横线、点分与纯十六进制；拒绝组播与全零地址）、广播目标选择、Web / 文件共享地址选择与摘要生成。
 
 ---
 
@@ -196,6 +198,7 @@ Retilium/
 │   ├── NetBIOSService.swift       # UDP/137 NBSTAT 查询（SMB 名称与工作组）
 │   ├── IPv6Discovery.swift        # ICMPv6 探测、NDP 缓存读取、AAAA 解析与 IPv6 归属
 │   ├── DeviceIdentification.swift # Apple 型号标识 → 市场名称、Bonjour TXT 型号提示
+│   ├── DeviceActions.swift        # 设备快捷操作链接与 Wake-on-LAN 魔术包发送
 │   ├── LocalPortService.swift     # lsof 解析（普通 / 管理员）
 │   ├── WiFiService.swift          # CoreWLAN 封装
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE 实时扫描（惰性初始化、权限状态实时同步）

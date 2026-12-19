@@ -354,6 +354,59 @@ final class LocalizationAndSettingsTests: XCTestCase {
         XCTAssertFalse(LocalNetworkPermission.isPolicyDenied(.dns(DNSServiceErrorType(kDNSServiceErr_Timeout))))
     }
 
+    func testWakeOnLANPacketAndNormalization() {
+        XCTAssertEqual(WakeOnLAN.normalizedMAC("aa:bb:cc:dd:ee:ff"), "AA:BB:CC:DD:EE:FF")
+        XCTAssertEqual(WakeOnLAN.normalizedMAC("aa-bb-cc-dd-ee-ff"), "AA:BB:CC:DD:EE:FF")
+        XCTAssertEqual(WakeOnLAN.normalizedMAC("aabb.ccdd.eeff"), "AA:BB:CC:DD:EE:FF")
+        XCTAssertEqual(WakeOnLAN.normalizedMAC("aabbccddeeff"), "AA:BB:CC:DD:EE:FF")
+        // Multicast, all-zero and malformed inputs are rejected.
+        XCTAssertNil(WakeOnLAN.normalizedMAC("01:00:5e:00:00:01"))
+        XCTAssertNil(WakeOnLAN.normalizedMAC("00:00:00:00:00:00"))
+        XCTAssertNil(WakeOnLAN.normalizedMAC("AA:BB:CC"))
+        XCTAssertNil(WakeOnLAN.normalizedMAC("ZZ:BB:CC:DD:EE:FF"))
+
+        let packet = WakeOnLAN.magicPacket(forMAC: "AA:BB:CC:DD:EE:FF")
+        XCTAssertEqual(packet?.count, 102)
+        XCTAssertEqual(Array(packet!.prefix(6)), [UInt8](repeating: 0xFF, count: 6))
+        for index in 0..<16 {
+            let offset = 6 + index * 6
+            XCTAssertEqual(Array(packet![offset..<(offset + 6)]), [0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF])
+        }
+        XCTAssertNil(WakeOnLAN.magicPacket(forMAC: "not-a-mac"))
+
+        XCTAssertEqual(
+            WakeOnLAN.broadcastTargets(forIP: "192.168.31.42", prefixLength: 24),
+            ["255.255.255.255", "192.168.31.255", "192.168.31.42"]
+        )
+        XCTAssertEqual(WakeOnLAN.broadcastTargets(forIP: nil, prefixLength: nil), ["255.255.255.255"])
+    }
+
+    func testDeviceActionLinks() {
+        func makeDevice(ip: String, ports: [Int]) -> DiscoveredDevice {
+            DiscoveredDevice(
+                ip: ip, macAddress: "AA:BB:CC:DD:EE:FF", vendor: "Test", hostname: "host",
+                bonjourName: nil,
+                openPorts: ports.map { OpenPort(port: $0, service: "", latencyMS: nil) },
+                bonjourServices: [], latencyMS: 1.0, discoveryMethods: [.tcp], lastSeen: Date(), isGateway: false
+            )
+        }
+        XCTAssertEqual(DeviceActionLinks.webURL(for: makeDevice(ip: "192.168.31.10", ports: [80]))?.absoluteString, "http://192.168.31.10")
+        XCTAssertEqual(DeviceActionLinks.webURL(for: makeDevice(ip: "192.168.31.10", ports: [80, 443]))?.absoluteString, "https://192.168.31.10")
+        XCTAssertEqual(DeviceActionLinks.webURL(for: makeDevice(ip: "192.168.31.10", ports: [8080]))?.absoluteString, "http://192.168.31.10:8080")
+        XCTAssertEqual(DeviceActionLinks.webURL(for: makeDevice(ip: "192.168.31.10", ports: [8443]))?.absoluteString, "https://192.168.31.10:8443")
+        XCTAssertNil(DeviceActionLinks.webURL(for: makeDevice(ip: "192.168.31.10", ports: [22])))
+
+        XCTAssertEqual(DeviceActionLinks.fileShareURL(for: makeDevice(ip: "192.168.31.10", ports: [445]))?.absoluteString, "smb://192.168.31.10")
+        XCTAssertEqual(DeviceActionLinks.fileShareURL(for: makeDevice(ip: "192.168.31.10", ports: [548]))?.absoluteString, "afp://192.168.31.10")
+        XCTAssertNil(DeviceActionLinks.fileShareURL(for: makeDevice(ip: "192.168.31.10", ports: [80])))
+        XCTAssertEqual(DeviceActionLinks.sshCommand(for: makeDevice(ip: "192.168.31.10", ports: [22])), "ssh 192.168.31.10")
+
+        let summary = DeviceActionLinks.summary(for: makeDevice(ip: "192.168.31.10", ports: [22, 445]))
+        XCTAssertTrue(summary.contains("192.168.31.10"))
+        XCTAssertTrue(summary.contains("AA:BB:CC:DD:EE:FF"))
+        XCTAssertTrue(summary.contains("22, 445"))
+    }
+
     func testSettingsPersistLanguageAndTheme() {
         let suiteName = "RetiliumTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

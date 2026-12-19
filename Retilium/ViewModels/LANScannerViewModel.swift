@@ -63,6 +63,8 @@ final class LANScannerViewModel {
     var progressMessage = ""
     var lastScan: LANScanResult?
     var errorMessage: String?
+    /// Transient status line shown after quick actions (e.g. Wake-on-LAN sent, text copied).
+    var actionNotice: String?
     var hasAutoScanned = false
     /// Inferred Local Network privacy status (macOS 15+). `unknown` means the system has not
     /// decided yet, e.g. the prompt is still showing.
@@ -91,6 +93,7 @@ final class LANScannerViewModel {
     @ObservationIgnored private var detailCancellation: ScanCancellation?
     @ObservationIgnored private var localNetworkMonitor: LocalNetworkMonitor?
     @ObservationIgnored private var rescanAfterLocalNetworkGrant = false
+    @ObservationIgnored private var actionNoticeTask: Task<Void, Never>?
     /// Persisted custom display names keyed by `DiscoveredDevice.aliasKey` (MAC or IP).
     @ObservationIgnored private var aliases: [String: String] = LANScannerViewModel.storedAliases()
 
@@ -428,6 +431,35 @@ final class LANScannerViewModel {
         }
         UserDefaults.standard.set(aliases, forKey: Self.aliasesKey)
         devices = visibleDevices(lastScan?.devices ?? devices)
+    }
+
+    // MARK: Quick actions
+
+    /// Shows a short-lived confirmation banner for quick actions.
+    func notifyAction(_ message: String) {
+        actionNotice = message
+        actionNoticeTask?.cancel()
+        actionNoticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.8))
+            guard !Task.isCancelled else { return }
+            self?.actionNotice = nil
+        }
+    }
+
+    /// Sends a Wake-on-LAN magic packet to the device's MAC address.
+    func wakeOnLAN(_ ip: String) async {
+        guard let device = devices.first(where: { $0.ip == ip }) else { return }
+        guard let mac = device.macAddress, let packet = WakeOnLAN.magicPacket(forMAC: mac) else {
+            notifyAction(L("无法唤醒：未获取到有效的 MAC 地址", "Cannot wake: no valid MAC address available"))
+            return
+        }
+        let targets = WakeOnLAN.broadcastTargets(forIP: device.ip, prefixLength: selectedInterface?.network.prefixLength)
+        let sent = await WakeOnLAN.send(magicPacket: packet, to: targets)
+        if sent {
+            notifyAction(L("已向 \(device.displayName) 发送网络唤醒魔术包", "Sent a Wake-on-LAN magic packet to \(device.displayName)"))
+        } else {
+            notifyAction(L("网络唤醒发送失败：无法创建 UDP 套接字", "Wake-on-LAN failed: unable to open a UDP socket"))
+        }
     }
 
     // MARK: Device selection and deep port scan

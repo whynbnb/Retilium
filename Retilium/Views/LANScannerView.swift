@@ -38,6 +38,9 @@ struct LANScannerView: View {
                     if let error = model.errorMessage {
                         ErrorBanner(message: error, tint: Theme.amber)
                     }
+                    if let notice = model.actionNotice {
+                        actionNoticeBanner(notice)
+                    }
                     if model.isScanning, !model.devices.isEmpty, model.selectedInterface?.isSupported == true {
                         rescanProgress
                     }
@@ -93,6 +96,31 @@ struct LANScannerView: View {
     private func closeInspector() {
         updateInspector(presented: false)
         model.selectDevice(nil)
+    }
+
+    // MARK: Quick action notice
+
+    private func actionNoticeBanner(_ message: String) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+            Text(message)
+                .font(.system(size: 12.5, weight: .medium))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button {
+                model.actionNotice = nil
+            } label: {
+                Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.accent.opacity(0.09)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.accent.opacity(0.20), lineWidth: 1))
     }
 
     // MARK: Local Network permission banner
@@ -500,6 +528,9 @@ struct LANScannerView: View {
                     LANDeviceListRow(device: device, isSelected: model.selectedDeviceID == device.ip) {
                         model.selectDevice(device.ip)
                     }
+                    .contextMenu {
+                        DeviceContextMenu(device: device)
+                    }
                 }
             }
         } else {
@@ -510,6 +541,9 @@ struct LANScannerView: View {
                 ForEach(model.filteredDevices) { device in
                     LANDeviceCard(device: device, isSelected: model.selectedDeviceID == device.ip) {
                         model.selectDevice(device.ip)
+                    }
+                    .contextMenu {
+                        DeviceContextMenu(device: device)
                     }
                 }
             }
@@ -898,5 +932,79 @@ extension Array where Element: Hashable {
     func uniqued() -> [Element] {
         var seen = Set<Element>()
         return filter { seen.insert($0).inserted }
+    }
+}
+
+
+// MARK: - Device context menu
+
+/// Shared right-click actions for LAN device cards and rows.
+struct DeviceContextMenu: View {
+    let device: DiscoveredDevice
+    @Environment(LANScannerViewModel.self) private var model
+
+    var body: some View {
+        Button {
+            model.selectDevice(device.ip)
+        } label: {
+            Label(L("查看详情", "Inspect"), systemImage: "sidebar.right")
+        }
+
+        Divider()
+
+        Button {
+            copyToPasteboard(device.ip)
+            model.notifyAction(L("已复制 IP 地址 \(device.ip)", "Copied IP address \(device.ip)"))
+        } label: {
+            Label(L("复制 IP 地址", "Copy IP Address"), systemImage: "doc.on.doc")
+        }
+
+        if let mac = device.macAddress {
+            Button {
+                copyToPasteboard(mac)
+                model.notifyAction(L("已复制 MAC 地址 \(mac)", "Copied MAC address \(mac)"))
+            } label: {
+                Label(L("复制 MAC 地址", "Copy MAC Address"), systemImage: "number")
+            }
+        }
+
+        Button {
+            copyToPasteboard(DeviceActionLinks.summary(for: device))
+            model.notifyAction(L("已复制设备摘要", "Copied device summary"))
+        } label: {
+            Label(L("复制设备摘要", "Copy Device Summary"), systemImage: "doc.on.clipboard")
+        }
+
+        if let url = DeviceActionLinks.webURL(for: device) {
+            Button {
+                NSWorkspace.shared.open(url)
+            } label: {
+                Label(L("在浏览器中打开 Web 界面", "Open Web Interface"), systemImage: "safari")
+            }
+        }
+
+        if let url = DeviceActionLinks.fileShareURL(for: device) {
+            Button {
+                NSWorkspace.shared.open(url)
+            } label: {
+                Label(L("打开文件共享", "Open File Sharing"), systemImage: "folder")
+            }
+        }
+
+        Button {
+            copyToPasteboard(DeviceActionLinks.sshCommand(for: device))
+            model.notifyAction(L("已复制 SSH 命令", "Copied SSH command"))
+        } label: {
+            Label(L("复制 SSH 命令", "Copy SSH Command"), systemImage: "terminal")
+        }
+
+        if let mac = device.macAddress, !device.isLocal {
+            Divider()
+            Button {
+                Task { await model.wakeOnLAN(device.ip) }
+            } label: {
+                Label(L("网络唤醒 (Wake on LAN) · \(mac)", "Wake on LAN · \(mac)"), systemImage: "power")
+            }
+        }
     }
 }

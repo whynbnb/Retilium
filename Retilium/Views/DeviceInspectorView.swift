@@ -43,6 +43,7 @@ private struct DeviceInspectorContent: View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 14) {
                 header
+                actionsSection
                 factsRow
                 latencySection
                 infoSection
@@ -150,6 +151,64 @@ private struct DeviceInspectorContent: View {
     private func commitNameEdit() {
         model.renameDevice(device.ip, to: draftName)
         isEditingName = false
+    }
+
+    // MARK: Quick actions
+
+    private var actionsSection: some View {
+        InspectorCard(title: L("快捷操作", "Quick Actions"), symbol: "bolt.fill", tint: Theme.accent) {
+            FlowLayout(spacing: 7) {
+                actionChip(title: L("复制 IP", "Copy IP"), symbol: "doc.on.doc") {
+                    copyToPasteboard(device.ip)
+                    model.notifyAction(L("已复制 IP 地址 \(device.ip)", "Copied IP address \(device.ip)"))
+                }
+                if let mac = device.macAddress {
+                    actionChip(title: L("复制 MAC", "Copy MAC"), symbol: "number") {
+                        copyToPasteboard(mac)
+                        model.notifyAction(L("已复制 MAC 地址 \(mac)", "Copied MAC address \(mac)"))
+                    }
+                }
+                actionChip(title: L("复制摘要", "Copy Summary"), symbol: "doc.on.clipboard") {
+                    copyToPasteboard(DeviceActionLinks.summary(for: device))
+                    model.notifyAction(L("已复制设备摘要", "Copied device summary"))
+                }
+                if let url = DeviceActionLinks.webURL(for: device) {
+                    actionChip(title: L("Web 界面", "Web UI"), symbol: "safari") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                if let url = DeviceActionLinks.fileShareURL(for: device) {
+                    actionChip(title: L("文件共享", "File Sharing"), symbol: "folder") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                actionChip(title: L("复制 SSH", "Copy SSH"), symbol: "terminal") {
+                    copyToPasteboard(DeviceActionLinks.sshCommand(for: device))
+                    model.notifyAction(L("已复制 SSH 命令", "Copied SSH command"))
+                }
+                if device.macAddress != nil, !device.isLocal {
+                    actionChip(title: L("网络唤醒", "Wake on LAN"), symbol: "power", tint: Theme.amber) {
+                        Task { await model.wakeOnLAN(device.ip) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func actionChip(title: String, symbol: String, tint: Color = Theme.accent, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: symbol).font(.system(size: 10, weight: .semibold))
+                Text(title).font(.system(size: 11.5, weight: .semibold))
+            }
+            .foregroundStyle(tint)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint.opacity(0.10)))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(tint.opacity(0.18), lineWidth: 0.8))
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 
     private var factsRow: some View {

@@ -1,233 +1,81 @@
 # Retilium
 
-<p align="center">
-  <img src="docs/icon.png" width="140" alt="Retilium app icon">
-</p>
+**English** · [简体中文](docs/README.zh-CN.md)
 
 <p align="center">
-  <strong>macOS 专属的网络信息获取与局域网扫描工具</strong><br>
-  Apple Silicon（arm64） · macOS 15+ · Swift 6 · SwiftUI
+  <img src="docs/icon.png" width="120" alt="Retilium app icon">
 </p>
 
-Retilium 把本机网络信息、局域网设备发现、端口占用排查与无线信号监测集中在一个原生、快速、视觉统一的 macOS 应用里。所有扫描都在本机完成，不上传任何数据。
+Retilium is a native, Apple Silicon-only macOS network toolkit for inspecting local network details, discovering LAN devices and open ports, finding which local processes own listening ports, and monitoring Wi-Fi and Bluetooth Low Energy signals. Everything runs locally; nothing is uploaded.
 
-- Bundle ID：`me.whynbnb.Retilium`
-- 版本：`1.0.0 (1)`
-- 已构建的 Apple Silicon 应用：`dist/Retilium.app`（以及 `dist/Retilium-1.0.0-arm64.zip`）
+- **Bundle ID:** `me.whynbnb.Retilium`
+- **Version:** `1.0.0 (1)`
+- **Requirements:** Apple Silicon (arm64), macOS 15+, Swift 6, Xcode 16+ (verified with Xcode 27.3 / Swift 6.4.4)
 
----
+## Highlights
 
-## 功能
+- **Dashboard** — Local IP, gateway, DNS, subnet, Wi-Fi state, LAN devices, listening ports, BLE devices and Apple Silicon specs at a glance.
+- **Quick Look report** — Generates a self-contained HTML diagnostics report and previews it with the system Quick Look panel (`⇧⌘P`).
+- **LAN scanner** — ARP priming, kernel neighbour table, ICMP sweep, non-blocking TCP probes and Bonjour/mDNS in parallel; typically finishes a `/24` scan in 1–3 seconds.
+- **Device inspector** — Bonjour services and TXT records, open ports, plus deep TCP port scans (common 64, `1–1024`, `1–10000`, all `1–65535`, or custom ranges).
+- **Local ports** — TCP listeners and bound UDP sockets via `lsof`, with process name/icon, PID, user and addresses; optional one-shot admin scan for system daemons.
+- **Wi-Fi** — Live RSSI, noise, SNR, channel, band, width, PHY mode, link rate, RSSI history, nearby network scan and band filters.
+- **Bluetooth LE** — Live advertisement scan with RSSI, company ID, service UUIDs, connectable flag and estimated distance.
+- **System info** — Chip, CPU/GPU cores, unified memory, storage, displays, macOS build, kernel, uptime and network interfaces.
+- **Privacy-first** — No analytics, no cloud calls; the offline OUI vendor database is bundled in the app.
 
-### 1. 网络概览（Dashboard）
-- 本机 IP 大号展示，一键复制；默认网关、DNS、子网、Wi-Fi 状态实时呈现。
-- 四张状态卡片：Wi-Fi 信号（含实时趋势）、局域网设备、本机端口占用、低功耗蓝牙设备。
-- Apple Silicon 系统摘要条：机型、芯片、CPU / GPU 核心、内存、存储与运行时间。
-- **Quick Look 网络诊断报告**：生成自包含的 HTML 报告（内联样式、无外部资源），通过系统 Quick Look 面板直接预览（`⇧⌘P`）；报告包含网络、设备、端口、Wi-Fi、BLE、硬件与软件全部信息。
+## Quick Start
 
-### 2. 局域网扫描（核心功能）
-- **多通道并发发现**，约 1–3 秒完成一个 `/24` 子网的均衡扫描：
-  - **ARP 主动预热**：向子网内主机发送 UDP 数据报触发内核 ARP 解析，再读取内核邻居表（`sysctl NET_RT_FLAGS`，失败时回退到 `arp -an`，兼容新旧两种输出格式）。不响应 ICMP、没有常见端口的静默设备也能被发现，并获得 MAC 与厂商。
-  - **ICMP Echo 扫描**：单个非阻塞 `SOCK_DGRAM` ICMP Socket + `poll(2)`，分窗口发送、超时前重发未响应主机，测量真实往返延迟。
-  - **TCP 端口探测**：单线程事件循环驱动数百路非阻塞 `connect()`（`poll(2)` + `SO_ERROR`），同时找出存活主机与开放端口。
-  - **Bonjour / mDNS 解析**：DNS-SD 枚举 `_services._dns-sd._udp`，逐个浏览服务类型、解析 SRV/TXT 与 IPv4 地址，补全设备友好名称（如 `白彬的iPad`、`Homelab`、`xiaomi-gateway-hub1-8203`）及 AirPlay、SMB、打印、HomeKit 等服务。
-- **离线 OUI 厂商库**：内置 IEEE MA-L 数据库（约 4 万个前缀），无需联网即可识别 MAC 厂商。
-- **三种扫描模式**：极速（约 1–2 秒）/ 均衡（推荐）/ 深度（更多探测端口）。
-- **设备卡片**：自动推断设备类型（路由器、电脑、手机、平板、打印机、电视、音箱、NAS、智能家居），显示名称、IP、厂商/MAC、延迟、开放端口、Bonjour 服务与发现方式。
-- 搜索、仅看有开放端口的设备、按 IP / 名称 / 端口数 / 延迟排序。
-- **设备详情 Inspector**：基本信息、Bonjour 服务与 TXT 记录、开放端口；支持 **端口深度扫描**：
-  - 常用 64 端口、`1–1024`、`1–10000`、全部 `1–65535`、自定义（如 `80,443,8000-8100`）。
-  - 可随时取消；新发现的端口合并回设备列表。
-- 自动忽略回环、隧道、点对点接口以及超过 4094 台主机的超大子网（提示切换 `/20` 或更小子网）。
-- 扫描未完成即可看到进度、阶段信息与实时设备数；切换接口或取消扫描都有明确反馈。
+Run the prebuilt app:
 
-### 3. 本机端口占用
-- 通过系统自带 `lsof -nP -iTCP -iUDP -FpRcLPfnT` 枚举 **TCP LISTEN** 与已绑定的 **UDP** 端口，已连接（`local->remote`）的套接字不计入。
-- 显示：端口、协议、进程名与图标、可执行文件路径、PID、用户、绑定地址（IPv4 / IPv6 聚合）、常见服务名。
-- 搜索、TCP/UDP 筛选；右键可复制端口 / PID / 完整信息、在访达中显示可执行文件、打开“活动监视器”。
-- **两种范围**：
-  - 当前用户：无需授权，覆盖当前用户可见的进程。
-  - 全部进程：通过系统标准授权对话框以管理员权限运行一次 `lsof`，退出后立即结束；不安装任何后台服务或特权助手。
-
-### 4. Wi-Fi 信号
-- CoreWLAN 实时读取：SSID、BSSID、RSSI、噪声、SNR、信道、频段（2.4 / 5 / 6 GHz）、带宽（20–160 MHz）、PHY 模式（Wi-Fi 4/5/6/7）、协商速率、安全类型、地区代码。
-- 每秒刷新，最近 48 个采样绘制实时 RSSI 趋势曲线。
-- **扫描附近网络**：SSID、BSSID、RSSI、信道/频段/带宽、PHY、安全类型；按信号强度排序，可按频段筛选，标记当前已连接网络。
-- 位置权限引导：未授权 / 被拒绝时给出清晰说明与系统设置入口；即使无位置权限，RSSI、信道与速率仍可正常显示。
-
-### 5. 蓝牙信号扫描
-- CoreBluetooth 持续监听附近 **低功耗蓝牙（BLE）** 广播（`AllowDuplicates` 实时刷新 RSSI）。
-- 显示名称（或“未命名设备”）、厂商（Company Identifier）、厂商数据、服务 UUID（常见 16-bit 服务映射为中文名）、RSSI、信号质量条、可连接标记、广播次数、最近出现时间、根据 TX Power 估算的粗略距离。
-- 可隐藏未命名设备、仅看可连接设备；约每 0.24 秒合并刷新一次 UI，避免密集广播造成频繁重绘。
-- 蓝牙关闭 / 未授权 / 不支持 / 正在重置等状态有独立引导页；**首次进入蓝牙页面时才创建 `CBCentralManager`**，不会在应用启动时提前弹出蓝牙授权框。
-- 界面明确说明：macOS 公开框架只暴露 BLE 广播，经典蓝牙设备的信号强度无法读取。
-
-### 6. 系统信息
-- 硬件：机型名称与型号标识、芯片、架构、CPU 核心（性能 + 能效）、GPU 核心、统一内存、内置存储使用情况、启动固件、系统加载器、显示器型号与分辨率。
-- 软件：macOS 版本与构建号、Darwin 内核版本、运行时间、计算机名、主机名、用户名、默认 Shell、区域设置、时区、Retilium 版本。
-- 网络接口：默认网关、DNS（IPv4 优先排序，过滤/降权链路本地 IPv6 解析器）、搜索域、接口列表（IPv4 CIDR、IPv6、MAC、主接口标记）。
-- 一键刷新，或使用 `⇧⌘R`。
-
----
-
-## 系统要求
-
-| 项目 | 要求 |
-| --- | --- |
-| 芯片 | Apple Silicon（arm64） |
-| 系统 | macOS 15.0 或更高 |
-| 语言 | Swift 6（Swift 6 并发检查开启） |
-| 构建 | Xcode 16+（本项目在 Xcode 27.3 / Swift 6.4.4 上验证通过） |
-
-项目通过 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 的 `project.yml` 管理，仓库同时包含生成好的 `Retilium.xcodeproj`。
-
----
-
-## 运行
-
-### 直接运行已构建的应用
 ```bash
 open dist/Retilium.app
 ```
-应用为本地 ad-hoc 签名、未做公证。如果从网络下载后被 Gatekeeper 拦截，请右键应用选择“打开”，或执行：
+
+Build from source:
+
 ```bash
-xattr -dr com.apple.quarantine dist/Retilium.app
-```
-
-### 从源码构建
-```bash
-# 如修改了 project.yml 或新增/删除源文件
-xcodegen generate
-
-# Debug 构建
-xcodebuild -project Retilium.xcodeproj -scheme Retilium \
-  -configuration Debug -destination 'platform=macOS,arch=arm64' \
-  -derivedDataPath build/DerivedData build
-
-# Release 构建
+xcodegen generate   # only needed after changing project.yml or source file layout
 xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -configuration Release -destination 'platform=macOS,arch=arm64' \
   -derivedDataPath build/DerivedData build
 ```
-也可以直接用 Xcode 打开 `Retilium.xcodeproj`，选择 `Retilium` scheme 运行（仅 arm64）。
 
-### 测试
+Run the test suite (31 tests):
+
 ```bash
 xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -configuration Debug -destination 'platform=macOS,arch=arm64' \
   -derivedDataPath build/DerivedData test
 ```
-当前共 **31 个测试**，全部通过，覆盖：
 
-- IPv4 / 子网 / 主机范围计算、端口列表解析（列表、范围、中文分隔符、非法输入）。
-- `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
-- OUI 厂商库（40,000+ 前缀）、Bonjour 类型/TXT 解析、设备命名与类型推断。
-- 局域网多通道合并逻辑（ICMP + ARP + TCP + Bonjour、过滤本机/错误接口/错误子网、网关推断）。
-- **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
+Rebuild and repackage the Release app into `dist/`:
 
----
+```bash
+./Scripts/package_release.sh
+```
 
-## 权限说明
+The current build is ad-hoc signed. If Gatekeeper blocks the downloaded app, right-click it and choose **Open**, or run `xattr -dr com.apple.quarantine dist/Retilium.app`. For public distribution, sign with a Developer ID and notarize.
 
-Retilium 不使用 App Sandbox（网络诊断工具需要原始套接字、非阻塞连接与读取 ARP 邻居表），所有权限均由系统在需要时提示：
+## Permissions
 
-| 权限 | 触发时机 | 用途 |
+Retilium is not sandboxed because network diagnostics need raw sockets, ARP visibility and local process inspection. macOS prompts only when a feature needs access:
+
+| Permission | When | Purpose |
 | --- | --- | --- |
-| 本地网络 | 首次局域网扫描 / Bonjour 浏览 | 发现局域网设备、开放端口与 Bonjour 服务（`NSLocalNetworkUsageDescription`） |
-| 蓝牙 | 首次进入“蓝牙扫描”页面 | BLE 广播扫描与 RSSI（`NSBluetoothAlwaysUsageDescription`） |
-| 位置 | 首次进入“Wi-Fi 信号”页面 | 读取 SSID / BSSID 与扫描附近网络名称（`NSLocationWhenInUseUsageDescription`） |
-| 管理员授权 | 点击“全部进程”时 | 仅以 root 运行一次 `/usr/sbin/lsof` 读取系统守护进程端口，不安装任何常驻组件 |
+| Local Network | First LAN scan / Bonjour browse | Discover LAN devices, ports and Bonjour services |
+| Bluetooth | First visit to the Bluetooth page | BLE advertisement scanning and RSSI |
+| Location | First visit to the Wi-Fi page | Read SSID/BSSID and scan nearby network names |
+| Administrator | Clicking “All Processes” on the Ports page | Run one `lsof` pass as root; no helper or daemon is installed |
 
-### Bonjour 服务类型白名单
-macOS 15+ 会按 `Info.plist` 中的 `NSBonjourServices` 校验 DNS-SD 浏览请求。Retilium 已内置 110+ 个常见服务类型（AirPlay、RAOP、Companion Link、HomeKit、Matter、Miot、SMB、AFP、IPP、AirPrint、Google Cast、Spotify Connect、Sonos、Plex、打印机、NAS、智能家居、远程桌面等），并包含系统元查询所需的 `_services._dns-sd._udp` 与 `_dns-sd._udp`。如果遇到白名单之外的私有服务类型，可将其加入 `Retilium/Resources/Info.plist` 的 `NSBonjourServices` 数组后重新构建。
+Bonjour browsing follows the `NSBonjourServices` allowlist in `Info.plist` (110+ common service types plus the meta-query entries). Private service types outside the list are skipped; see the detailed guide to extend it.
 
-> 开发提示：macOS 的 `mDNSResponder` 会按应用路径/签名缓存 `NSBonjourServices` 信任信息。修改 `Info.plist` 后若 Bonjour 仍未生效，请把应用复制到新的路径或更换 Bundle ID 再测试；正常运行安装到 `/Applications` 后不会遇到此问题。
+## Documentation
 
----
+- [Detailed guide (English)](docs/README.md)
+- [详细文档（中文）](docs/README.zh-CN.md)
 
-## 架构
-
-```
-Retilium/
-├── App/
-│   ├── RetiliumApp.swift          # @main、窗口配置、菜单命令、FD 上限提升
-│   ├── AppSection.swift           # 侧边栏导航定义
-│   └── RootView.swift             # NavigationSplitView、全局模型、Quick Look 报告
-├── Models/
-│   ├── NetworkModels.swift        # IPv4 工具、接口/子网、设备、Bonjour 服务、设备类型推断
-│   ├── PortModels.swift           # 端口目录、本机端口条目、端口扫描预设与列表解析
-│   ├── WirelessModels.swift       # Wi-Fi、BLE 设备、信号质量、蓝牙目录
-│   └── SystemModels.swift         # 硬件/软件快照、格式化工具
-├── Services/
-│   ├── NetworkInfoService.swift   # getifaddrs / SystemConfiguration / route / scutil
-│   ├── ICMPPinger.swift           # 非特权 ICMP Datagram 批量 Ping
-│   ├── ARPService.swift           # 内核邻居表读取 + UDP ARP 预热
-│   ├── PortScanner.swift          # 单线程 poll 事件循环非阻塞端口扫描
-│   ├── BonjourDiscovery.swift     # DNS-SD 元查询 → 浏览 → 解析 → 地址解析
-│   ├── OUIStore.swift             # 离线 OUI 厂商库
-│   ├── LANScanner.swift           # 多通道编排、进度聚合、结果合并
-│   ├── LocalPortService.swift     # lsof 解析（普通 / 管理员）
-│   ├── WiFiService.swift          # CoreWLAN 封装
-│   ├── BluetoothScanner.swift     # CoreBluetooth BLE 实时扫描（惰性初始化）
-│   ├── SystemInfoService.swift    # system_profiler + sysctl + 网络信息
-│   ├── ReportBuilder.swift        # 自包含 HTML 诊断报告
-│   └── ProcessRunner.swift        # 异步子进程执行、sysctl、文件描述符上限
-├── ViewModels/
-│   ├── LANScannerViewModel.swift  # 扫描生命周期、筛选排序、设备深度端口扫描
-│   ├── LocalPortsViewModel.swift  # 端口列表、范围切换、筛选
-│   ├── WiFiViewModel.swift        # 当前连接轮询、历史采样、附近网络扫描
-│   └── SystemInfoViewModel.swift
-├── Views/
-│   ├── SidebarView.swift
-│   ├── DashboardView.swift
-│   ├── LANScannerView.swift
-│   ├── DeviceInspectorView.swift
-│   ├── LocalPortsView.swift
-│   ├── WiFiView.swift
-│   ├── BluetoothView.swift
-│   ├── SystemInfoView.swift
-│   └── Components/                # 主题、卡片、按钮、信号仪表、雷达动画、RSSI 曲线
-└── Resources/
-    ├── Assets.xcassets            # App 图标与强调色
-    ├── Info.plist                 # 权限说明、Bonjour 白名单、最低系统版本
-    └── oui.json                   # IEEE MA-L 离线厂商库（约 4 万条）
-RetiliumTests/
-├── RetiliumCoreTests.swift        # 解析、模型、报告等单元测试
-└── RetiliumIntegrationTests.swift # 真实套接字/系统探测 + 合并逻辑测试
-Scripts/make_icon.swift            # 以 CoreGraphics 渲染 1024px 应用图标
-```
-
-### 并发模型（Swift 6）
-- UI 与 ViewModel 均为 `@MainActor @Observable`。
-- 所有阻塞式系统探测（子进程、ICMP `poll` 循环、端口扫描事件循环、DNS-SD 队列）都离开主线程与协作线程池执行。
-- 端口扫描使用 `ScanCancellation` 线程安全令牌，取消时事件循环在约 20 ms 内关闭全部在途套接字。
-- 蓝牙回调函数标记 `nonisolated`，在确认主队列上下文后通过 `MainActor.assumeIsolated` 同步进入主 Actor，满足 Objective-C 协议的同时保持严格并发检查。
-- 启动时调用 `setrlimit(RLIMIT_NOFILE)` 将软限制提升到硬限制以内（最高 65,536），以支撑数百路并发连接。
-
----
-
-## 已知边界
-
-- **仅支持 Apple Silicon**：`ARCHS = arm64`，未提供 x86_64 构建。
-- **蓝牙**：仅 BLE；经典蓝牙（如旧款耳机）不会出现在列表中，也无法读取其 RSSI。
-- **Wi-Fi**：SSID / BSSID / 附近网络名称依赖“位置”权限；被拒绝时仍能读取 RSSI、噪声、信道与速率，并给出引导。
-- **本机端口**：普通模式只覆盖当前用户可见的进程；系统守护进程需要管理员模式。管理员模式每次刷新都会重新弹出系统授权框。
-- **局域网**：
-  - 默认适配常见家庭/办公网络；单个子网超过 4094 台主机（大于 `/20`）时会被拒绝并提示切换接口。
-  - 对端防火墙丢弃全部探测包时，全端口（65,535）扫描会等待超时，可随时取消。
-  - ARP 缓存中的历史条目在过期前可能仍显示为在线；切换“深度”或重新扫描可减少误报。
-  - 厂商字段来自离线 IEEE OUI；随机化 MAC 或未注册前缀会显示“未知”。
-- **Bonjour**：受 `NSBonjourServices` 白名单限制，白名单外的私有服务类型会被系统拒绝（应用会安静跳过，不影响其它发现通道）。
-- **签名**：本地构建使用 ad-hoc 签名，不分发公证；正式分发请配置 Developer ID 并进行 notarization。
-
----
-
-## 设计说明
-
-- 统一使用系统材质卡片（`.regularMaterial`）+ 深色渐变 Hero 卡片，自动适配浅色 / 深色外观。
-- 所有信号、端口、进程等数据均使用等宽数字，避免刷新时跳动；端口号与 PID 使用 `Text(verbatim:)` 禁止千分位分隔。
-- 扫描中展示雷达扫描动画与阶段式进度（ICMP / ARP / TCP / Bonjour），完成后展示可交互设备网格；无数据时提供明确的空状态与下一步操作。
-- 关键操作均带 `.help` 提示与快捷键（`⌘R` 重新扫描 / 刷新，`⇧⌘P` Quick Look 报告，`⇧⌘R` 刷新系统信息）。
+The detailed guides cover scanning internals, the Bonjour allowlist, architecture, concurrency model, test coverage, packaging, and known limitations.
 
 ---
 

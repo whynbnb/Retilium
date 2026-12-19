@@ -1,0 +1,232 @@
+# Retilium — Detailed Guide
+
+**English** · [简体中文](README.zh-CN.md) · [Back to root README](../README.md)
+
+<p align="center">
+  <img src="icon.png" width="130" alt="Retilium app icon">
+</p>
+
+<p align="center">
+  <strong>A native macOS network information and LAN scanning toolkit</strong><br>
+  Apple Silicon (arm64) · macOS 15+ · Swift 6 · SwiftUI
+</p>
+
+Retilium brings local network details, LAN device discovery, port ownership inspection and wireless signal monitoring into one fast, native macOS app. Every scan runs locally; no data leaves your Mac.
+
+- **Bundle ID:** `me.whynbnb.Retilium`
+- **Version:** `1.0.0 (1)`
+- **Prebuilt app:** `../dist/Retilium.app` and `../dist/Retilium-1.0.0-arm64.zip`
+- **Requirements:** Apple Silicon (arm64), macOS 15.0+, Swift 6, Xcode 16+ (verified with Xcode 27.3 / Swift 6.4.4)
+
+---
+
+## Features
+
+### 1. Dashboard
+- Large local IP address with one-click copy; gateway, DNS, subnet and Wi-Fi state at a glance.
+- Four status cards: Wi-Fi signal with live sparkline, LAN devices, local port ownership and BLE devices.
+- Apple Silicon summary strip: model, chip, CPU/GPU cores, memory, storage and uptime.
+- **Quick Look diagnostics report:** builds a self-contained HTML report (inline CSS, no external assets) and opens it in the system Quick Look panel (`⇧⌘P`). The report covers network, devices, ports, Wi-Fi, BLE, hardware and software.
+
+### 2. LAN Scanner (core feature)
+- **Multi-channel concurrent discovery** — a balanced `/24` scan typically finishes in 1–3 seconds:
+  - **Active ARP priming:** sends a UDP datagram to every address so the kernel resolves link-layer addresses, then reads the kernel neighbour table (`sysctl NET_RT_FLAGS`, with an `arp -an` fallback that parses both the classic and newer tabular formats). Silent devices that ignore ICMP and expose no probed ports are still discovered with MAC and vendor.
+  - **ICMP echo sweep:** one non-blocking `SOCK_DGRAM` ICMP socket driven by `poll(2)`, sent in short windows with a retry for unanswered hosts, measuring real round-trip latency.
+  - **TCP probes:** a single-thread event loop drives hundreds of non-blocking `connect()` calls (`poll(2)` + `SO_ERROR`) to find live hosts and open ports at the same time.
+  - **Bonjour / mDNS:** enumerates `_services._dns-sd._udp` through DNS-SD, browses each service type, resolves SRV/TXT records and IPv4 addresses, and fills in friendly names (e.g. an iPad, `Homelab`, `xiaomi-gateway-hub1-8203`) plus services such as AirPlay, SMB, printing and HomeKit.
+- **Offline OUI vendor database:** bundles the IEEE MA-L registry (~40k prefixes); no network lookup is needed.
+- **Three profiles:** Quick (~1–2 s), Balanced (recommended) and Deep (more probe ports).
+- **Device cards:** inferred device kind (router, computer, phone, tablet, printer, TV, speaker, NAS, smart-home, unknown), name, IP, vendor/MAC, latency, open ports, Bonjour services and discovery methods.
+- Search, “only with open ports” filter, and sorting by IP, name, port count or latency.
+- **Device inspector:** identity, Bonjour services and TXT records, open ports, and **deep TCP port scans**:
+  - Common 64 ports, `1–1024`, `1–10000`, all `1–65535`, or custom input such as `80,443,8000-8100`.
+  - Cancellable at any time; newly discovered ports are merged into the device list.
+- Ignores loopback, tunnel, point-to-point interfaces and subnets larger than 4094 hosts (suggests a `/20` or smaller subnet instead).
+- Live progress, phase messages and running device counts; interface changes and cancellation give clear feedback.
+
+### 3. Local Port Ownership
+- Uses the built-in `lsof -nP -iTCP -iUDP -FpRcLPfnT` to list **TCP LISTEN** sockets and bound **UDP** sockets; connected (`local->remote`) sockets are excluded.
+- Displays port, protocol, process name and icon, executable path, PID, user, bound addresses (aggregated IPv4/IPv6) and a common service label.
+- Search, TCP/UDP filter, and a context menu for copying the port / PID / full row, revealing the executable in Finder, or opening Activity Monitor.
+- **Two scopes:**
+  - Current user: no authorization needed; covers processes visible to the current user.
+  - All processes: runs a single `lsof` pass as root through the standard macOS authorization dialog and exits immediately; no helper tool or background daemon is installed.
+
+### 4. Wi-Fi Signals
+- CoreWLAN live values: SSID, BSSID, RSSI, noise, SNR, channel, band (2.4 / 5 / 6 GHz), width (20–160 MHz), PHY mode (Wi-Fi 4/5/6/7), link rate, security and country code.
+- Refreshes every second; keeps the last 48 samples for a live RSSI trend curve.
+- **Nearby network scan:** SSID, BSSID, RSSI, channel/band/width, PHY and security; sorted by signal strength, filterable by band, and marks the currently connected network.
+- Location-permission guidance: clear explanation and a System Settings shortcut when undetermined or denied. RSSI, channel and link rate still work without Location access.
+
+### 5. Bluetooth LE Scanner
+- CoreBluetooth scans nearby **Bluetooth Low Energy** advertisements continuously (`AllowDuplicates` for live RSSI updates).
+- Shows name (or “Unnamed device”), manufacturer (Company Identifier), manufacturer data, service UUIDs (common 16-bit services mapped to readable names), RSSI, signal-quality bars, connectable flag, advertisement count, last-seen time and a rough distance estimate from TX power.
+- Toggle to hide unnamed devices or show only connectable devices; UI updates are coalesced to roughly every 0.24 seconds to avoid constant re-rendering in busy radio environments.
+- Dedicated status screens for Bluetooth off, unauthorized, unsupported and resetting states.
+- **Lazy initialization:** `CBCentralManager` is created only when the Bluetooth page is opened, so launch never triggers the Bluetooth permission prompt early.
+- macOS public frameworks expose BLE advertisements only; classic Bluetooth signal strength cannot be read, and the UI states this explicitly.
+
+### 6. System Information
+- Hardware: model name and identifier, chip, architecture, CPU cores (performance + efficiency), GPU cores, unified memory, internal storage usage, boot firmware, OS loader, displays and resolutions.
+- Software: macOS version and build, Darwin kernel, uptime, computer name, host name, user, default shell, locale, time zone and Retilium version.
+- Network interfaces: default gateway, DNS (IPv4 resolvers ordered first; link-local IPv6 resolvers deprioritized), search domains and interface rows (IPv4 CIDR, IPv6, MAC, primary-interface marker).
+- One-click refresh, or `⇧⌘R`.
+
+---
+
+## Quick Start
+
+> All commands below are run from the repository root.
+
+### Run the prebuilt app
+```bash
+open dist/Retilium.app
+```
+The app is ad-hoc signed and not notarized. If Gatekeeper blocks a downloaded copy, right-click it and choose **Open**, or run:
+```bash
+xattr -dr com.apple.quarantine dist/Retilium.app
+```
+
+### Build from source
+```bash
+# Only needed after changing project.yml or adding/removing source files
+xcodegen generate
+
+# Debug build
+xcodebuild -project Retilium.xcodeproj -scheme Retilium \
+  -configuration Debug -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath build/DerivedData build
+
+# Release build + packaging (creates dist/Retilium.app and the zip)
+./Scripts/package_release.sh
+```
+You can also open `../Retilium.xcodeproj` in Xcode, select the `Retilium` scheme and run (arm64 only).
+
+### Run the tests
+```bash
+xcodebuild -project Retilium.xcodeproj -scheme Retilium \
+  -configuration Debug -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath build/DerivedData test
+```
+
+There are currently **31 tests**, all passing:
+
+- IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
+- `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
+- Offline OUI vendor database (40,000+ prefixes), Bonjour type/TXT parsing, device naming and kind inference.
+- LAN multi-channel merge logic (ICMP + ARP + TCP + Bonjour; filtering local host, wrong interfaces and wrong subnets; gateway inference).
+- **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
+
+---
+
+## Permissions
+
+Retilium does not use App Sandbox because network diagnostics need raw sockets, non-blocking connections and ARP neighbour visibility. macOS prompts only when a feature requires access:
+
+| Permission | Trigger | Purpose |
+| --- | --- | --- |
+| Local Network | First LAN scan / Bonjour browse | Discover LAN devices, ports and Bonjour services (`NSLocalNetworkUsageDescription`) |
+| Bluetooth | First visit to the Bluetooth page | BLE advertisement scanning and RSSI (`NSBluetoothAlwaysUsageDescription`) |
+| Location | First visit to the Wi-Fi page | Read SSID/BSSID and nearby network names (`NSLocationWhenInUseUsageDescription`) |
+| Administrator | Clicking “All Processes” on the Ports page | Run `/usr/sbin/lsof` once as root for system daemons; no resident component is installed |
+
+### Bonjour service allowlist
+macOS 15+ validates DNS-SD browse requests against `NSBonjourServices` in `Info.plist`. Retilium ships with 110+ common service types (AirPlay, RAOP, Companion Link, HomeKit, Matter, Miot, SMB, AFP, IPP, AirPrint, Google Cast, Spotify Connect, Sonos, Plex, printers, NAS, smart home, remote desktop and more), plus `_services._dns-sd._udp` and `_dns-sd._udp`, which the meta-query path requires on current macOS releases.
+
+If you encounter a private service type outside the list, add it to the `NSBonjourServices` array in `../Retilium/Resources/Info.plist` and rebuild. Types not on the allowlist are rejected by the system and skipped silently; ICMP/ARP/TCP discovery is unaffected.
+
+> **Developer note:** macOS `mDNSResponder` caches `NSBonjourServices` trust information per app path/signature. If Bonjour still appears blocked after editing `Info.plist`, copy the app to a new path or change the Bundle ID for testing. Normal installations in `/Applications` are not affected.
+
+---
+
+## Architecture
+
+```
+Retilium/
+├── App/
+│   ├── RetiliumApp.swift          # @main, window scene, menu commands, FD limit boost
+│   ├── AppSection.swift           # Sidebar navigation definition
+│   └── RootView.swift             # NavigationSplitView, shared models, Quick Look preview
+├── Models/
+│   ├── NetworkModels.swift        # IPv4 helpers, interfaces/subnets, devices, Bonjour, kind inference
+│   ├── PortModels.swift           # Port catalog, local port entries, scan presets, list parser
+│   ├── WirelessModels.swift       # Wi-Fi, BLE devices, signal quality, Bluetooth catalog
+│   └── SystemModels.swift         # Hardware/software snapshots and formatters
+├── Services/
+│   ├── NetworkInfoService.swift   # getifaddrs / SystemConfiguration / route / scutil
+│   ├── ICMPPinger.swift           # Unprivileged datagram ICMP sweep
+│   ├── ARPService.swift           # Kernel neighbour table + UDP ARP priming
+│   ├── PortScanner.swift          # Single-thread poll event-loop non-blocking scanner
+│   ├── BonjourDiscovery.swift     # DNS-SD meta-query → browse → resolve → address lookup
+│   ├── OUIStore.swift             # Offline OUI vendor lookup
+│   ├── LANScanner.swift           # Multi-channel orchestration, progress, merging
+│   ├── LocalPortService.swift     # lsof parsing (user / admin)
+│   ├── WiFiService.swift          # CoreWLAN wrapper
+│   ├── BluetoothScanner.swift     # CoreBluetooth BLE scanner (lazy central)
+│   ├── SystemInfoService.swift    # system_profiler + sysctl + network info
+│   ├── ReportBuilder.swift        # Self-contained HTML diagnostics report
+│   └── ProcessRunner.swift        # Async subprocess runner, sysctl, FD limit helpers
+├── ViewModels/
+│   ├── LANScannerViewModel.swift  # Scan lifecycle, filtering/sorting, deep port scans
+│   ├── LocalPortsViewModel.swift  # Port list, scope switch, filters
+│   ├── WiFiViewModel.swift        # Polling, RSSI history, nearby scan
+│   └── SystemInfoViewModel.swift
+├── Views/
+│   ├── SidebarView.swift
+│   ├── DashboardView.swift
+│   ├── LANScannerView.swift
+│   ├── DeviceInspectorView.swift
+│   ├── LocalPortsView.swift
+│   ├── WiFiView.swift
+│   ├── BluetoothView.swift
+│   ├── SystemInfoView.swift
+│   └── Components/                # Theme, cards, buttons, signal gauges, radar, sparkline
+└── Resources/
+    ├── Assets.xcassets            # App icon and accent color
+    ├── Info.plist                 # Usage descriptions, Bonjour allowlist, minimum OS
+    └── oui.json                   # IEEE MA-L vendor database (~40k prefixes)
+RetiliumTests/
+├── RetiliumCoreTests.swift        # Parsers, models, report generation
+└── RetiliumIntegrationTests.swift # Live socket/system probes + merge logic
+Scripts/
+├── make_icon.swift                # CoreGraphics-rendered 1024px app icon
+└── package_release.sh             # Release build, signature check and dist packaging
+```
+
+### Concurrency model (Swift 6)
+- UI and view models are `@MainActor @Observable`.
+- All blocking probes (subprocesses, the ICMP `poll` loop, the port-scan event loop, the DNS-SD queue) run off the main thread and off the cooperative thread pool.
+- Port scanning uses a thread-safe `ScanCancellation` token; cancellation closes all in-flight sockets within roughly 20 ms.
+- CoreBluetooth delegate callbacks are `nonisolated` and hop synchronously onto the main actor with `MainActor.assumeIsolated` after confirming the main-queue context, satisfying the Objective-C protocols under strict concurrency checking.
+- On launch, `setrlimit(RLIMIT_NOFILE)` raises the soft descriptor limit up to the hard limit (capped at 65,536) to support hundreds of concurrent connections.
+- The sidebar uses a native `List` (`.sidebar` style) with `safeAreaInset` for the pinned status card; the Ports screen is pinned to the available height with `GeometryReader` so it cannot push the split-view layout beyond the visible window.
+
+---
+
+## Design Notes
+
+- System material cards (`.regularMaterial`) plus dark gradient hero cards adapt automatically to light and dark appearance.
+- Signal, port and PID values use monospaced digits to avoid layout jitter; port numbers and PIDs are rendered with `Text(verbatim:)` to avoid thousands separators.
+- Scanning shows an animated radar and phased progress (ICMP / ARP / TCP / Bonjour); completed scans show an interactive device grid, with clear empty states and next actions when no data is available.
+- Key actions have `.help` tooltips and shortcuts (`⌘R` rescan/refresh, `⇧⌘P` Quick Look report, `⇧⌘R` refresh system info).
+- Bluetooth and Location permissions are requested only on their respective pages; launch does not prompt for Bluetooth or Location.
+
+---
+
+## Known Limitations
+
+- **Apple Silicon only:** `ARCHS = arm64`; no x86_64 build.
+- **Bluetooth:** BLE only; classic Bluetooth devices (such as older headphones) do not appear and their RSSI cannot be read.
+- **Wi-Fi:** SSID/BSSID and nearby names depend on Location access. Without it, RSSI, noise, channel and rate remain available with guidance in the UI.
+- **Local ports:** the default scope covers only processes visible to the current user. System daemons require the admin mode, which prompts for authorization again on each refresh.
+- **LAN scanning:**
+  - Subnets with more than 4094 hosts (larger than `/20`) are rejected with a prompt to choose another interface.
+  - If a target firewall drops every probe, an all-ports (65,535) scan waits for timeouts; it can be cancelled at any time.
+  - Historical ARP entries can appear online until they expire; rescanning reduces stale results.
+  - Vendor names come from the offline IEEE OUI registry; randomized MACs and unregistered prefixes show as unknown.
+- **Bonjour:** restricted by the `NSBonjourServices` allowlist; private service types outside the list are rejected by the system and skipped silently.
+- **Signing:** local builds are ad-hoc signed and not notarized; use a Developer ID and notarization for public distribution.
+
+---
+
+© 2026 Retilium. All rights reserved.

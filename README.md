@@ -27,11 +27,11 @@ Retilium brings local network details, LAN discovery, port ownership, Wi-Fi and 
 
 ## Quick Start
 
-Requirements: Apple Silicon (arm64), macOS 15+, Swift 6 or Xcode 16+.
+Requirements: Apple Silicon (arm64), macOS 15+, Swift 6 or Xcode 16+. Release artifacts are not committed; build them locally:
 
 ```bash
-open dist/Retilium.app          # run the prebuilt app (ad-hoc signed)
-./Scripts/package_release.sh    # rebuild and repackage into dist/
+./Scripts/package_release.sh    # build, ad-hoc sign and package into dist/
+open dist/Retilium.app
 ```
 
 > Retilium does not bundle or download iperf3. Install it yourself (for example `brew install iperf3`) and point Retilium at it via the `IPERF3` environment variable or a custom path in Settings.

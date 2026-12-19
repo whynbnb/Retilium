@@ -27,11 +27,11 @@ Retilium 把本机网络信息、局域网发现、端口占用、Wi-Fi 与蓝�
 
 ## 快速开始
 
-系统要求：Apple Silicon（arm64）、macOS 15+、Swift 6 或 Xcode 16+。
+系统要求：Apple Silicon（arm64）、macOS 15+、Swift 6 或 Xcode 16+。构建产物不随仓库提交，请在本地构建：
 
 ```bash
-open dist/Retilium.app          # 运行预构建应用（ad-hoc 签名）
-./Scripts/package_release.sh    # 重新构建并打包到 dist/
+./Scripts/package_release.sh    # 构建、ad-hoc 签名并打包到 dist/
+open dist/Retilium.app
 ```
 
 > Retilium 不内置也不下载 iperf3。请自行安装（例如 `brew install iperf3`），并在设置中通过 `IPERF3` 环境变量或自定义路径指向它。

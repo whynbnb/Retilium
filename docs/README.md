@@ -17,7 +17,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - **Version:** `v1.0`
 - **Repository:** <https://github.com/whynbnb/Retilium>
 - **License:** [MIT](../LICENSE)
-- **Prebuilt app:** `../dist/Retilium.app` and `../dist/Retilium-1.0-arm64.zip`
+- **Release build:** run `./Scripts/package_release.sh` to create `../dist/Retilium.app` and `../dist/Retilium-1.0-arm64.zip` (build artifacts are git-ignored)
 - **Requirements:** Apple Silicon (arm64), macOS 15.0+, Swift 6, Xcode 16+ (verified with Xcode 27.3 / Swift 6.4.4)
 
 ---
@@ -143,8 +143,10 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 
 > All commands below are run from the repository root.
 
-### Run the prebuilt app
+### Build and run the app
+Build and package the release app first (creates `dist/Retilium.app` and `dist/Retilium-1.0-arm64.zip`; `dist/` is a local build artifact and is not committed):
 ```bash
+./Scripts/package_release.sh
 open dist/Retilium.app
 ```
 The app is ad-hoc signed and not notarized. If Gatekeeper blocks a downloaded copy, right-click it and choose **Open**, or run:

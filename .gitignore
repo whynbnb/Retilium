@@ -8,3 +8,6 @@ xcuserdata/
 *.xcscmblueprint
 .DS_Store
 .swiftpm/
+
+# Local release output (rebuilt with Scripts/package_release.sh)
+dist/

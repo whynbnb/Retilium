@@ -17,7 +17,7 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - 版本：`v1.0`
 - 仓库地址：<https://github.com/whynbnb/Retilium>
 - 开源许可：[MIT](../LICENSE)
-- 已构建应用：`../dist/Retilium.app` 与 `../dist/Retilium-1.0-arm64.zip`
+- 发布构建：运行 `./Scripts/package_release.sh` 生成 `../dist/Retilium.app` 与 `../dist/Retilium-1.0-arm64.zip`（构建产物已加入 `.gitignore`，不随仓库提交）
 - 系统要求：Apple Silicon（arm64）、macOS 15.0+、Swift 6、Xcode 16+（已在 Xcode 27.3 / Swift 6.4.4 验证）
 
 ---
@@ -143,8 +143,10 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 
 > 以下命令均在仓库根目录执行。
 
-### 直接运行
+### 构建并运行
+请先构建并打包 Release 应用（生成 `dist/Retilium.app` 与 `dist/Retilium-1.0-arm64.zip`；`dist/` 是本地构建产物，不随仓库提交）：
 ```bash
+./Scripts/package_release.sh
 open dist/Retilium.app
 ```
 应用为本地 ad-hoc 签名、未做公证。如果从网络下载后被 Gatekeeper 拦截，请右键应用选择“打开”，或执行：

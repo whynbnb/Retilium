@@ -195,9 +195,16 @@ private struct SidebarNavButton: View {
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(isSelected ? Theme.accent : Color.secondary)
                     .frame(width: 20)
+                // Reserve the wider semibold width for every row so switching selection
+                // never changes the title width or nudges the trailing badge.
                 Text(section.title)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 13, weight: .semibold))
+                    .hidden()
+                    .overlay(alignment: .leading) {
+                        Text(section.title)
+                            .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                            .foregroundStyle(.primary)
+                    }
                 Spacer(minLength: 4)
                 badgeView
             }

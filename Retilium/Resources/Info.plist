@@ -152,7 +152,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>© 2026 Retilium. All rights reserved.</string>
+	<string>© 2026 0x574859 · MIT License</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Retilium 需要访问本地网络，以发现局域网中的设备、开放端口和 Bonjour 服务。</string>
 	<key>NSLocationUsageDescription</key>

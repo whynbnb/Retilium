@@ -14,8 +14,10 @@
 Retilium 把本机网络信息、局域网设备发现、端口占用排查与无线信号监测集中在一个原生、快速、视觉统一的 macOS 应用里。所有扫描都在本机完成，不上传任何数据。
 
 - Bundle ID：`me.whynbnb.Retilium`
-- 版本：`1.0.0 (1)`
-- 已构建应用：`../dist/Retilium.app` 与 `../dist/Retilium-1.0.0-arm64.zip`
+- 版本：`v1.0`
+- 仓库地址：<https://github.com/whynbnb/Retilium>
+- 开源许可：[MIT](../LICENSE)
+- 已构建应用：`../dist/Retilium.app` 与 `../dist/Retilium-1.0-arm64.zip`
 - 系统要求：Apple Silicon（arm64）、macOS 15.0+、Swift 6、Xcode 16+（已在 Xcode 27.3 / Swift 6.4.4 验证）
 
 ---
@@ -119,6 +121,7 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - **外观**：跟随系统、浅色或深色。立即应用到所有窗口，并在下次启动时保留。
 - **iperf3 可执行文件**：环境变量名（默认 `IPERF3`，留空同样使用默认值）与可选的自定义可执行文件路径（带文件选择与清除按钮）。设置页会实时显示解析结果：解析到的路径及其来源（自定义路径、环境变量或 PATH / 常见安装目录），或具体的失败原因。图形界面应用只能继承启动时的环境变量，因此修改 shell 配置后需要重新启动 Retilium，或直接填写自定义路径。
 - 保存在 `UserDefaults`（`settings.language`、`settings.theme`、`settings.iperf3.environmentVariable`、`settings.iperf3.customPath`），也可以点击侧边栏底部的齿轮按钮或 iperf3 工具卡片上的 **设置…** 按钮打开。
+- **关于窗口**：应用菜单中的 **关于 Retilium** 会打开自定义关于窗口，展示应用图标、版本 `v1.0`、简短介绍、可点击的 [GitHub 仓库](https://github.com/whynbnb/Retilium) 链接与 [MIT 许可证](https://github.com/whynbnb/Retilium/blob/main/LICENSE) 链接。窗口跟随应用内语言与外观设置，应用菜单中只保留一个“关于”条目。
 
 ### 9. 菜单栏实时状态
 - macOS 菜单栏直接显示实时下行 / 上行速率（每秒从非回环网卡计数采样一次），关闭主窗口后仍持续运行。
@@ -168,7 +171,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **107 个测试**，全部通过，覆盖：
+当前共 **108 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
@@ -177,6 +180,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
 - 信息补全解析与辅助函数：真实抓取的 NBSTAT 应答样本（SMB 名称与工作组）、EUI-64 链路本地地址推导、IPv6 分类、按 EUI-64 / NDP MAC / 接口 / 主机名 AAAA 归属 IPv6、内置 Apple 型号标识表与 Bonjour TXT 提取。
 - **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
 - **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化；Wi-Fi 位置授权状态映射与本地网络 `PolicyDenied` 错误识别。
+- **关于信息**：`AppInfo` 暴露的仓库 / 许可证地址、版权信息与两位版本号（`1.0`）与构建产物的 `CFBundleShortVersionString` 一致。
 - **扫描快照**：快照设备键与字段映射、差异对比（新增 / 消失 / 变化、重命名主机、新增 / 移除端口、同一 MAC 更换 IP、完全相同的快照）、JSON 存储往返、按最新 N 个文件裁剪、损坏文件容错，以及视图模型的保存 / 加载 / 删除持久化。
 - **快捷操作 / App Intents**：本地化的状态与扫描对话框文本（已连接 / 隐藏 SSID、错误、设备名截断、中英文）以及实时网络状态摘要。
 - **端口增强**：按 PID 分组与排序、组内排序，扫描差异对比（新增 / 关闭条目、同端口不同 PID 处理、排序），以及分组视图与新增标记在视图模型中的筛选联动。
@@ -227,7 +231,8 @@ macOS 15+ 会按 `Info.plist` 中的 `NSBonjourServices` 校验 DNS-SD 浏览请
 ```
 Retilium/
 ├── App/
-│   ├── RetiliumApp.swift          # @main、主窗口与设置场景、菜单命令、FD 上限提升
+│   ├── RetiliumApp.swift          # @main、主窗口与设置场景、应用 / 网络菜单命令、FD 上限提升
+│   ├── AboutWindowController.swift # 自定义关于窗口的呈现（单窗口、应用菜单入口）
 │   ├── AppSection.swift           # 侧边栏导航定义
 │   ├── AppSettings.swift          # 语言 / 外观 / iperf3 路径偏好与 AppKit 外观应用
 │   ├── Localization.swift         # 运行时 L(zh, en) 与语言解析
@@ -291,6 +296,7 @@ Retilium/
 │   ├── SnapshotCompareView.swift  # 两次快照对比面板
 │   ├── SystemInfoView.swift
 │   ├── SettingsView.swift         # 设置窗口（语言、外观与 iperf3 路径）
+│   ├── AboutView.swift            # 关于窗口：图标、版本、仓库与 MIT 许可证链接
 │   └── Components/                # 主题、卡片、按钮、信号仪表、雷达动画、RSSI 曲线
 └── Resources/
     ├── Assets.xcassets            # App 图标与强调色
@@ -361,4 +367,4 @@ Scripts/
 
 ---
 
-© 2026 Retilium. All rights reserved.
+© 2026 0x574859 · 以 [MIT 许可证](../LICENSE) 开源。

@@ -105,7 +105,7 @@ struct SidebarView: View {
         let active = network?.activeInterfaces ?? []
         let primary = network?.primaryInterface
         let online = !active.isEmpty
-        let version = system.snapshot?.software.appVersion ?? "1.0.0"
+        let version = system.snapshot?.software.appVersion ?? "1.0"
 
         return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 7) {

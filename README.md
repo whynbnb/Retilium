@@ -9,7 +9,9 @@
 Retilium is a native, Apple Silicon-only macOS network toolkit for inspecting local network details, discovering LAN devices and open ports, finding which local processes own listening ports, and monitoring Wi-Fi and Bluetooth Low Energy signals. Everything runs locally; nothing is uploaded.
 
 - **Bundle ID:** `me.whynbnb.Retilium`
-- **Version:** `1.0.0 (1)`
+- **Version:** `v1.0`
+- **Repository:** <https://github.com/whynbnb/Retilium>
+- **License:** [MIT](LICENSE)
 - **Requirements:** Apple Silicon (arm64), macOS 15+, Swift 6, Xcode 16+ (verified with Xcode 27.3 / Swift 6.4.4)
 
 ## Highlights
@@ -32,6 +34,7 @@ Retilium is a native, Apple Silicon-only macOS network toolkit for inspecting lo
 - **Shortcuts & Spotlight** — App Intents for **Scan Local Network** (quick LAN scan summary) and **Get Network Status** (local IP, gateway, Wi-Fi state), with English titles and bilingual spoken phrases for Shortcuts and Spotlight.
 - **Menu bar extra** — live download/upload rates in the macOS menu bar; click for a throughput chart, local IP, gateway, Wi-Fi state and Open/Quit actions. Closing the main window keeps Retilium running in the menu bar.
 - **Settings** — Standard Settings window (`⌘,`) for language (System / 简体中文 / English), appearance (System / Light / Dark), and the user-provided iperf3 binary (environment variable name, default `IPERF3`, plus an optional custom executable path with a live resolution preview); changes apply immediately.
+- **About window** — **About Retilium** in the app menu opens a custom About window with the app icon, version `v1.0`, a short description, a one-click link to the [GitHub repository](https://github.com/whynbnb/Retilium) and the [MIT License](https://github.com/whynbnb/Retilium/blob/main/LICENSE).
 - **Privacy-first** — No analytics, no cloud calls; the offline OUI vendor database is bundled in the app.
 
 ## Quick Start
@@ -51,7 +54,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData build
 ```
 
-Run the test suite (107 tests):
+Run the test suite (108 tests):
 
 ```bash
 xcodebuild -project Retilium.xcodeproj -scheme Retilium \
@@ -86,9 +89,10 @@ Bonjour browsing follows the `NSBonjourServices` allowlist in `Info.plist` (110+
 
 - [Detailed guide (English)](docs/README.md)
 - [详细文档（中文）](docs/README.zh-CN.md)
+- [GitHub repository](https://github.com/whynbnb/Retilium)
 
 The detailed guides cover scanning internals, the Bonjour allowlist, architecture, concurrency model, test coverage, packaging, and known limitations.
 
 ---
 
-© 2026 Retilium. All rights reserved.
+© 2026 0x574859 · Released under the [MIT License](LICENSE).

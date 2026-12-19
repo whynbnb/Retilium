@@ -757,4 +757,18 @@ final class LocalizationAndSettingsTests: XCTestCase {
         XCTAssertEqual(AppLanguage.chinese.resolvesToChinese, true)
         XCTAssertEqual(AppLanguage.english.resolvesToChinese, false)
     }
+
+    func testAppInfoMetadataMatchesRepositoryVersionAndLicense() {
+        XCTAssertEqual(AppInfo.repositoryURL.absoluteString, "https://github.com/whynbnb/Retilium")
+        XCTAssertEqual(AppInfo.licenseURL.absoluteString, "https://github.com/whynbnb/Retilium/blob/main/LICENSE")
+        XCTAssertEqual(AppInfo.repositoryDisplay, "github.com/whynbnb/Retilium")
+        XCTAssertEqual(AppInfo.licenseName, "MIT License")
+        XCTAssertEqual(AppInfo.copyright, "© 2026 0x574859")
+        // Marketing version is displayed with two components (v1.0), not 1.0.0.
+        let components = AppInfo.version.split(separator: ".")
+        XCTAssertEqual(components.count, 2, "Unexpected version: \(AppInfo.version)")
+        XCTAssertTrue(AppInfo.version.allSatisfy { $0.isNumber || $0 == "." })
+        let infoVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        XCTAssertEqual(infoVersion, "1.0")
+    }
 }

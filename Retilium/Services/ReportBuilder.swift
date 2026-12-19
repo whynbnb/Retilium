@@ -101,7 +101,7 @@ enum ReportBuilder {
         <body><div class="wrap">
         <header>
           <div class="brand"><div class="logo">◎</div><div><h1>\(reportTitle)</h1><div class="sub">\(escape(system?.software.computerName ?? network?.hostName ?? L("本机", "This Mac"))) · \(L("生成于 \(escape(TimestampFormatter.dateTime(input.generatedAt)))", "Generated \(escape(TimestampFormatter.dateTime(input.generatedAt)))"))</div></div></div>
-          <div class="pill">Retilium \(escape(system?.software.appVersion ?? "1.0.0"))</div>
+          <div class="pill">Retilium \(escape(system?.software.appVersion ?? "1.0"))</div>
         </header>
         """
 

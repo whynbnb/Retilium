@@ -22,6 +22,11 @@ struct RetiliumApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(replacing: .appInfo) {
+                Button(L("关于 Retilium", "About Retilium")) {
+                    AboutWindowController.shared.show()
+                }
+            }
             // The app menu's Settings… item (⌘,) is provided by the Settings scene below;
             // adding a custom one here duplicates it on recent macOS versions.
             CommandMenu(L("网络", "Network")) {

@@ -123,6 +123,12 @@ struct RootView: View {
                 NotificationCenter.default.post(name: .requestOpenSettings, object: nil)
             }
         }
+        if ProcessInfo.processInfo.environment["RETILIUM_OPEN_ABOUT"] == "1" {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(700))
+                AboutWindowController.shared.show()
+            }
+        }
         if let raw = ProcessInfo.processInfo.environment["RETILIUM_SET_LANGUAGE"], let language = AppLanguage(rawValue: raw) {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(1200))

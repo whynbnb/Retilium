@@ -14,8 +14,10 @@
 Retilium brings local network details, LAN device discovery, port ownership inspection and wireless signal monitoring into one fast, native macOS app. Every scan runs locally; no data leaves your Mac.
 
 - **Bundle ID:** `me.whynbnb.Retilium`
-- **Version:** `1.0.0 (1)`
-- **Prebuilt app:** `../dist/Retilium.app` and `../dist/Retilium-1.0.0-arm64.zip`
+- **Version:** `v1.0`
+- **Repository:** <https://github.com/whynbnb/Retilium>
+- **License:** [MIT](../LICENSE)
+- **Prebuilt app:** `../dist/Retilium.app` and `../dist/Retilium-1.0-arm64.zip`
 - **Requirements:** Apple Silicon (arm64), macOS 15.0+, Swift 6, Xcode 16+ (verified with Xcode 27.3 / Swift 6.4.4)
 
 ---
@@ -119,6 +121,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - **Appearance:** System, Light or Dark. Applies immediately to every window and is persisted across launches.
 - **iperf3 binary:** environment variable name (default `IPERF3`; blank also means the default) and an optional custom executable path with a file chooser and clear button. A live resolution preview shows the resolved path and source (custom path, environment variable, or PATH/common install folders) or the precise failure. Because a GUI app only sees environment variables inherited at launch, changing shell configuration requires relaunching Retilium or setting a custom path.
 - Stored in `UserDefaults` (`settings.language`, `settings.theme`, `settings.iperf3.environmentVariable`, `settings.iperf3.customPath`). Also reachable from the gear button in the sidebar footer and the **Settings…** button on the iperf3 tool card.
+- **About window:** **About Retilium** in the app menu opens a custom About window showing the app icon, version `v1.0`, a short description, a clickable [GitHub repository](https://github.com/whynbnb/Retilium) link and the [MIT License](https://github.com/whynbnb/Retilium/blob/main/LICENSE). The window follows the in-app language and appearance, and the app menu keeps a single About item.
 
 ### 9. Menu bar extra
 - The macOS menu bar shows live download and upload rates (sampled once per second from non-loopback interface counters) even while the main window is closed.
@@ -168,7 +171,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **107 tests**, all passing:
+There are currently **108 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
@@ -177,6 +180,7 @@ There are currently **107 tests**, all passing:
 - Enrichment parsers and helpers: captured NBSTAT response fixtures (SMB name and workgroup), EUI-64 link-local derivation, IPv6 classification, IPv6 attribution by EUI-64 / NDP MAC / interface / hostname AAAA, and the bundled Apple model identifier table with Bonjour TXT extraction.
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
 - **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme; WiFi authorization-status mapping and Local Network `PolicyDenied` error classification.
+- **About metadata:** repository/license URLs, copyright and the two-component version (`1.0`) exposed by `AppInfo` match the built bundle's `CFBundleShortVersionString`.
 - **Snapshots:** snapshot device keys and payload mapping, diffing (added/removed/changed, renamed hosts, added/removed ports, MAC moving to a new IP, identical snapshots), JSON store round-trip, retention pruning to the newest N files, corrupt-file tolerance, and view-model save/load/delete persistence.
 - **Quick actions / App Intents:** localized status and scan dialog formatting (connected/hidden SSID, errors, device-name truncation, English/Chinese) and a live network-status summary.
 - **Port enhancements:** grouping by PID with ordering and in-group sorting, scan diffing (added/closed entries, same-port/different-PID handling, ordering) and view-model visibility filters for grouped entries and change markers.
@@ -227,7 +231,8 @@ If you encounter a private service type outside the list, add it to the `NSBonjo
 ```
 Retilium/
 ├── App/
-│   ├── RetiliumApp.swift          # @main, window + Settings scenes, menu commands, FD limit boost
+│   ├── RetiliumApp.swift          # @main, window + Settings scenes, app/network menu commands, FD limit boost
+│   ├── AboutWindowController.swift # Custom About window presenter (single window, app-menu entry)
 │   ├── AppSection.swift           # Sidebar navigation definition
 │   ├── AppSettings.swift          # Language / appearance / iperf3 path preferences and AppKit appearance
 │   ├── Localization.swift         # Runtime `L(zh, en)` helper and language resolution
@@ -291,6 +296,7 @@ Retilium/
 │   ├── SnapshotCompareView.swift  # Sheet for comparing two saved snapshots
 │   ├── SystemInfoView.swift
 │   ├── SettingsView.swift         # Settings window (language, appearance, iperf3 binary path)
+│   ├── AboutView.swift            # About window: icon, version, repository and MIT license links
 │   └── Components/                # Theme, cards, buttons, signal gauges, radar, sparkline
 └── Resources/
     ├── Assets.xcassets            # App icon and accent color
@@ -361,4 +367,4 @@ Scripts/
 
 ---
 
-© 2026 Retilium. All rights reserved.
+© 2026 0x574859 · Released under the [MIT License](../LICENSE).

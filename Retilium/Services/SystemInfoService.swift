@@ -161,7 +161,7 @@ enum SystemInfoService {
         let uptime = bootDate.map { Date().timeIntervalSince($0) } ?? ProcessInfo.processInfo.systemUptime
         let hostName = ProcessInfo.processInfo.hostName
         let computerName = Host.current().localizedName ?? hostName
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
 
         return SoftwareInfo(

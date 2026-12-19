@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		05973EDAF7CD863FF72209AB /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E45852151F6CF055B96C9F13 /* AboutView.swift */; };
 		0A0A3354459F62F3CA41CAF7 /* Iperf3Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D3124C539BAB020336F2C8 /* Iperf3Tests.swift */; };
 		0DCBCA278342DBDD1501EC83 /* ViewModeToggle.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB05345B6A50E062C75107B5 /* ViewModeToggle.swift */; };
 		140173FC1A81C8AF2108DFC3 /* CoreBluetooth.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A63E3D8ED422F5C690F24F6B /* CoreBluetooth.framework */; };
@@ -66,6 +67,7 @@
 		AAA5EC0BB253CE7D6BDB3DA0 /* LocalPortsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 207099A9A7F386D3B320FE4C /* LocalPortsViewModel.swift */; };
 		AB4F1804A3E6F81810317BE6 /* InspectorSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8D8DD00567B6550EB309589 /* InspectorSidebar.swift */; };
 		B06AE88A7706D73571E406C9 /* NetworkToolsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B81C6DA441D4EAB7772A727 /* NetworkToolsService.swift */; };
+		B337E619B32A2387FC3D06B4 /* AboutWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17F6823B4A6B42B93420C5BF /* AboutWindowController.swift */; };
 		B7877C6DC9BA9D601763B357 /* BluetoothView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B71103376715F88169FF99AA /* BluetoothView.swift */; };
 		BC4486F0099865861FF5A230 /* CoreWLAN.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 01A83EA2952822249779AE28 /* CoreWLAN.framework */; };
 		BCD68673210E92EA185F2C20 /* Iperf3ViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E949AE1F0C9F05FCE6947812 /* Iperf3ViewModel.swift */; };
@@ -113,6 +115,7 @@
 		0F448668DA94A18A356F4956 /* SystemInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemInfoView.swift; sourceTree = "<group>"; };
 		0FF71BD94349E6EBD3AED5F7 /* SystemConfiguration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SystemConfiguration.framework; path = System/Library/Frameworks/SystemConfiguration.framework; sourceTree = SDKROOT; };
 		13592E299BDD548C9DD40135 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		17F6823B4A6B42B93420C5BF /* AboutWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutWindowController.swift; sourceTree = "<group>"; };
 		1A9D28B4C9F5C468F99E1E30 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		1BB6BFC5412E427DF7A08A33 /* RetiliumCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetiliumCoreTests.swift; sourceTree = "<group>"; };
 		1D361214596CA03861E0B4D6 /* SnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotTests.swift; sourceTree = "<group>"; };
@@ -186,6 +189,7 @@
 		DF3DDC7EE0679503197E16D0 /* DeviceHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceHistory.swift; sourceTree = "<group>"; };
 		DFFE491BB51BE0830DBE80DD /* ICMPPinger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICMPPinger.swift; sourceTree = "<group>"; };
 		E07C4AA4481545CC100A2B1E /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		E45852151F6CF055B96C9F13 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		E503D0C647B57EC3E05FAE45 /* MenuBarStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarStatus.swift; sourceTree = "<group>"; };
 		E67728094FED2E104C535E0E /* QuickActionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickActionsTests.swift; sourceTree = "<group>"; };
 		E8D8DD00567B6550EB309589 /* InspectorSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorSidebar.swift; sourceTree = "<group>"; };
@@ -227,6 +231,7 @@
 		47F1424631F30BBF9A9D2B9F /* App */ = {
 			isa = PBXGroup;
 			children = (
+				17F6823B4A6B42B93420C5BF /* AboutWindowController.swift */,
 				358E9975FD11B4DC32DC8095 /* AppSection.swift */,
 				13592E299BDD548C9DD40135 /* AppSettings.swift */,
 				D7CB47F294FA3DDEDF4D916E /* Localization.swift */,
@@ -267,6 +272,7 @@
 			isa = PBXGroup;
 			children = (
 				BFF1AFD7A1720A763E528FFA /* Components */,
+				E45852151F6CF055B96C9F13 /* AboutView.swift */,
 				1DBCAABCEB621D3B2EB85E35 /* BluetoothInspectorView.swift */,
 				B71103376715F88169FF99AA /* BluetoothView.swift */,
 				9E428B22F378A863C0CA5BF5 /* DashboardView.swift */,
@@ -495,6 +501,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				524E37D5B1A64CB7A492C736 /* ARPService.swift in Sources */,
+				05973EDAF7CD863FF72209AB /* AboutView.swift in Sources */,
+				B337E619B32A2387FC3D06B4 /* AboutWindowController.swift in Sources */,
 				C1BA23849CA976AE69E0109B /* AppSection.swift in Sources */,
 				19535D77A867342D1C3B7860 /* AppSettings.swift in Sources */,
 				DBFD4F805BF7E2CC24E1D0F8 /* BluetoothInspectorView.swift in Sources */,
@@ -692,7 +700,7 @@
 				INFOPLIST_FILE = Retilium/Resources/Info.plist;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -767,7 +775,7 @@
 				INFOPLIST_FILE = Retilium/Resources/Info.plist;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

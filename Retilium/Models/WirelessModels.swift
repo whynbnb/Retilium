@@ -31,6 +31,23 @@ enum SignalQuality {
 
 // MARK: - Wi-Fi
 
+enum WiFiChannelInfo {
+    /// Maps a Wi-Fi channel number and band to its center frequency in MHz.
+    static func frequencyMHz(channel: Int?, band: String?) -> Int? {
+        guard let channel, let band else { return nil }
+        if band.hasPrefix("2.4") {
+            return channel == 14 ? 2484 : 2407 + channel * 5
+        }
+        if band.hasPrefix("5") {
+            return 5000 + channel * 5
+        }
+        if band.hasPrefix("6") {
+            return 5950 + channel * 5
+        }
+        return nil
+    }
+}
+
 struct WiFiCurrent: Equatable, Sendable {
     var isPowerOn: Bool
     var interfaceName: String
@@ -46,10 +63,20 @@ struct WiFiCurrent: Equatable, Sendable {
     var security: String
     var countryCode: String?
     var timestamp: Date
+    var hardwareAddress: String? = nil
+    var transmitPowerMW: Int = 0
+    var interfaceMode: String = "—"
+    var serviceActive: Bool = false
+    var supportedChannelCount: Int = 0
 
     var snr: Int { rssi - noise }
     var isAssociated: Bool { ssid != nil || rssi != 0 }
     var hasName: Bool { !(ssid ?? "").isEmpty }
+    var frequencyMHz: Int? { WiFiChannelInfo.frequencyMHz(channel: channelNumber, band: band) }
+    var transmitPowerDBm: Double? {
+        guard transmitPowerMW > 0 else { return nil }
+        return 10 * log10(Double(transmitPowerMW))
+    }
 
     /// Ignores `timestamp` so unchanged readings from the periodic poll do not invalidate views.
     static func == (lhs: WiFiCurrent, rhs: WiFiCurrent) -> Bool {
@@ -66,6 +93,11 @@ struct WiFiCurrent: Equatable, Sendable {
             && lhs.transmitRate == rhs.transmitRate
             && lhs.security == rhs.security
             && lhs.countryCode == rhs.countryCode
+            && lhs.hardwareAddress == rhs.hardwareAddress
+            && lhs.transmitPowerMW == rhs.transmitPowerMW
+            && lhs.interfaceMode == rhs.interfaceMode
+            && lhs.serviceActive == rhs.serviceActive
+            && lhs.supportedChannelCount == rhs.supportedChannelCount
     }
 }
 
@@ -81,8 +113,17 @@ struct WiFiNetwork: Identifiable, Hashable, Sendable {
     let security: String
     let isOpen: Bool
     let isConnected: Bool
+    var countryCode: String? = nil
+    var beaconInterval: Int = 0
+    var isIBSS: Bool = false
 
     var id: String { "\(bssid ?? ssid)-\(channelNumber ?? 0)" }
+    var frequencyMHz: Int? { WiFiChannelInfo.frequencyMHz(channel: channelNumber, band: band) }
+    var frequencyLabel: String? { frequencyMHz.map { "\($0) MHz" } }
+    var accessPointVendor: String? {
+        guard let bssid else { return nil }
+        return OUIStore.vendor(forMAC: bssid)
+    }
 
     var channelLabel: String {
         guard let channelNumber else { return L("未知信道", "Unknown channel") }
@@ -115,6 +156,12 @@ struct BLEDevice: Identifiable, Hashable, Sendable {
     var firstSeen: Date
     var lastSeen: Date
     var advertisementCount: Int
+    var localName: String? = nil
+    var serviceDataHex: [String: String] = [:]
+    var solicitedServiceUUIDs: [String] = []
+    var rssiSum: Int = 0
+    var rssiMin: Int? = nil
+    var rssiMax: Int? = nil
 
     var displayName: String {
         if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return name }
@@ -165,6 +212,43 @@ struct BLEDevice: Identifiable, Hashable, Sendable {
         let meters = pow(10.0, exponent)
         guard meters.isFinite, meters > 0 else { return nil }
         return min(meters, 100)
+    }
+
+    var averageRSSI: Int? {
+        guard advertisementCount > 0, rssiSum != 0 else { return nil }
+        return Int((Double(rssiSum) / Double(advertisementCount)).rounded())
+    }
+
+    var rssiRangeText: String? {
+        guard let rssiMin, let rssiMax else { return nil }
+        return "\(rssiMin) ~ \(rssiMax) dBm"
+    }
+
+    /// Average advertisements per second over the observation window.
+    var advertisementRatePerSecond: Double? {
+        let interval = lastSeen.timeIntervalSince(firstSeen)
+        guard advertisementCount > 1, interval > 0.25 else { return nil }
+        return Double(advertisementCount - 1) / interval
+    }
+
+    var averageAdvertisementIntervalMS: Double? {
+        guard let rate = advertisementRatePerSecond, rate > 0 else { return nil }
+        return 1000 / rate
+    }
+
+    var manufacturerDataByteCount: Int {
+        manufacturerDataHex.split(separator: " ").count
+    }
+
+    /// Manufacturer payload after the 2-byte little-endian Company Identifier.
+    var manufacturerPayloadHex: String {
+        let parts = manufacturerDataHex.split(separator: " ")
+        guard parts.count > 2 else { return "" }
+        return parts.dropFirst(2).joined(separator: " ")
+    }
+
+    var serviceDataRows: [(uuid: String, hex: String)] {
+        serviceDataHex.keys.sorted().map { ($0, serviceDataHex[$0] ?? "") }
     }
 }
 

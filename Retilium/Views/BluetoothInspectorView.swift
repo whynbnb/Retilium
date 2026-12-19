@@ -33,6 +33,9 @@ private struct BluetoothInspectorContent: View {
                 factsRow
                 infoSection
                 servicesSection
+                if !device.serviceDataHex.isEmpty {
+                    serviceDataSection
+                }
                 if !device.manufacturerDataHex.isEmpty {
                     manufacturerSection
                 }
@@ -102,12 +105,21 @@ private struct BluetoothInspectorContent: View {
                     valueColor: device.isUnnamed ? .secondary : .primary,
                     copyable: !device.isUnnamed
                 )
+                if let localName = device.localName, !localName.isEmpty {
+                    InfoRow(label: L("广播本地名", "Local Name"), value: localName, copyable: true)
+                }
                 InfoRow(label: L("标识符", "Identifier"), value: device.id.uuidString, mono: true, copyable: true)
                 InfoRow(label: L("厂商", "Vendor"), value: device.companyLabel, valueColor: device.manufacturerName == nil ? .secondary : .primary)
                 if let manufacturerID = device.manufacturerID {
                     InfoRow(label: L("厂商 ID", "Company ID"), value: String(format: "0x%04X", manufacturerID), mono: true)
                 }
                 InfoRow(label: L("信号强度", "RSSI"), value: "\(device.rssi) dBm", mono: true, valueColor: signalColor)
+                if let average = device.averageRSSI {
+                    InfoRow(label: L("平均信号强度", "Average RSSI"), value: "\(average) dBm", mono: true, valueColor: signalColor)
+                }
+                if let range = device.rssiRangeText {
+                    InfoRow(label: L("信号范围", "RSSI Range"), value: range, mono: true, valueColor: .secondary)
+                }
                 InfoRow(label: L("信号质量", "Signal Quality"), value: SignalQuality.label(forRSSI: device.rssi), valueColor: signalColor)
                 if let txPower = device.txPower {
                     InfoRow(label: "TX Power", value: "\(txPower) dBm", mono: true)
@@ -127,6 +139,16 @@ private struct BluetoothInspectorContent: View {
                 InfoRow(label: L("首次发现", "First Seen"), value: TimestampFormatter.dateTime(device.firstSeen), mono: true)
                 InfoRow(label: L("最近发现", "Last Seen"), value: TimestampFormatter.dateTime(device.lastSeen), mono: true)
                 InfoRow(label: L("广播次数", "Advertisements"), value: "\(device.advertisementCount)", mono: true)
+                if let rate = device.advertisementRatePerSecond {
+                    InfoRow(
+                        label: L("平均广播速率", "Avg. Adv. Rate"),
+                        value: L(String(format: "%.2f 次/秒", rate), String(format: "%.2f adv/s", rate)),
+                        mono: true
+                    )
+                }
+                if let interval = device.averageAdvertisementIntervalMS {
+                    InfoRow(label: L("平均广播间隔", "Avg. Interval"), value: String(format: "%.0f ms", interval), mono: true)
+                }
             }
         }
     }
@@ -136,9 +158,9 @@ private struct BluetoothInspectorContent: View {
             title: L("广播服务", "Advertised Services"),
             symbol: "square.stack.3d.up",
             tint: Theme.blue,
-            trailing: "\(device.serviceUUIDs.count)"
+            trailing: "\(device.serviceUUIDs.count + device.solicitedServiceUUIDs.count)"
         ) {
-            if device.serviceUUIDs.isEmpty {
+            if device.serviceUUIDs.isEmpty && device.solicitedServiceUUIDs.isEmpty {
                 Text(L("该设备未广播服务 UUID。", "This device does not advertise any service UUIDs."))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
@@ -146,19 +168,21 @@ private struct BluetoothInspectorContent: View {
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(device.serviceUUIDs.enumerated()), id: \.offset) { index, uuid in
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(BluetoothCatalog.serviceName(uuid: uuid))
-                                .font(.system(size: 12.5, weight: .semibold))
-                            Text(uuid)
-                                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                                .textSelection(.enabled)
-                                .lineLimit(2)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 7)
-                        if index < device.serviceUUIDs.count - 1 {
+                        serviceRow(uuid: uuid, solicited: false)
+                        if index < device.serviceUUIDs.count - 1 || !device.solicitedServiceUUIDs.isEmpty {
                             Divider().opacity(0.5)
+                        }
+                    }
+                    if !device.solicitedServiceUUIDs.isEmpty {
+                        Text(L("请求服务 (Solicited)", "Solicited Services"))
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 6)
+                        ForEach(Array(device.solicitedServiceUUIDs.enumerated()), id: \.offset) { index, uuid in
+                            serviceRow(uuid: uuid, solicited: true)
+                            if index < device.solicitedServiceUUIDs.count - 1 {
+                                Divider().opacity(0.5)
+                            }
                         }
                     }
                 }
@@ -166,14 +190,85 @@ private struct BluetoothInspectorContent: View {
         }
     }
 
+    private func serviceRow(uuid: String, solicited: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 5) {
+                Text(BluetoothCatalog.serviceName(uuid: uuid))
+                    .font(.system(size: 12.5, weight: .semibold))
+                if solicited {
+                    TagView(text: L("请求", "Solicited"), color: Theme.blue)
+                }
+            }
+            Text(uuid)
+                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+                .lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 7)
+    }
+
+    private var serviceDataSection: some View {
+        let rows = device.serviceDataRows
+        return InspectorCard(
+            title: L("服务数据", "Service Data"),
+            symbol: "shippingbox",
+            tint: Theme.green,
+            trailing: "\(rows.count)"
+        ) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(BluetoothCatalog.serviceName(uuid: row.uuid))
+                            .font(.system(size: 12.5, weight: .semibold))
+                        Text(row.uuid)
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                            .lineLimit(2)
+                        Text(row.hex)
+                            .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                            .foregroundStyle(.primary)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 7)
+                    if index < rows.count - 1 {
+                        Divider().opacity(0.5)
+                    }
+                }
+            }
+        }
+    }
+
     private var manufacturerSection: some View {
-        InspectorCard(title: L("厂商数据", "Manufacturer Data"), symbol: "building.2", tint: Theme.amber) {
+        InspectorCard(
+            title: L("厂商数据", "Manufacturer Data"),
+            symbol: "building.2",
+            tint: Theme.amber,
+            trailing: "\(device.manufacturerDataByteCount) B"
+        ) {
             VStack(alignment: .leading, spacing: 8) {
+                Text(L("原始数据（前 2 字节为厂商 ID）", "Raw data (first 2 bytes = Company ID)"))
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.secondary)
                 Text(device.manufacturerDataHex)
                     .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                     .foregroundStyle(.primary)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
+                if !device.manufacturerPayloadHex.isEmpty {
+                    Text(L("负载数据", "Payload"))
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Text(device.manufacturerPayloadHex)
+                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.primary)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Button {
                     copyToPasteboard(device.manufacturerDataHex)
                 } label: {

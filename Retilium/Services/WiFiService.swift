@@ -104,7 +104,10 @@ enum WiFiService {
                 phyMode: phyModeLabel(for: network),
                 security: security,
                 isOpen: security == L("开放", "Open"),
-                isConnected: connected
+                isConnected: connected,
+                countryCode: network.countryCode?.uppercased(),
+                beaconInterval: network.beaconInterval,
+                isIBSS: network.ibss
             ))
         }
         networks.sort { lhs, rhs in
@@ -124,11 +127,17 @@ enum WiFiService {
     private static func snapshot(of interface: CWInterface) -> WiFiCurrent {
         let powerOn = interface.powerOn()
         let name: String = interface.interfaceName ?? "Wi-Fi"
+        let hardwareAddress = interface.hardwareAddress()?.uppercased()
+        let mode = interfaceModeLabel(interface.interfaceMode())
+        let active = interface.serviceActive()
+        let supportedChannels = interface.supportedWLANChannels()?.count ?? 0
         guard powerOn else {
             return WiFiCurrent(
                 isPowerOn: false, interfaceName: name, ssid: nil, bssid: nil, rssi: 0, noise: 0,
                 channelNumber: nil, band: nil, channelWidth: nil, phyMode: nil, transmitRate: 0,
-                security: "—", countryCode: nil, timestamp: Date()
+                security: "—", countryCode: nil, timestamp: Date(),
+                hardwareAddress: hardwareAddress, transmitPowerMW: 0, interfaceMode: mode,
+                serviceActive: active, supportedChannelCount: supportedChannels
             )
         }
         let channel = interface.wlanChannel()
@@ -150,8 +159,22 @@ enum WiFiService {
             transmitRate: interface.transmitRate(),
             security: securityLabel(interface.security().rawValue),
             countryCode: interface.countryCode(),
-            timestamp: Date()
+            timestamp: Date(),
+            hardwareAddress: hardwareAddress,
+            transmitPowerMW: interface.transmitPower(),
+            interfaceMode: mode,
+            serviceActive: active,
+            supportedChannelCount: supportedChannels
         )
+    }
+
+    static func interfaceModeLabel(_ mode: CWInterfaceMode) -> String {
+        switch mode.rawValue {
+        case 1: return L("基础结构站点", "Infrastructure Station")
+        case 2: return L("IBSS 自组网", "IBSS (Ad-Hoc)")
+        case 3: return L("Host AP 热点", "Host AP")
+        default: return L("未参与网络", "Not Participating")
+        }
     }
 
     static func bandLabel(_ band: CWChannelBand) -> String {

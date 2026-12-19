@@ -68,6 +68,20 @@ enum IPv4 {
         (value >> 16) == 0xA9FE
     }
 
+    static func isCarrierGradeNAT(_ value: UInt32) -> Bool {
+        let a = (value >> 24) & 0xFF
+        let b = (value >> 16) & 0xFF
+        return a == 100 && (64...127).contains(b)
+    }
+
+    static func isRFC1918Private(_ value: UInt32) -> Bool {
+        let a = (value >> 24) & 0xFF
+        let b = (value >> 16) & 0xFF
+        return a == 10
+            || (a == 172 && (16...31).contains(b))
+            || (a == 192 && b == 168)
+    }
+
     static func isMulticastOrReserved(_ value: UInt32) -> Bool {
         let a = (value >> 24) & 0xFF
         return a == 0 || a >= 224
@@ -291,8 +305,51 @@ struct DiscoveredDevice: Identifiable, Hashable, Sendable {
     var discoveryMethods: Set<DiscoveryMethod>
     var lastSeen: Date
     var isGateway: Bool
+    /// Latency breakdown: ICMP echo round-trip and the fastest TCP handshake to an open port.
+    var icmpLatencyMS: Double? = nil
+    var tcpLatencyMS: Double? = nil
 
     var id: String { ip }
+
+    /// First three octets of the MAC address (IEEE OUI), when available.
+    var macOUIPrefix: String? {
+        guard let macAddress else { return nil }
+        let octets = macAddress.split(separator: ":").prefix(3)
+        guard octets.count == 3 else { return nil }
+        return octets.joined(separator: ":")
+    }
+
+    /// The IEEE locally-administered bit (0x02 in the first octet) marks randomized / virtual MACs.
+    var isLocallyAdministeredMAC: Bool {
+        guard let macAddress,
+              let first = macAddress.split(separator: ":").first,
+              let value = Int(first, radix: 16) else { return false }
+        return (value & 0x02) != 0
+    }
+
+    var ipAddressScopeLabel: String {
+        guard let value = IPv4.parse(ip) else { return L("未知", "Unknown") }
+        if IPv4.isLinkLocal(value) { return L("链路本地", "Link-Local") }
+        if IPv4.isCarrierGradeNAT(value) { return L("运营商级 NAT", "Carrier-Grade NAT") }
+        if IPv4.isRFC1918Private(value) { return L("私有地址 (RFC 1918)", "Private (RFC 1918)") }
+        if IPv4.isMulticastOrReserved(value) { return L("保留地址", "Reserved") }
+        return L("公网地址", "Public")
+    }
+
+    /// Lowest of the measured ICMP and TCP latencies (falls back to the legacy combined value).
+    var bestLatencyMS: Double? {
+        let values = [icmpLatencyMS, tcpLatencyMS].compactMap { $0 }
+        return values.min() ?? latencyMS
+    }
+
+    var latencySourceLabel: String? {
+        switch (icmpLatencyMS != nil, tcpLatencyMS != nil) {
+        case (true, true): return "ICMP + TCP"
+        case (true, false): return "ICMP"
+        case (false, true): return "TCP"
+        default: return nil
+        }
+    }
 
     var displayName: String {
         if let bonjourName, !bonjourName.isEmpty { return bonjourName }

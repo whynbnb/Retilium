@@ -161,6 +161,10 @@ struct LocalPortEntry: Identifiable, Hashable, Sendable {
     let executablePath: String?
     let bundleIdentifier: String?
     let isPrivilegedScan: Bool
+    var fileDescriptors: [Int] = []
+    var parentPID: Int32? = nil
+    var parentProcessName: String? = nil
+    var processStartedAt: Date? = nil
 
     var id: String { "\(transport.rawValue)-\(port)-\(pid)" }
     var service: String { PortCatalog.serviceName(for: port, transport: transport) }
@@ -171,6 +175,43 @@ struct LocalPortEntry: Identifiable, Hashable, Sendable {
     var addressSummary: String {
         if addresses.count <= 2 { return addresses.joined(separator: ", ") }
         return addresses.prefix(2).joined(separator: ", ") + " +\(addresses.count - 2)"
+    }
+
+    var transportStateLabel: String {
+        transport == .tcp ? L("监听 (LISTEN)", "Listening (LISTEN)") : L("已绑定 (UDP)", "Bound (UDP)")
+    }
+
+    /// Classifies reachability of the bound socket addresses.
+    var bindScopeLabel: String {
+        let wildcards: Set<String> = ["*", "0.0.0.0", "::"]
+        if addresses.contains(where: { wildcards.contains($0) }) {
+            return L("所有接口（通配地址）", "All Interfaces (Wildcard)")
+        }
+        if !addresses.isEmpty, addresses.allSatisfy({ Self.isLoopbackAddress($0) }) {
+            return L("仅本机回环", "Loopback Only")
+        }
+        return L("指定接口 / 地址", "Specific Interface / Address")
+    }
+
+    var addressFamilyLabel: String {
+        if addresses == ["*"] { return L("IPv4 / IPv6 通配", "IPv4 / IPv6 Wildcard") }
+        let hasV4 = addresses.contains { !$0.contains(":") && $0 != "*" }
+        let hasV6 = addresses.contains { $0.contains(":") }
+        switch (hasV4, hasV6) {
+        case (true, true): return "IPv4 + IPv6"
+        case (true, false): return "IPv4"
+        case (false, true): return "IPv6"
+        default: return L("未知", "Unknown")
+        }
+    }
+
+    static func addressFamily(_ address: String) -> String {
+        if address == "*" { return L("通配", "Wildcard") }
+        return address.contains(":") ? "IPv6" : "IPv4"
+    }
+
+    static func isLoopbackAddress(_ address: String) -> Bool {
+        address == "::1" || address == "localhost" || address.hasPrefix("127.")
     }
 }
 

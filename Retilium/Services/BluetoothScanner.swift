@@ -177,13 +177,23 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
         let manufacturerHex = manufacturerData?.map { String(format: "%02X", $0) }.joined(separator: " ") ?? ""
         let serviceUUIDs = ((advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]) ?? []).map(\.uuidString)
         let overflowUUIDs = ((advertisementData[CBAdvertisementDataOverflowServiceUUIDsKey] as? [CBUUID]) ?? []).map(\.uuidString)
+        let solicitedUUIDs = ((advertisementData[CBAdvertisementDataSolicitedServiceUUIDsKey] as? [CBUUID]) ?? []).map(\.uuidString)
+        let rawServiceData = (advertisementData[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data]) ?? [:]
+        var serviceData: [String: String] = [:]
+        for (uuid, data) in rawServiceData {
+            serviceData[uuid.uuidString] = data.map { String(format: "%02X", $0) }.joined(separator: " ")
+        }
         let connectable = (advertisementData[CBAdvertisementDataIsConnectable] as? NSNumber)?.boolValue ?? false
 
         advertisementCounter += 1
 
         if var existing = store[peripheral.identifier] {
             if let resolvedName, !resolvedName.isEmpty { existing.name = resolvedName }
+            if let advertisedName, !advertisedName.isEmpty { existing.localName = advertisedName }
             existing.rssi = rssi
+            existing.rssiSum += rssi
+            existing.rssiMin = min(existing.rssiMin ?? rssi, rssi)
+            existing.rssiMax = max(existing.rssiMax ?? rssi, rssi)
             if let txPower { existing.txPower = txPower }
             if let manufacturerID { existing.manufacturerID = manufacturerID }
             if !manufacturerHex.isEmpty { existing.manufacturerDataHex = manufacturerHex }
@@ -192,6 +202,12 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
                 merged.append(uuid)
             }
             existing.serviceUUIDs = merged
+            for uuid in solicitedUUIDs where !existing.solicitedServiceUUIDs.contains(uuid) {
+                existing.solicitedServiceUUIDs.append(uuid)
+            }
+            for (uuid, hex) in serviceData {
+                existing.serviceDataHex[uuid] = hex
+            }
             existing.isConnectable = existing.isConnectable || connectable
             existing.lastSeen = now
             existing.advertisementCount += 1
@@ -208,7 +224,13 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
                 isConnectable: connectable,
                 firstSeen: now,
                 lastSeen: now,
-                advertisementCount: 1
+                advertisementCount: 1,
+                localName: (advertisedName?.isEmpty ?? true) ? nil : advertisedName,
+                serviceDataHex: serviceData,
+                solicitedServiceUUIDs: solicitedUUIDs,
+                rssiSum: rssi,
+                rssiMin: rssi,
+                rssiMax: rssi
             )
         }
 

@@ -119,7 +119,16 @@ private struct PortInspectorContent: View {
             VStack(spacing: 8) {
                 InfoRow(label: L("端口", "Port"), value: "\(entry.port)", mono: true, valueColor: tint, copyable: true)
                 InfoRow(label: L("协议", "Protocol"), value: entry.transport.rawValue, mono: true)
+                InfoRow(label: L("套接字状态", "Socket State"), value: entry.transportStateLabel)
                 InfoRow(label: L("识别服务", "Service"), value: entry.service.isEmpty ? "—" : entry.service, valueColor: entry.service.isEmpty ? .secondary : .primary)
+                InfoRow(label: L("绑定范围", "Bind Scope"), value: entry.bindScopeLabel)
+                InfoRow(label: L("地址族", "Address Family"), value: entry.addressFamilyLabel, mono: true)
+                InfoRow(
+                    label: L("文件描述符", "File Descriptors"),
+                    value: entry.fileDescriptors.isEmpty ? "—" : entry.fileDescriptors.map(String.init).joined(separator: ", "),
+                    mono: true,
+                    valueColor: entry.fileDescriptors.isEmpty ? .secondary : .primary
+                )
                 InfoRow(
                     label: L("扫描范围", "Scan Scope"),
                     value: entry.isPrivilegedScan ? L("全部进程（管理员）", "All Processes (Administrator)") : L("当前用户", "Current User"),
@@ -134,7 +143,20 @@ private struct PortInspectorContent: View {
             VStack(spacing: 8) {
                 InfoRow(label: L("进程名", "Process"), value: entry.processName, copyable: true)
                 InfoRow(label: "PID", value: "\(entry.pid)", mono: true, copyable: true)
+                if let ppid = entry.parentPID {
+                    InfoRow(
+                        label: L("父进程", "Parent"),
+                        value: entry.parentProcessName.map { "\($0) (PID \(ppid))" } ?? "PID \(ppid)",
+                        mono: entry.parentProcessName == nil,
+                        copyable: true
+                    )
+                } else {
+                    InfoRow(label: L("父进程", "Parent"), value: "—", valueColor: .secondary)
+                }
                 InfoRow(label: L("运行用户", "User"), value: entry.user, copyable: true)
+                if let started = entry.processStartedAt {
+                    InfoRow(label: L("启动时间", "Started"), value: TimestampFormatter.dateTime(started), mono: true)
+                }
                 if let path = entry.executablePath {
                     InfoRow(label: L("可执行文件", "Executable"), value: path, mono: true, copyable: true)
                 } else {
@@ -152,11 +174,16 @@ private struct PortInspectorContent: View {
             VStack(spacing: 0) {
                 ForEach(Array(entry.addresses.enumerated()), id: \.offset) { index, address in
                     HStack(spacing: 8) {
-                        Text(address)
-                            .font(.system(size: 12, weight: .medium, design: .monospaced))
-                            .foregroundStyle(.primary)
-                            .textSelection(.enabled)
-                            .lineLimit(2)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(address)
+                                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                                .foregroundStyle(.primary)
+                                .textSelection(.enabled)
+                                .lineLimit(2)
+                            Text("\(LocalPortEntry.addressFamily(address)) · \(addressScope(address))")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        }
                         Spacer(minLength: 4)
                         Button {
                             copyToPasteboard(address)
@@ -177,6 +204,16 @@ private struct PortInspectorContent: View {
                 }
             }
         }
+    }
+
+    private func addressScope(_ address: String) -> String {
+        if address == "*" || address == "0.0.0.0" || address == "::" {
+            return L("所有接口", "All Interfaces")
+        }
+        if LocalPortEntry.isLoopbackAddress(address) {
+            return L("仅本机回环", "Loopback Only")
+        }
+        return L("指定地址", "Specific Address")
     }
 
     private var actionsSection: some View {

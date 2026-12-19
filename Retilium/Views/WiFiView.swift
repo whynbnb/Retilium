@@ -465,6 +465,13 @@ private struct WifiCurrentHero: View {
                                 .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                                 .foregroundStyle(Color.white.opacity(0.45))
                         }
+                        if let hardwareDetail {
+                            Text(hardwareDetail)
+                                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                .foregroundStyle(Color.white.opacity(0.45))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
@@ -498,13 +505,42 @@ private struct WifiCurrentHero: View {
         }
     }
 
+    private var hardwareDetail: String? {
+        var parts: [String] = []
+        if let mac = current.hardwareAddress {
+            parts.append(L("网卡 MAC \(mac)", "Adapter MAC \(mac)"))
+        }
+        if current.transmitPowerMW > 0 {
+            if let dbm = current.transmitPowerDBm {
+                parts.append(L("发射功率 \(current.transmitPowerMW) mW（\(String(format: "%.1f", dbm)) dBm）", "TX Power \(current.transmitPowerMW) mW (\(String(format: "%.1f", dbm)) dBm)"))
+            } else {
+                parts.append(L("发射功率 \(current.transmitPowerMW) mW", "TX Power \(current.transmitPowerMW) mW"))
+            }
+        }
+        if current.interfaceMode != "—" {
+            parts.append(L("模式 \(current.interfaceMode)", "Mode \(current.interfaceMode)"))
+        }
+        if current.supportedChannelCount > 0 {
+            parts.append(L("支持 \(current.supportedChannelCount) 个信道", "\(current.supportedChannelCount) supported channels"))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private var channelAndFrequency: String {
+        guard let channel = current.channelNumber else { return "—" }
+        if let frequency = current.frequencyMHz {
+            return "\(channel) · \(frequency) MHz"
+        }
+        return "\(channel)"
+    }
+
     private var metricsRow: some View {
         HStack(spacing: 0) {
             metric(label: L("噪声", "Noise"), value: current.noise < 0 ? "\(current.noise) dBm" : "—", symbol: "speaker.slash.fill")
             metricDivider
             metric(label: L("信噪比 SNR", "SNR"), value: snrText, symbol: "wave.3.right")
             metricDivider
-            metric(label: L("信道", "Channel"), value: current.channelNumber.map { "\($0)" } ?? "—", symbol: "dot.radiowaves.left.and.right")
+            metric(label: L("信道 / 频率", "Channel / Freq"), value: channelAndFrequency, symbol: "dot.radiowaves.left.and.right")
             metricDivider
             metric(label: L("频段 / 带宽", "Band / Width"), value: [current.band, current.channelWidth].compactMap { $0 }.joined(separator: " · ").ifEmpty("—"), symbol: "antenna.radiowaves.left.and.right")
             metricDivider

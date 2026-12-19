@@ -77,10 +77,11 @@ enum LocalPortService {
             var port: Int
             var transport: LocalPortTransport
             var addresses: Set<String>
+            var fileDescriptors: Set<Int>
             var pid: Int32
             var processName: String
             var user: String
-            var executablePath: String?
+            var metadata: ProcessMetadata
         }
 
         var aggregates: [String: Aggregate] = [:]
@@ -89,11 +90,14 @@ enum LocalPortService {
         var user = ""
         var transport: LocalPortTransport?
         var socketName: String?
+        var fileDescriptor: Int?
         var tcpStates: [String] = []
+        var metadata = ProcessMetadata()
 
         func finalizeSocket() {
             defer {
                 socketName = nil
+                fileDescriptor = nil
                 tcpStates.removeAll(keepingCapacity: true)
             }
             guard let pid, let transport, let socketName, !socketName.isEmpty else { return }
@@ -104,17 +108,20 @@ enum LocalPortService {
             let key = "\(transport.rawValue)-\(port)-\(pid)"
             if var existing = aggregates[key] {
                 existing.addresses.insert(host)
-                if existing.executablePath == nil { existing.executablePath = executablePath(for: pid) }
+                if let fileDescriptor { existing.fileDescriptors.insert(fileDescriptor) }
                 aggregates[key] = existing
             } else {
+                var fds = Set<Int>()
+                if let fileDescriptor { fds.insert(fileDescriptor) }
                 aggregates[key] = Aggregate(
                     port: port,
                     transport: transport,
                     addresses: [host],
+                    fileDescriptors: fds,
                     pid: pid,
                     processName: processName.isEmpty ? L("进程 \(pid)", "Process \(pid)") : processName,
                     user: user,
-                    executablePath: executablePath(for: pid)
+                    metadata: metadata
                 )
             }
         }
@@ -129,6 +136,7 @@ enum LocalPortService {
                 processName = ""
                 user = ""
                 transport = nil
+                metadata = pid.flatMap { processMetadata(for: $0) } ?? ProcessMetadata()
             case "c":
                 processName = value
             case "L":
@@ -136,6 +144,8 @@ enum LocalPortService {
             case "f":
                 finalizeSocket()
                 transport = nil
+                let digits = value.prefix(while: { $0.isNumber })
+                fileDescriptor = Int(digits)
             case "P":
                 transport = LocalPortTransport(rawValue: value.uppercased())
             case "n":
@@ -156,9 +166,13 @@ enum LocalPortService {
                 pid: item.pid,
                 processName: item.processName,
                 user: item.user.isEmpty ? "—" : item.user,
-                executablePath: item.executablePath,
-                bundleIdentifier: nil,
-                isPrivilegedScan: privileged
+                executablePath: item.metadata.executablePath,
+                bundleIdentifier: item.metadata.bundleIdentifier,
+                isPrivilegedScan: privileged,
+                fileDescriptors: item.fileDescriptors.sorted(),
+                parentPID: item.metadata.parentPID,
+                parentProcessName: item.metadata.parentProcessName,
+                processStartedAt: item.metadata.startedAt
             )
         }.sorted { lhs, rhs in
             if lhs.port != rhs.port { return lhs.port < rhs.port }
@@ -189,5 +203,56 @@ enum LocalPortService {
         let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
         guard length > 0 else { return nil }
         return buffer.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+    }
+
+    /// Resolves the outermost `.app` ancestor of an executable and returns its bundle identifier.
+    static func bundleIdentifier(forExecutablePath path: String?) -> String? {
+        guard let path, !path.isEmpty else { return nil }
+        var url = URL(fileURLWithPath: path)
+        while url.path != "/" {
+            if url.pathExtension.lowercased() == "app" {
+                return Bundle(url: url)?.bundleIdentifier
+            }
+            let parent = url.deletingLastPathComponent()
+            if parent.path == url.path { break }
+            url = parent
+        }
+        return nil
+    }
+
+    // MARK: Process metadata
+
+    fileprivate struct ProcessMetadata {
+        var executablePath: String?
+        var bundleIdentifier: String?
+        var parentPID: Int32?
+        var parentProcessName: String?
+        var startedAt: Date?
+    }
+
+    private static func processMetadata(for pid: Int32) -> ProcessMetadata {
+        let path = executablePath(for: pid)
+        var result = ProcessMetadata(
+            executablePath: path,
+            bundleIdentifier: bundleIdentifier(forExecutablePath: path)
+        )
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        if proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size {
+            let ppid = Int32(info.pbi_ppid)
+            if ppid > 0 {
+                result.parentPID = ppid
+                var nameBuffer = [CChar](repeating: 0, count: 256)
+                if proc_name(ppid, &nameBuffer, UInt32(nameBuffer.count)) > 0 {
+                    result.parentProcessName = nameBuffer.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+                }
+            }
+            if info.pbi_start_tvsec > 0 {
+                let seconds = TimeInterval(info.pbi_start_tvsec)
+                    + TimeInterval(info.pbi_start_tvusec) / 1_000_000
+                result.startedAt = Date(timeIntervalSince1970: seconds)
+            }
+        }
+        return result
     }
 }

@@ -155,6 +155,7 @@ enum LANScanner {
             guard !localIPs.contains(ip), IPv4.contains(ip: hostValue, network: network.networkAddress, prefix: network.prefixLength) else { continue }
             mutate(ip) { device in
                 device.discoveryMethods.insert(.icmp)
+                device.icmpLatencyMS = rtt
                 device.latencyMS = rtt
             }
         }
@@ -175,6 +176,7 @@ enum LANScanner {
             mutate(ip) { device in
                 device.openPorts = sorted
                 device.discoveryMethods.insert(.tcp)
+                device.tcpLatencyMS = fastest
                 if device.latencyMS == nil { device.latencyMS = fastest }
             }
         }

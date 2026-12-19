@@ -114,10 +114,25 @@ private struct WiFiInspectorContent: View {
                     InfoRow(label: "BSSID", value: "—", mono: true, valueColor: .secondary)
                 }
                 InfoRow(label: L("信道", "Channel"), value: network.channelNumber.map(String.init) ?? "—", mono: true)
+                InfoRow(label: L("中心频率", "Center Frequency"), value: network.frequencyLabel ?? "—", mono: true, valueColor: network.frequencyLabel == nil ? .secondary : .primary)
                 InfoRow(label: L("频段", "Band"), value: network.band ?? "—")
                 InfoRow(label: L("信道宽度", "Channel Width"), value: network.channelWidth ?? "—", valueColor: network.channelWidth == nil ? .secondary : .primary)
                 InfoRow(label: "PHY", value: network.phyMode ?? "—", valueColor: network.phyMode == nil ? .secondary : .primary)
                 InfoRow(label: L("安全类型", "Security"), value: network.security)
+                if let vendor = network.accessPointVendor {
+                    InfoRow(label: L("接入点厂商", "AP Vendor"), value: vendor)
+                }
+                InfoRow(label: L("地区代码", "Country Code"), value: network.countryCode ?? "—", mono: true, valueColor: network.countryCode == nil ? .secondary : .primary)
+                InfoRow(
+                    label: L("信标间隔", "Beacon Interval"),
+                    value: network.beaconInterval > 0 ? "\(network.beaconInterval) TU" : "—",
+                    mono: true,
+                    valueColor: network.beaconInterval > 0 ? .primary : .secondary
+                )
+                InfoRow(
+                    label: L("网络模式", "Network Mode"),
+                    value: network.isIBSS ? L("IBSS 自组网", "IBSS (Ad-Hoc)") : L("基础结构 (BSS)", "Infrastructure (BSS)")
+                )
                 InfoRow(
                     label: L("连接状态", "Status"),
                     value: network.isConnected ? L("当前已连接", "Connected") : L("未连接", "Not Connected"),

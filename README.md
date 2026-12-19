@@ -18,6 +18,7 @@ Retilium is a native, Apple Silicon-only macOS network toolkit for inspecting lo
 - **Quick Look report** — Generates a self-contained HTML diagnostics report and previews it with the system Quick Look panel (`⇧⌘P`).
 - **LAN scanner** — ARP priming, kernel neighbour table, ICMP sweep, non-blocking TCP probes and Bonjour/mDNS in parallel; typically finishes a `/24` scan in 1–3 seconds.
 - **Device inspector** — Bonjour services and TXT records, open ports, plus deep TCP port scans (common 64, `1–1024`, `1–10000`, all `1–65535`, or custom ranges).
+- **Precise details** — latency breakdown (ICMP/TCP), IP/MAC classification, OUI and full TXT records; port socket state, bind scope, address family, file descriptors, parent process, start time and bundle ID; Wi-Fi center frequency, AP vendor, country code, beacon interval and adapter TX power; BLE average/min/max RSSI, advertisement rate/interval, service data and manufacturer payload.
 - **Local ports** — TCP listeners and bound UDP sockets via `lsof`, with process name/icon, PID, user and addresses; optional one-shot admin scan for system daemons.
 - **Card / list views** — LAN, Local Ports, Wi-Fi and Bluetooth each switch between card and list layouts, and each screen remembers its own choice.
 - **Wi-Fi** — Live RSSI, noise, SNR, channel, band, width, PHY mode, link rate, RSSI history, nearby network scan and band filters.

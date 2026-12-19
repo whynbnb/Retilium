@@ -131,7 +131,11 @@ final class RetiliumCoreTests: XCTestCase {
         XCTAssertEqual(tcp8080.addresses, ["127.0.0.1", "::1"])
         XCTAssertEqual(tcp8080.processName, "BetterDisplay")
         XCTAssertEqual(tcp8080.pid, 2000)
+        XCTAssertEqual(tcp8080.fileDescriptors, [3, 4])
+        XCTAssertEqual(tcp8080.bindScopeLabel, "仅本机回环")
         let udp5353 = entries.first { $0.port == 5353 }!
+        XCTAssertEqual(udp5353.fileDescriptors, [9])
+        XCTAssertEqual(udp5353.bindScopeLabel, "所有接口（通配地址）")
         XCTAssertEqual(udp5353.transport, .udp)
         XCTAssertEqual(udp5353.user, "root")
         XCTAssertEqual(udp5353.addresses, ["*"])
@@ -265,6 +269,9 @@ final class RetiliumCoreTests: XCTestCase {
         XCTAssertEqual(SignalQuality.label(forRSSI: -95), "很弱")
         XCTAssertEqual(SignalQuality.bars(forRSSI: -50), 4)
         XCTAssertEqual(SignalQuality.bars(forRSSI: -95), 0)
+        XCTAssertEqual(WiFiChannelInfo.frequencyMHz(channel: 6, band: "2.4 GHz"), 2437)
+        XCTAssertEqual(WiFiChannelInfo.frequencyMHz(channel: 36, band: "5 GHz"), 5180)
+        XCTAssertEqual(WiFiChannelInfo.frequencyMHz(channel: 1, band: "6 GHz"), 5955)
     }
 }
 

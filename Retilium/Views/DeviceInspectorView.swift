@@ -22,6 +22,7 @@ struct DeviceInspectorView: View {
 
 private struct DeviceInspectorContent: View {
     let device: DiscoveredDevice
+    @Environment(LANScannerViewModel.self) private var model
 
     private var tint: Color {
         switch device.kind {
@@ -41,6 +42,7 @@ private struct DeviceInspectorContent: View {
             VStack(alignment: .leading, spacing: 14) {
                 header
                 factsRow
+                latencySection
                 infoSection
                 if !device.bonjourServices.isEmpty {
                     bonjourSection
@@ -120,14 +122,61 @@ private struct DeviceInspectorContent: View {
         Rectangle().fill(Color.primary.opacity(0.07)).frame(width: 1, height: 26)
     }
 
+    private var latencySection: some View {
+        InspectorCard(
+            title: L("探测延迟", "Probe Latency"),
+            symbol: "bolt.horizontal",
+            tint: Theme.green,
+            trailing: device.latencySourceLabel
+        ) {
+            VStack(spacing: 8) {
+                InfoRow(
+                    label: "ICMP Echo",
+                    value: latencyText(device.icmpLatencyMS),
+                    mono: true,
+                    valueColor: device.icmpLatencyMS == nil ? .secondary : Theme.green
+                )
+                InfoRow(
+                    label: L("TCP 握手", "TCP Handshake"),
+                    value: latencyText(device.tcpLatencyMS),
+                    mono: true,
+                    valueColor: device.tcpLatencyMS == nil ? .secondary : Theme.accent
+                )
+                InfoRow(
+                    label: L("最佳延迟", "Best Latency"),
+                    value: latencyText(device.bestLatencyMS),
+                    mono: true,
+                    valueColor: device.bestLatencyMS == nil ? .secondary : .primary
+                )
+                InfoRow(label: L("最近发现", "Last Seen"), value: TimestampFormatter.dateTime(device.lastSeen), mono: true)
+            }
+        }
+    }
+
+    private func latencyText(_ value: Double?) -> String {
+        guard let value else { return "—" }
+        return String(format: "%.1f ms", value)
+    }
+
     // MARK: Sections
 
     private var infoSection: some View {
         InspectorCard(title: L("设备信息", "Device Info"), symbol: "info.circle", tint: Theme.accent) {
             VStack(spacing: 8) {
                 InfoRow(label: "IP", value: device.ip, mono: true, valueColor: Theme.accent, copyable: true)
+                InfoRow(label: L("IP 类型", "IP Scope"), value: device.ipAddressScopeLabel, valueColor: .secondary)
                 if let mac = device.macAddress {
                     InfoRow(label: "MAC", value: mac, mono: true, copyable: true)
+                    InfoRow(
+                        label: L("MAC 类型", "MAC Type"),
+                        value: device.isLocallyAdministeredMAC
+                            ? L("本地管理（随机 MAC）", "Locally Administered (Randomized)")
+                            : L("全局唯一（厂商 OUI）", "Universally Administered (Vendor OUI)"),
+                        valueColor: .secondary
+                    )
+                    if let prefix = device.macOUIPrefix {
+                        InfoRow(label: "OUI", value: prefix, mono: true, valueColor: .secondary, copyable: true)
+                    }
                 } else {
                     InfoRow(label: "MAC", value: L("未获取（ARP 未返回）", "Unavailable (no ARP reply)"), valueColor: .secondary)
                 }
@@ -135,6 +184,9 @@ private struct DeviceInspectorContent: View {
                 InfoRow(label: L("主机名", "Hostname"), value: device.hostname ?? "—", mono: device.hostname != nil, valueColor: device.hostname == nil ? .secondary : .primary)
                 if let bonjourName = device.bonjourName, bonjourName != device.displayName {
                     InfoRow(label: L("Bonjour 名称", "Bonjour Name"), value: bonjourName)
+                }
+                if let subnet = model.selectedInterface?.network.cidr {
+                    InfoRow(label: L("扫描子网", "Scanned Subnet"), value: subnet, mono: true, valueColor: .secondary)
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L("发现方式", "Discovery Methods")).font(.system(size: 12.5)).foregroundStyle(.secondary)
@@ -170,17 +222,18 @@ private struct DeviceInspectorContent: View {
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
-                        let interestingTXT = service.txt.filter { !$0.value.isEmpty && ["model", "md", "fn", "ty", "rp", "am", "pk", "ver", "vs", "osvers", "srcvers"].contains($0.key) }
-                        if !interestingTXT.isEmpty {
+                        let txt = service.txt.filter { !$0.value.isEmpty }
+                        if !txt.isEmpty {
                             FlowLayout(spacing: 5) {
-                                ForEach(interestingTXT.keys.sorted(), id: \.self) { key in
-                                    Text("\(key)=\(interestingTXT[key] ?? "")")
+                                ForEach(txt.keys.sorted(), id: \.self) { key in
+                                    Text("\(key)=\(txt[key] ?? "")")
                                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                                         .foregroundStyle(.secondary)
                                         .padding(.horizontal, 5)
                                         .padding(.vertical, 2)
                                         .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.055)))
                                         .lineLimit(1)
+                                        .help("\(key)=\(txt[key] ?? "")")
                                 }
                             }
                         }

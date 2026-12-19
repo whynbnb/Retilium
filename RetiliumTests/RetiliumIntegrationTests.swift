@@ -440,6 +440,234 @@ final class LANMergeTests: XCTestCase {
         XCTAssertEqual(model.devices.map(\.ip), ["192.168.50.1", "192.168.50.10"])
     }
 
+    // MARK: Enrichment: NetBIOS, IPv6, identification, aliases
+
+    private func data(hex: String) -> Data {
+        var bytes: [UInt8] = []
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            bytes.append(UInt8(hex[index..<next], radix: 16) ?? 0)
+            index = next
+        }
+        return Data(bytes)
+    }
+
+    func testNetBIOSQueryLayoutAndResponseParsing() {
+        let query = NetBIOSService.makeQuery(transactionID: 0x4242)
+        XCTAssertEqual(query.count, 50)
+        XCTAssertEqual(Array(query.prefix(2)), [0x42, 0x42])
+        XCTAssertEqual(Array(query.suffix(4)), [0x00, 0x21, 0x00, 0x01])
+
+        // Captured NBSTAT response from a Samba host advertising HOMELAB / WORKGROUP.
+        let homelabHex = "42428400000000010000000020434b41414141414141414141414141414141414141414141414141414141414100002100010000000000ad07484f4d454c41422020202020202020000400484f4d454c41422020202020202020030400484f4d454c4142202020202020202020040001025f5f4d5342524f5753455f5f02018400574f524b47524f5550202020202020008400574f524b47524f55502020202020201d0400574f524b47524f55502020202020201e840000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        let homelab = NetBIOSService.parseResponse(data(hex: homelabHex), transactionID: 0x4242)
+        XCTAssertEqual(homelab?.name, "HOMELAB")
+        XCTAssertEqual(homelab?.domain, "WORKGROUP")
+        XCTAssertNil(NetBIOSService.parseResponse(data(hex: homelabHex), transactionID: 0x1111), "Mismatched transaction IDs must be ignored")
+
+        // Captured NBSTAT response from macOS file sharing advertising a workstation name only.
+        let macHex = "42428400000000010000000020434b4141414141414141414141414141414141414141414141414141414141410000210001000000000041014d41432d4d494e4920202020202020006400d011e579f07d00000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        let mac = NetBIOSService.parseResponse(data(hex: macHex), transactionID: 0x4242)
+        XCTAssertEqual(mac?.name, "MAC-MINI")
+        XCTAssertNil(mac?.domain)
+        XCTAssertNil(NetBIOSService.parseResponse(Data([0x00, 0x01, 0x02])))
+    }
+
+    func testEUI64LinkLocalAndIPv6Classification() {
+        XCTAssertEqual(IPv6Discovery.eui64LinkLocal(forMAC: "50:4F:3B:13:EE:18"), "fe80::524f:3bff:fe13:ee18")
+        XCTAssertEqual(IPv6Discovery.eui64LinkLocal(forMAC: "D6:51:EB:55:BD:27"), "fe80::d451:ebff:fe55:bd27")
+        XCTAssertEqual(IPv6Discovery.eui64LinkLocal(forMAC: "3A:D5:ED:6D:36:34"), "fe80::38d5:edff:fe6d:3634")
+        XCTAssertNil(IPv6Discovery.eui64LinkLocal(forMAC: "not-a-mac"))
+
+        XCTAssertTrue(IPv6Discovery.isLinkLocal("FE80::1"))
+        XCTAssertFalse(IPv6Discovery.isLinkLocal("2408:820c::1"))
+        XCTAssertTrue(IPv6Discovery.isGlobalUnicast("2408:820c:342d:6e11::201"))
+        XCTAssertTrue(IPv6Discovery.isGlobalUnicast("fd00:6969:6969::1"))
+        XCTAssertTrue(IPv6Discovery.isUniqueLocal("fd00:6969:6969::1"))
+        XCTAssertFalse(IPv6Discovery.isUniqueLocal("2408:820c::1"))
+        XCTAssertFalse(IPv6Discovery.isGlobalUnicast("fe80::1"))
+        XCTAssertFalse(IPv6Discovery.isGlobalUnicast("ff02::1"))
+        XCTAssertFalse(IPv6Discovery.isGlobalUnicast("::1"))
+        XCTAssertFalse(IPv6Discovery.isGlobalUnicast("::ffff:192.168.31.1"))
+        XCTAssertEqual(IPv6Discovery.canonical("2408:820C:342D:6E11:0000:0000:0000:0201"), "2408:820c:342d:6e11::201")
+        XCTAssertNil(IPv6Discovery.canonical("192.168.31.1"))
+    }
+
+    func testIPv6AttributionByEUI64NeighborAndHostname() {
+        func device(_ ip: String, mac: String?, hostname: String? = nil, mdnsName: String? = nil, local: String? = nil) -> DiscoveredDevice {
+            var d = DiscoveredDevice(
+                ip: ip, macAddress: mac, vendor: nil, hostname: hostname, bonjourName: nil,
+                openPorts: [], bonjourServices: [], latencyMS: nil, discoveryMethods: [], lastSeen: Date(), isGateway: false
+            )
+            d.mdnsName = mdnsName
+            d.localInterfaceName = local
+            if local != nil { d.isLocal = true }
+            return d
+        }
+        let devices = [
+            device("192.168.31.32", mac: "3A:D5:ED:6D:36:34", hostname: "oneplus-pad-pro", mdnsName: nil, local: nil),
+            device("192.168.31.83", mac: "D0:11:E5:79:F0:7D", hostname: "Mac-mini.local", mdnsName: "Mac-mini.local", local: "en0"),
+            device("192.168.31.42", mac: "EE:A9:EB:82:5B:09", hostname: "Mac-mini.local", mdnsName: "Mac-mini.local", local: "en1"),
+            device("192.168.31.176", mac: "BC:24:11:90:45:EF"),
+            device("192.168.31.103", mac: "1C:69:7A:0F:76:D6", hostname: "Homelab.local", mdnsName: "Homelab.local")
+        ]
+        let replies: Set<String> = [
+            "fe80::38d5:edff:fe6d:3634", // EUI-64 of 192.168.31.32
+            "fe80::1"                      // loopback-ish, must be ignored
+        ]
+        let neighbors = [
+            IPv6Neighbor(address: "fe80::897:df9a:16ac:431a", mac: "EE:A9:EB:82:5B:09", interfaceName: "en1"), // other interface: skipped
+            IPv6Neighbor(address: "2408:820c:342d:6e11:be24:11ff:fe90:45ef", mac: "BC:24:11:90:45:EF", interfaceName: "en0"),
+            IPv6Neighbor(address: "fe80::524f:3bff:fe13:ee18", mac: "50:4F:3B:13:EE:18", interfaceName: "en0") // unknown MAC
+        ]
+        let named = [
+            "homelab.local": ["2408:820c:342a:6a10:524f:3bff:fe13:ee18", "fd00:6969:6969::1"],
+            "mac-mini.local": ["fe80::c78:e19b:a730:bbff", "2408:820c:342d:6e11:8bc:1591:873a:925c"]
+        ]
+        let map = IPv6Discovery.attribute(
+            devices: devices, linkLocalReplies: replies, neighbors: neighbors,
+            namedAddresses: named, interfaceName: "en0"
+        )
+        XCTAssertEqual(map["192.168.31.32"], ["fe80::38d5:edff:fe6d:3634"])
+        XCTAssertEqual(map["192.168.31.176"], ["2408:820c:342d:6e11:be24:11ff:fe90:45ef"])
+        XCTAssertEqual(map["192.168.31.103"], ["2408:820c:342a:6a10:524f:3bff:fe13:ee18", "fd00:6969:6969::1"])
+        // Local en0 gets link-local + global; local en1 (other interface) must not inherit en0's link-local.
+        XCTAssertEqual(map["192.168.31.83"], ["2408:820c:342d:6e11:8bc:1591:873a:925c", "fe80::c78:e19b:a730:bbff"])
+        XCTAssertEqual(map["192.168.31.42"], ["2408:820c:342d:6e11:8bc:1591:873a:925c"])
+        XCTAssertNil(map["192.168.31.1"])
+    }
+
+    func testMergeEnrichmentFields() {
+        let interface = makeInterface(gateway: "192.168.50.1")
+        let ping: [UInt32: Double] = [IPv4.parse("192.168.50.20")!: 1.0]
+        let bonjour = [
+            BonjourRecord(
+                ip: "192.168.50.20", serviceName: "Living Room", type: "_airplay._tcp", port: 7000,
+                hostname: "LivingRoom.local", txt: ["model": "AppleTV14,1"]
+            )
+        ]
+        let reverseDNS = ["192.168.50.20": "living-room", "192.168.50.30": "printer"]
+        let netbios = [
+            "192.168.50.20": NetBIOSInfo(name: "LIVINGROOM", domain: "WORKGROUP"),
+            "192.168.50.30": NetBIOSInfo(name: "PRINTER", domain: nil)
+        ]
+        let ipv6 = [
+            "192.168.50.20": ["fe80::1", "2408:820c::20", "fd00::20"],
+            "192.168.50.30": ["fe80::2"],
+            "192.168.50.99": ["fe80::99"] // not discovered: must not create a device
+        ]
+        let arp = [ARPEntry(ip: "192.168.50.30", mac: "D0:11:E5:00:00:30", interfaceName: "en0")]
+        let devices = LANScanner.merge(
+            interface: interface, localIPs: [], ping: ping, tcpResults: [], arpEntries: arp,
+            bonjourRecords: bonjour, reverseDNS: reverseDNS, netbios: netbios, ipv6: ipv6
+        )
+        XCTAssertEqual(devices.map(\.ip), ["192.168.50.20", "192.168.50.30"])
+
+        let tv = devices[0]
+        XCTAssertEqual(tv.displayName, "Living Room")
+        XCTAssertEqual(tv.mdnsName, "LivingRoom.local")
+        XCTAssertEqual(tv.hostname, "LivingRoom.local")
+        XCTAssertEqual(tv.dnsName, "living-room", "PTR name must be recorded even when Bonjour already named the host")
+        XCTAssertEqual(tv.smbName, "LIVINGROOM")
+        XCTAssertEqual(tv.smbDomain, "WORKGROUP")
+        XCTAssertEqual(tv.identification, "Apple TV 4K (3rd generation) Wi-Fi + Ethernet")
+        XCTAssertEqual(tv.kind, .tv)
+        XCTAssertEqual(tv.ipv6LinkLocal, ["fe80::1"])
+        XCTAssertEqual(tv.ipv6Global, ["2408:820c::20", "fd00::20"], "Global unicast sorts before unique-local")
+
+        let printer = devices[1]
+        XCTAssertEqual(printer.dnsName, "printer")
+        XCTAssertEqual(printer.hostname, "printer", "PTR name fills the hostname when Bonjour has none")
+        XCTAssertEqual(printer.smbName, "PRINTER")
+        XCTAssertEqual(printer.displayName, "printer")
+        XCTAssertEqual(printer.ipv6LinkLocal, ["fe80::2"])
+        XCTAssertTrue(printer.ipv6Global.isEmpty)
+    }
+
+    func testDeviceIdentificationModelLookupAndTXTExtraction() {
+        XCTAssertGreaterThan(DeviceIdentification.appleModelCount, 500)
+        XCTAssertEqual(DeviceIdentification.marketingName(forModelIdentifier: "Mac16,10"), "Mac mini (M4, 2024)")
+        XCTAssertEqual(DeviceIdentification.marketingName(forModelIdentifier: "AppleTV14,1"), "Apple TV 4K (3rd generation) Wi-Fi + Ethernet")
+        XCTAssertEqual(DeviceIdentification.displayName(forRawModel: "TimeCapsule"), "AirPort Time Capsule")
+        XCTAssertEqual(DeviceIdentification.displayName(forRawModel: "Chromecast"), "Chromecast")
+
+        func service(_ type: String, _ txt: [String: String]) -> BonjourService {
+            BonjourService(name: "Test", type: type, port: 0, hostname: nil, txt: txt)
+        }
+        XCTAssertEqual(
+            DeviceIdentification.identification(from: [service("_airplay._tcp", ["model": "Mac16,10"])]),
+            "Mac mini (M4, 2024)"
+        )
+        XCTAssertEqual(
+            DeviceIdentification.identification(from: [service("_googlecast._tcp", ["md": "Chromecast"])]),
+            "Chromecast"
+        )
+        XCTAssertEqual(
+            DeviceIdentification.identification(from: [service("_ipp._tcp", ["ty": "Brother HL-L2350DW"])]),
+            "Brother HL-L2350DW"
+        )
+        XCTAssertEqual(
+            DeviceIdentification.identification(from: [service("_device-info._tcp", ["model": "TimeCapsule"])]),
+            "AirPort Time Capsule"
+        )
+        XCTAssertNil(DeviceIdentification.identification(from: []))
+        XCTAssertNotNil(DeviceIdentification.localMachineIdentification())
+    }
+
+    @MainActor
+    func testCustomAliasPersistsAndClearResultsKeepsOptions() {
+        let defaults = UserDefaults.standard
+        let aliasKey = LANScannerViewModel.aliasesKey
+        let localKey = LANScannerViewModel.includeLocalHostsKey
+        let previousAliases = defaults.object(forKey: aliasKey)
+        let previousLocal = defaults.object(forKey: localKey)
+        defer {
+            if let previousAliases { defaults.set(previousAliases, forKey: aliasKey) } else { defaults.removeObject(forKey: aliasKey) }
+            if let previousLocal { defaults.set(previousLocal, forKey: localKey) } else { defaults.removeObject(forKey: localKey) }
+        }
+        defaults.removeObject(forKey: aliasKey)
+        defaults.removeObject(forKey: localKey)
+
+        let remote = DiscoveredDevice(
+            ip: "192.168.50.1", macAddress: "D0:11:E5:AA:BB:CC", vendor: "Apple", hostname: "router",
+            bonjourName: nil, openPorts: [], bonjourServices: [], latencyMS: nil, discoveryMethods: [],
+            lastSeen: Date(), isGateway: true
+        )
+        let scan = LANScanResult(
+            devices: [remote], duration: 1, totalHosts: 254, arpDeviceCount: 0, bonjourRecordCount: 0,
+            scannedAt: Date(), interface: makeInterface(gateway: "192.168.50.1")
+        )
+        let model = LANScannerViewModel()
+        model.lastScan = scan
+        model.devices = scan.devices
+        model.selectedDeviceID = remote.ip
+
+        model.renameDevice(remote.ip, to: "  客厅路由器  ")
+        XCTAssertEqual(model.devices.first?.customName, "客厅路由器")
+        XCTAssertEqual(model.devices.first?.displayName, "客厅路由器")
+        XCTAssertEqual(model.selectedDevice?.displayName, "客厅路由器")
+        let stored = defaults.dictionary(forKey: aliasKey) as? [String: String]
+        XCTAssertEqual(stored?["mac:D0:11:E5:AA:BB:CC"], "客厅路由器", "Aliases are persisted keyed by MAC")
+
+        // Empty name removes the alias and restores the discovered name.
+        model.renameDevice(remote.ip, to: "   ")
+        XCTAssertNil(model.devices.first?.customName)
+        XCTAssertEqual(model.devices.first?.displayName, "router")
+        XCTAssertTrue((defaults.dictionary(forKey: aliasKey) as? [String: String] ?? [:]).isEmpty)
+
+        // Clear results drops the scan data and selection but keeps persisted options and aliases.
+        model.renameDevice(remote.ip, to: "Office Router")
+        model.includeLocalHosts = false
+        model.clearResults()
+        XCTAssertTrue(model.devices.isEmpty)
+        XCTAssertNil(model.lastScan)
+        XCTAssertNil(model.selectedDeviceID)
+        XCTAssertFalse(model.includeLocalHosts)
+        XCTAssertFalse(defaults.bool(forKey: localKey))
+        XCTAssertEqual((defaults.dictionary(forKey: aliasKey) as? [String: String])?["mac:D0:11:E5:AA:BB:CC"], "Office Router")
+    }
+
     func testGatewayInferenceWithoutExplicitGateway() {
         let interface = makeInterface(gateway: nil)
         XCTAssertEqual(LANScanner.inferredGatewayIP(for: interface), "192.168.50.1")

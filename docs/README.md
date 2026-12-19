@@ -29,19 +29,23 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - **Quick Look diagnostics report:** builds a self-contained HTML report (inline CSS, no external assets) and opens it in the system Quick Look panel (`⇧⌘P`). The report covers network, devices, ports, Wi-Fi, BLE, hardware and software.
 
 ### 2. LAN Scanner (core feature)
-- **Multi-channel concurrent discovery** — a balanced `/24` scan typically finishes in 1–3 seconds:
+- **Multi-channel concurrent discovery** — a balanced `/24` scan typically finishes in about 4–5 seconds:
   - **Active ARP priming:** sends a UDP datagram to every address so the kernel resolves link-layer addresses, then reads the kernel neighbour table (`sysctl NET_RT_FLAGS`, with an `arp -an` fallback that parses both the classic and newer tabular formats). Silent devices that ignore ICMP and expose no probed ports are still discovered with MAC and vendor.
   - **ICMP echo sweep:** one non-blocking `SOCK_DGRAM` ICMP socket driven by `poll(2)`, sent in short windows with a retry for unanswered hosts, measuring real round-trip latency.
   - **TCP probes:** a single-thread event loop drives hundreds of non-blocking `connect()` calls (`poll(2)` + `SO_ERROR`) to find live hosts and open ports at the same time.
-  - **Bonjour / mDNS:** enumerates `_services._dns-sd._udp` through DNS-SD, browses each service type, resolves SRV/TXT records and IPv4 addresses, and fills in friendly names (e.g. an iPad, `Homelab`, `xiaomi-gateway-hub1-8203`) plus services such as AirPlay, SMB, printing and HomeKit.
-  - **Reverse DNS hostnames:** for every discovered host still lacking a Bonjour name, looks up PTR records through the system resolver so names registered in the router's DHCP table (e.g. `oneplus-pad-pro`, `nx712j`, `xiaomi-15`, `ipad`, `debian`, `desktop-ai040fc`) appear on cards, in search, in the report and in details instead of “Unknown Device”. Numeric placeholder answers are ignored, up to 24 worker threads run concurrently, and a short hard deadline per profile guarantees an unresponsive DNS server can never delay or drop a device.
+  - **Bonjour / mDNS:** enumerates `_services._dns-sd._udp` through DNS-SD, browses each service type, resolves SRV/TXT records and IPv4 addresses, and fills in friendly names (e.g. an iPad, `Homelab`, `xiaomi-gateway-hub1-8203`), the mDNS hostname, services such as AirPlay, SMB, printing and HomeKit, and model hints (`model=Mac16,10`, `md=…`, `ty=…`) for device identification.
+  - **Reverse DNS (DNS Name):** looks up PTR records for every discovered host through the system resolver, so names registered in the router's DHCP table (e.g. `oneplus-pad-pro`, `nx712j`, `xiaomi-15`, `ipad`, `debian`, `desktop-ai040fc`) appear on cards, in search, in the report and in details instead of “Unknown Device”. They are stored separately as **DNS Name**; when neither Bonjour nor the local host name provided a primary hostname they also fill it. Numeric placeholder answers are ignored, up to 24 worker threads run concurrently, and a short hard deadline per profile guarantees an unresponsive DNS server can never delay or drop a device.
+  - **SMB / NetBIOS identity:** sends a single UDP/137 NBSTAT (node status) query to every discovered host and parses the answer for the **SMB Name** (server service 0x20 or workstation 0x00) and **SMB Domain** (workgroup / domain group 0x1E). Queries run concurrently with a short per-host timeout; hosts without NetBIOS are skipped.
+  - **IPv6 addresses:** an unprivileged `SOCK_DGRAM` ICMPv6 probe sends echo requests to the all-nodes multicast address `ff02::1` and to the EUI-64 link-local address derived from each known MAC, then completes the picture from the kernel NDP neighbour cache (`NET_RT_FLAGS` + `RTF_LLINFO`) and AAAA answers resolved through the system resolver (mDNS `.local` names and DNS PTR names, scope-filtered to the scanned interface). Addresses are split into **IPv6 Link-Local** (`fe80::/10`) and **IPv6 Global** (global unicast and ULA), shown in the inspector and summarised in the report.
+  - **Device identification:** Apple model identifiers published in Bonjour TXT records (`_airplay._tcp`, `_raop._tcp`, `_device-info._tcp`, …) are mapped offline through a bundled table of 600+ identifiers (`apple-models.json`), e.g. `Mac16,10` → “Mac mini (M4, 2024)”; the local Mac uses `hw.model`, and other devices fall back to advertised `md` / `ty` / `product` / `usb_MDL` strings.
 - **Include This Mac:** this Mac's own IPv4 addresses inside the scanned subnet (for example Ethernet and Wi-Fi when both share the same subnet) are probed like any other host and shown with a “This Mac” badge, their interface (`Ethernet (en0)`), interface MAC/vendor and local Bonjour hostname, and are never inferred as the gateway. A remembered checkbox **Include This Mac** (on by default, persisted as `settings.lan.includeLocal`) shows or hides these entries instantly without rescanning; turning it off returns the list and counts to remote devices only.
 - **Offline OUI vendor database:** bundles the IEEE MA-L registry (~40k prefixes); no network lookup is needed.
-- **Three profiles:** Quick (~1–2 s), Balanced (recommended) and Deep (more probe ports).
+- **Three profiles:** Quick (~2–3 s), Balanced (~4–5 s, recommended) and Deep (~5–7 s, more probe ports).
 - **Device cards:** inferred device kind (router, computer, phone, tablet, printer, TV, speaker, NAS, smart-home, unknown), name, IP, vendor/MAC, latency, open ports, Bonjour services and discovery methods. Local entries add a “This Mac” badge and their interface name (`en0`, `en1`, …) next to the IP.
+- **Custom names & Clear Results:** the pencil button in the inspector header edits a device's display name; aliases are persisted (`settings.lan.aliases`, keyed by MAC or IP), override every discovered name on cards, lists, dashboard, search and reports, and can be reset to the default name. The **Clear Results** button in the header drops the current scan results and selection while keeping custom names, view options and the “Include This Mac” preference.
 - Search, “only with open ports” filter, and sorting by IP, name, port count or latency.
 - **Card / list view toggle** in the header; the preference is remembered per screen (`settings.viewMode.lan`).
-- **Device inspector:** identity, Bonjour services and all TXT records, open ports, and **deep TCP port scans**. Detailed rows also include IP scope (private / link-local / CGNAT / public), MAC type (universally administered vs. randomized locally administered), OUI prefix, scanned subnet, last-seen time and a latency breakdown (ICMP Echo, TCP handshake, best latency). It opens as a fast floating overlay sidebar on the right, toggled from the native toolbar button (with the standard circular glass appearance) or by selecting a device card, so showing or hiding it never resizes the device grid or operation panel:
+- **Device inspector:** identity, Bonjour services and all TXT records, open ports, and **deep TCP port scans**. Detailed rows also include IP scope (private / link-local / CGNAT / public), MAC type (universally administered vs. randomized locally administered), OUI prefix, device identification (model), mDNS name, DNS (PTR) name, SMB name and domain, IPv6 link-local and global addresses, scanned subnet, last-seen time and a latency breakdown (ICMP Echo, TCP handshake, best latency). It opens as a fast floating overlay sidebar on the right, toggled from the native toolbar button (with the standard circular glass appearance) or by selecting a device card, so showing or hiding it never resizes the device grid or operation panel:
   - Common 64 ports, `1–1024`, `1–10000`, all `1–65535`, or custom input such as `80,443,8000-8100`.
   - Cancellable at any time; newly discovered ports are merged into the device list.
 - Ignores loopback, tunnel, point-to-point interfaces and subnets larger than 4094 hosts (suggests a `/20` or smaller subnet instead).
@@ -124,12 +128,13 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **40 tests**, all passing:
+There are currently **46 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
 - Offline OUI vendor database (40,000+ prefixes), Bonjour type/TXT parsing, device naming and kind inference.
-- LAN multi-channel merge logic (ICMP + ARP + TCP + Bonjour + reverse DNS; filtering local host, wrong interfaces and wrong subnets; gateway inference; PTR hostname trimming and placeholder rejection; optional local host inclusion with interface identity, “This Mac” flag and no gateway inference; remembered “Include This Mac” option defaulting to on).
+- LAN multi-channel merge logic (ICMP + ARP + TCP + Bonjour + reverse DNS + NetBIOS + IPv6; filtering local host, wrong interfaces and wrong subnets; gateway inference; PTR hostname trimming and placeholder rejection; separate DNS name / mDNS name / SMB name & domain / identification; IPv6 bucketing; optional local host inclusion with interface identity, “This Mac” flag and no gateway inference; remembered “Include This Mac” option defaulting to on; persisted custom aliases and Clear Results).
+- Enrichment parsers and helpers: captured NBSTAT response fixtures (SMB name and workgroup), EUI-64 link-local derivation, IPv6 classification, IPv6 attribution by EUI-64 / NDP MAC / interface / hostname AAAA, and the bundled Apple model identifier table with Bonjour TXT extraction.
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
 - **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme.
 
@@ -179,6 +184,9 @@ Retilium/
 │   ├── OUIStore.swift             # Offline OUI vendor lookup
 │   ├── LANScanner.swift           # Multi-channel orchestration, progress, merging
 │   ├── ReverseDNSService.swift    # Concurrent PTR hostname lookups (bounded worker pool + deadline)
+│   ├── NetBIOSService.swift       # UDP/137 NBSTAT queries for SMB name & workgroup
+│   ├── IPv6Discovery.swift        # ICMPv6 probe, NDP cache read, AAAA lookup, IPv6 attribution
+│   ├── DeviceIdentification.swift # Apple model identifier → marketing name, Bonjour TXT model hints
 │   ├── LocalPortService.swift     # lsof parsing (user / admin)
 │   ├── WiFiService.swift          # CoreWLAN wrapper
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE scanner (lazy central)
@@ -204,7 +212,8 @@ Retilium/
 └── Resources/
     ├── Assets.xcassets            # App icon and accent color
     ├── Info.plist                 # Usage descriptions, Bonjour allowlist, minimum OS
-    └── oui.json                   # IEEE MA-L vendor database (~40k prefixes)
+    ├── oui.json                   # IEEE MA-L vendor database (~40k prefixes)
+    └── apple-models.json          # Apple model identifiers → marketing names (SOFA data, 600+ entries)
 RetiliumTests/
 ├── RetiliumCoreTests.swift        # Parsers, models, report generation
 └── RetiliumIntegrationTests.swift # Live socket/system probes + merge logic
@@ -229,7 +238,7 @@ Scripts/
 - Layout: every screen keeps a fixed operation panel at the top (title, primary actions, filters; the LAN page also folds its summary counts into the control row) with the content scrolling beneath it. List filters (LAN/Local Ports search bars, Wi-Fi band filter, Bluetooth toggles) stay pinned while the list scrolls. The LAN, Local Ports, Wi-Fi and Bluetooth screens share a floating overlay details sidebar over the trailing edge (fast 0.16 s slide, toggled from the native toolbar sidebar button or by selecting an item, dismissed by clicking blank space outside the panel) that leaves the main column width untouched.
 - Periodic polling and BLE flushes are deduplicated: unchanged readings are not published, the raw advertisement counter is only published on flush, and per-row lookups such as process icons are cached.
 - Signal, port and PID values use monospaced digits to avoid layout jitter; port numbers and PIDs are rendered with `Text(verbatim:)` to avoid thousands separators.
-- Scanning shows a lightweight radar sweep and phased progress (ICMP / ARP / TCP / Bonjour / reverse DNS); the radar is rendered only while a scan is actually running. Completed scans show an interactive device grid, with clear empty states and next actions when no data is available.
+- Scanning shows a lightweight radar sweep and phased progress (ICMP / ARP / TCP / Bonjour / enrichment: reverse DNS, SMB, IPv6); the radar is rendered only while a scan is actually running. Completed scans show an interactive device grid, with clear empty states and next actions when no data is available.
 - Key actions have `.help` tooltips and shortcuts (`⌘R` rescan/refresh, `⇧⌘P` Quick Look report, `⇧⌘R` refresh system info).
 - Bluetooth and Location permissions are requested only on their respective pages; launch does not prompt for Bluetooth or Location.
 

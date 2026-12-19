@@ -44,11 +44,16 @@ final class LANScannerViewModel {
     }
 
     static let includeLocalHostsKey = "settings.lan.includeLocal"
+    static let aliasesKey = "settings.lan.aliases"
 
     private static func storedIncludeLocalHosts() -> Bool {
         let defaults = UserDefaults.standard
         guard defaults.object(forKey: includeLocalHostsKey) != nil else { return true }
         return defaults.bool(forKey: includeLocalHostsKey)
+    }
+
+    private static func storedAliases() -> [String: String] {
+        (UserDefaults.standard.dictionary(forKey: aliasesKey) as? [String: String]) ?? [:]
     }
 
     // Scan state
@@ -81,6 +86,8 @@ final class LANScannerViewModel {
     @ObservationIgnored private var cancellation: ScanCancellation?
     @ObservationIgnored private var detailTask: Task<Void, Never>?
     @ObservationIgnored private var detailCancellation: ScanCancellation?
+    /// Persisted custom display names keyed by `DiscoveredDevice.aliasKey` (MAC or IP).
+    @ObservationIgnored private var aliases: [String: String] = LANScannerViewModel.storedAliases()
 
     var selectedInterface: LANInterface? {
         interfaces.first { $0.id == selectedInterfaceID }
@@ -100,6 +107,7 @@ final class LANScannerViewModel {
     /// checkbox can show or hide them instantly without rescanning.
     private var localHostInfos: [LocalHostInfo] {
         let hostname = NetworkInfoService.localBonjourHostName()
+        let identification = DeviceIdentification.localMachineIdentification()
         return allInterfaces
             .filter { $0.isUp && $0.isRunning && !$0.isLoopback && !$0.isPointToPoint }
             .flatMap { iface in
@@ -109,15 +117,26 @@ final class LANScannerViewModel {
                         macAddress: iface.macAddress,
                         interfaceName: iface.name,
                         interfaceDisplayName: iface.displayName,
-                        hostname: hostname
+                        hostname: hostname,
+                        identification: identification
                     )
                 }
             }
     }
 
-    /// Applies the persisted "Include This Mac" option to a full scan result.
+    /// Overlays persisted custom names onto a list of devices.
+    private func applyAliases(_ list: [DiscoveredDevice]) -> [DiscoveredDevice] {
+        list.map { device in
+            var copy = device
+            copy.customName = aliases[device.aliasKey]
+            return copy
+        }
+    }
+
+    /// Applies persisted custom names and the "Include This Mac" option to a full scan result.
     private func visibleDevices(_ all: [DiscoveredDevice]) -> [DiscoveredDevice] {
-        includeLocalHosts ? all : all.filter { !$0.isLocal }
+        let named = applyAliases(all)
+        return includeLocalHosts ? named : named.filter { !$0.isLocal }
     }
 
     var filteredDevices: [DiscoveredDevice] {
@@ -130,6 +149,14 @@ final class LANScannerViewModel {
             if (device.hostname ?? "").lowercased().contains(query) { return true }
             if (device.vendor ?? "").lowercased().contains(query) { return true }
             if (device.macAddress ?? "").lowercased().contains(query) { return true }
+            if (device.customName ?? "").lowercased().contains(query) { return true }
+            if (device.dnsName ?? "").lowercased().contains(query) { return true }
+            if (device.mdnsName ?? "").lowercased().contains(query) { return true }
+            if (device.smbName ?? "").lowercased().contains(query) { return true }
+            if (device.smbDomain ?? "").lowercased().contains(query) { return true }
+            if (device.identification ?? "").lowercased().contains(query) { return true }
+            if device.ipv6LinkLocal.contains(where: { $0.localizedCaseInsensitiveContains(query) }) { return true }
+            if device.ipv6Global.contains(where: { $0.localizedCaseInsensitiveContains(query) }) { return true }
             if device.openPorts.contains(where: { String($0.port).contains(query) || $0.displayService.lowercased().contains(query) }) { return true }
             if device.bonjourServices.contains(where: { $0.cleanedName.lowercased().contains(query) || $0.friendlyType.lowercased().contains(query) }) { return true }
             return false
@@ -293,6 +320,34 @@ final class LANScannerViewModel {
                 progress = 0
             }
         }
+    }
+
+    /// Clears the current scan results and selection. Persisted options (local host visibility,
+    /// custom names, view mode) are kept so the next scan restores them.
+    func clearResults() {
+        cancelScan(silent: true)
+        cancelDetailScan()
+        selectedDeviceID = nil
+        devices = []
+        lastScan = nil
+        progress = 0
+        progressMessage = ""
+        errorMessage = nil
+    }
+
+    /// Renames a device for display. Empty / whitespace-only names remove the custom alias.
+    /// The alias is persisted in `UserDefaults` (`settings.lan.aliases`) and keyed by MAC (or IP).
+    func renameDevice(_ ip: String, to rawName: String) {
+        guard let device = devices.first(where: { $0.ip == ip }) else { return }
+        let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = device.aliasKey
+        if trimmed.isEmpty {
+            aliases.removeValue(forKey: key)
+        } else {
+            aliases[key] = trimmed
+        }
+        UserDefaults.standard.set(aliases, forKey: Self.aliasesKey)
+        devices = visibleDevices(lastScan?.devices ?? devices)
     }
 
     // MARK: Device selection and deep port scan

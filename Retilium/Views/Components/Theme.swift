@@ -243,7 +243,7 @@ struct InfoRow: View {
                 .font(mono ? .system(size: 12.5, weight: .medium, design: .monospaced) : .system(size: 12.5, weight: .medium))
                 .foregroundStyle(valueColor)
                 .textSelection(.enabled)
-                .lineLimit(3)
+                .lineLimit(6)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             if copyable {

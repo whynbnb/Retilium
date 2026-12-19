@@ -155,6 +155,8 @@ struct LocalHostInfo: Hashable, Sendable {
     let interfaceName: String
     let interfaceDisplayName: String
     let hostname: String?
+    /// This Mac's marketing model name (e.g. "Mac mini (M4, 2024)").
+    var identification: String? = nil
 }
 
 struct LANInterface: Identifiable, Hashable, Sendable {
@@ -324,6 +326,22 @@ struct DiscoveredDevice: Identifiable, Hashable, Sendable {
     var localInterfaceName: String? = nil
     /// Canonical display name of the local interface (e.g. `Ethernet`, `Wi-Fi`).
     var localInterfaceDisplayName: String? = nil
+    /// Hostname from reverse DNS (PTR), e.g. `oneplus-pad-pro` or `mac-mini`.
+    var dnsName: String? = nil
+    /// Hostname advertised through Bonjour / mDNS (SRV target), e.g. `Mac-mini.local`.
+    var mdnsName: String? = nil
+    /// SMB / NetBIOS computer name (NBSTAT suffix 0x20 / 0x00), e.g. `MAC-MINI`.
+    var smbName: String? = nil
+    /// SMB workgroup / domain name (NBSTAT group names), e.g. `WORKGROUP`.
+    var smbDomain: String? = nil
+    /// Device model ("Identification"), e.g. `Mac mini (M4, 2024)`.
+    var identification: String? = nil
+    /// Link-local IPv6 addresses (fe80::/10) learned from ICMPv6 / NDP / AAAA.
+    var ipv6LinkLocal: [String] = []
+    /// Global unicast or unique-local IPv6 addresses.
+    var ipv6Global: [String] = []
+    /// User-assigned display name (persisted alias); overrides all discovered names.
+    var customName: String? = nil
 
     /// Localized "Ethernet (en0)" label for local entries.
     var localInterfaceLabel: String? {
@@ -376,11 +394,13 @@ struct DiscoveredDevice: Identifiable, Hashable, Sendable {
     }
 
     var displayName: String {
+        if let customName, !customName.isEmpty { return customName }
         if let bonjourName, !bonjourName.isEmpty { return bonjourName }
         if let hostname, !hostname.isEmpty {
             let trimmed = hostname.hasSuffix(".local") ? String(hostname.dropLast(6)) : hostname
             if !trimmed.isEmpty { return trimmed }
         }
+        if let smbName, !smbName.isEmpty { return smbName }
         if isGateway { return L("网关设备", "Gateway") }
         // Short vendor names make friendly titles ("Nintendo"), while long corporate
         // names stay in the vendor chip so the title does not turn into a truncated legal name.
@@ -390,6 +410,12 @@ struct DiscoveredDevice: Identifiable, Hashable, Sendable {
 
     var kind: DeviceKind {
         DeviceKind.infer(device: self)
+    }
+
+    /// Stable key for persisted custom names: the MAC address when available, otherwise the IP.
+    var aliasKey: String {
+        if let macAddress, !macAddress.isEmpty { return "mac:\(macAddress.uppercased())" }
+        return "ip:\(ip)"
     }
 
     /// Hostname to show next to the IP only when it adds information beyond the display name
@@ -413,7 +439,7 @@ extension DeviceKind {
     static func infer(device: DiscoveredDevice) -> DeviceKind {
         let services = device.bonjourServices.map { $0.type.lowercased() + " " + $0.cleanedName.lowercased() }
         let serviceBlob = services.joined(separator: " ")
-        let nameBlob = (device.bonjourName ?? "") + " " + (device.hostname ?? "") + " " + (device.vendor ?? "")
+        let nameBlob = device.displayName + " " + (device.bonjourName ?? "") + " " + (device.hostname ?? "") + " " + (device.vendor ?? "") + " " + (device.identification ?? "") + " " + (device.smbName ?? "")
         let lowerName = nameBlob.lowercased()
         let ports = Set(device.openPorts.map(\.port))
 
@@ -477,9 +503,9 @@ enum ScanProfile: String, CaseIterable, Identifiable, Sendable {
 
     var subtitle: String {
         switch self {
-        case .quick: L("约 1–2 秒 · 快速了解网络", "~1–2 s · Fast overview")
-        case .balanced: L("约 2–3 秒 · 推荐", "~2–3 s · Recommended")
-        case .deep: L("约 3–5 秒 · 更多端口", "~3–5 s · More ports")
+        case .quick: L("约 2–3 秒 · 快速了解网络", "~2–3 s · Fast overview")
+        case .balanced: L("约 4–5 秒 · 推荐", "~4–5 s · Recommended")
+        case .deep: L("约 5–7 秒 · 更多端口", "~5–7 s · More ports")
         }
     }
 
@@ -533,6 +559,33 @@ enum ScanProfile: String, CaseIterable, Identifiable, Sendable {
         case .quick: 0.7
         case .balanced: 1.1
         case .deep: 1.5
+        }
+    }
+
+    /// Per-host timeout for NetBIOS / SMB name queries.
+    var netbiosTimeout: TimeInterval {
+        switch self {
+        case .quick: 0.55
+        case .balanced: 0.8
+        case .deep: 1.0
+        }
+    }
+
+    /// Duration of the ICMPv6 link-local probe (all-nodes multicast + EUI-64 unicast).
+    var ipv6ProbeTimeout: TimeInterval {
+        switch self {
+        case .quick: 0.35
+        case .balanced: 0.5
+        case .deep: 0.65
+        }
+    }
+
+    /// Upper bound for AAAA hostname resolution.
+    var ipv6NameTimeout: TimeInterval {
+        switch self {
+        case .quick: 0.5
+        case .balanced: 0.7
+        case .deep: 0.9
         }
     }
 

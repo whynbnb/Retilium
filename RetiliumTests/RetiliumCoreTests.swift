@@ -302,7 +302,7 @@ final class LocalizationAndSettingsTests: XCTestCase {
         XCTAssertEqual(SignalQuality.label(forRSSI: -42), "Excellent")
         XCTAssertEqual(DeviceKind.router.label, "Router / Gateway")
         XCTAssertEqual(ScanProfile.quick.title, "Quick")
-        XCTAssertEqual(ScanProfile.balanced.subtitle, "~2–3 s · Recommended")
+        XCTAssertEqual(ScanProfile.balanced.subtitle, "~4–5 s · Recommended")
         XCTAssertEqual(PortCatalog.serviceName(for: 548), "AFP File Sharing")
         XCTAssertEqual(BluetoothCatalog.serviceName(uuid: "0000180F-0000-1000-8000-00805F9B34FB"), "Battery (0x180F)")
         XCTAssertEqual(DurationFormatter.uptime(3660), "1h 1m")

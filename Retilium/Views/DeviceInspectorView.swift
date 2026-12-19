@@ -23,6 +23,8 @@ struct DeviceInspectorView: View {
 private struct DeviceInspectorContent: View {
     let device: DiscoveredDevice
     @Environment(LANScannerViewModel.self) private var model
+    @State private var isEditingName = false
+    @State private var draftName = ""
 
     private var tint: Color {
         switch device.kind {
@@ -63,10 +65,60 @@ private struct DeviceInspectorContent: View {
         HStack(alignment: .top, spacing: 12) {
             IconBubble(symbol: device.kind.symbolName, tint: tint, size: 46)
             VStack(alignment: .leading, spacing: 4) {
-                Text(device.displayName)
-                    .font(.display(19, .bold))
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+                if isEditingName {
+                    HStack(spacing: 5) {
+                        TextField(L("自定义名称", "Custom name"), text: $draftName)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.06)))
+                            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.accent.opacity(0.55), lineWidth: 1))
+                            .onSubmit { commitNameEdit() }
+                        Button {
+                            commitNameEdit()
+                        } label: {
+                            Image(systemName: "checkmark").font(.system(size: 10.5, weight: .bold))
+                        }
+                        .buttonStyle(PlainIconButtonStyle(tint: Theme.accent, size: 26))
+                        .help(L("保存名称", "Save name"))
+                        if device.customName != nil {
+                            Button {
+                                model.renameDevice(device.ip, to: "")
+                                isEditingName = false
+                            } label: {
+                                Image(systemName: "arrow.uturn.backward").font(.system(size: 10.5, weight: .bold))
+                            }
+                            .buttonStyle(PlainIconButtonStyle(size: 26))
+                            .help(L("恢复默认名称", "Restore default name"))
+                        }
+                        Button {
+                            isEditingName = false
+                        } label: {
+                            Image(systemName: "xmark").font(.system(size: 10.5, weight: .bold))
+                        }
+                        .buttonStyle(PlainIconButtonStyle(size: 26))
+                        .help(L("取消", "Cancel"))
+                    }
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(device.displayName)
+                            .font(.display(19, .bold))
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button {
+                            draftName = device.customName ?? ""
+                            isEditingName = true
+                        } label: {
+                            Image(systemName: "pencil").font(.system(size: 10.5, weight: .semibold))
+                                .frame(width: 22, height: 22)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .help(L("编辑显示名称", "Edit display name"))
+                    }
+                }
                 HStack(spacing: 6) {
                     Text(device.kind.label)
                         .font(.system(size: 12, weight: .medium))
@@ -93,6 +145,11 @@ private struct DeviceInspectorContent: View {
             }
             Spacer(minLength: 0)
         }
+    }
+
+    private func commitNameEdit() {
+        model.renameDevice(device.ip, to: draftName)
+        isEditingName = false
     }
 
     private var factsRow: some View {
@@ -187,7 +244,38 @@ private struct DeviceInspectorContent: View {
                     InfoRow(label: "MAC", value: L("未获取（ARP 未返回）", "Unavailable (no ARP reply)"), valueColor: .secondary)
                 }
                 InfoRow(label: L("厂商", "Vendor"), value: device.vendor ?? L("未知（仅凭 IP 发现）", "Unknown (discovered by IP only)"), valueColor: device.vendor == nil ? .secondary : .primary)
+                if let identification = device.identification {
+                    InfoRow(label: L("设备型号", "Identification"), value: identification, copyable: true)
+                }
                 InfoRow(label: L("主机名", "Hostname"), value: device.hostname ?? "—", mono: device.hostname != nil, valueColor: device.hostname == nil ? .secondary : .primary)
+                if let mdnsName = device.mdnsName {
+                    InfoRow(label: L("mDNS 名称", "mDNS Name"), value: mdnsName, mono: true, copyable: true)
+                }
+                if let dnsName = device.dnsName {
+                    InfoRow(label: L("DNS 名称", "DNS Name"), value: dnsName, mono: true, copyable: true)
+                }
+                if let smbName = device.smbName {
+                    InfoRow(label: L("SMB 名称", "SMB Name"), value: smbName, copyable: true)
+                }
+                if let smbDomain = device.smbDomain {
+                    InfoRow(label: L("SMB 域", "SMB Domain"), value: smbDomain, copyable: true)
+                }
+                if !device.ipv6LinkLocal.isEmpty {
+                    InfoRow(
+                        label: L("IPv6 本地链路", "IPv6 Link-Local"),
+                        value: device.ipv6LinkLocal.joined(separator: "\n"),
+                        mono: true,
+                        copyable: true
+                    )
+                }
+                if !device.ipv6Global.isEmpty {
+                    InfoRow(
+                        label: L("IPv6 全局", "IPv6 Global"),
+                        value: device.ipv6Global.joined(separator: "\n"),
+                        mono: true,
+                        copyable: true
+                    )
+                }
                 if let bonjourName = device.bonjourName, bonjourName != device.displayName {
                     InfoRow(label: L("Bonjour 名称", "Bonjour Name"), value: bonjourName)
                 }

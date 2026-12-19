@@ -165,7 +165,23 @@ enum ReportBuilder {
                 let mac = device.macAddress.map { "<span class=\"mono\">\(escape($0))</span>" } ?? "—"
                 let vendor = device.vendor.map { "<br><span style=\"color:#61738a;font-size:11.5px\">\(escape($0))</span>" } ?? ""
                 let latency = device.latencyMS.map { String(format: "%.1f ms", $0) } ?? "—"
-                html += "<tr><td><strong>\(escape(device.displayName))</strong>" + (device.isLocal ? " <span class=\"tag teal\">\(L("本机", "This Mac"))</span>" : "") + (device.isGateway ? " <span class=\"tag amber\">\(L("网关", "Gateway"))</span>" : "") + (device.hostname.map { "<br><span class=\"mono\" style=\"color:#61738a\">\(escape($0))</span>" } ?? "") + "</td><td class=\"mono\">\(escape(device.ip))</td><td>\(mac)\(vendor)</td><td>\(escape(device.kind.label))</td><td>\(latency)</td><td>\(ports.isEmpty ? "—" : ports)</td><td>\(methods)</td></tr>"
+                var metaLines: [String] = []
+                if let identification = device.identification { metaLines.append(escape(identification)) }
+                if let dnsName = device.dnsName { metaLines.append("DNS: \(escape(dnsName))") }
+                if let mdnsName = device.mdnsName, mdnsName != device.hostname { metaLines.append("mDNS: \(escape(mdnsName))") }
+                if let smbName = device.smbName {
+                    let domain = device.smbDomain.map { " / \(escape($0))" } ?? ""
+                    metaLines.append("SMB: \(escape(smbName))\(domain)")
+                }
+                if let firstV6 = device.ipv6Global.first {
+                    let more = device.ipv6Global.count > 1 ? " (+\(device.ipv6Global.count - 1))" : ""
+                    metaLines.append("IPv6: \(escape(firstV6))\(more)")
+                } else if let firstV6 = device.ipv6LinkLocal.first {
+                    let more = device.ipv6LinkLocal.count > 1 ? " (+\(device.ipv6LinkLocal.count - 1))" : ""
+                    metaLines.append("IPv6: \(escape(firstV6))\(more)")
+                }
+                let meta = metaLines.map { "<br><span style=\"color:#61738a;font-size:11.5px\">\($0)</span>" }.joined()
+                html += "<tr><td><strong>\(escape(device.displayName))</strong>" + (device.isLocal ? " <span class=\"tag teal\">\(L("本机", "This Mac"))</span>" : "") + (device.isGateway ? " <span class=\"tag amber\">\(L("网关", "Gateway"))</span>" : "") + (device.hostname.map { "<br><span class=\"mono\" style=\"color:#61738a\">\(escape($0))</span>" } ?? "") + meta + "</td><td class=\"mono\">\(escape(device.ip))</td><td>\(mac)\(vendor)</td><td>\(escape(device.kind.label))</td><td>\(latency)</td><td>\(ports.isEmpty ? "—" : ports)</td><td>\(methods)</td></tr>"
             }
             html += "</tbody></table>"
         }

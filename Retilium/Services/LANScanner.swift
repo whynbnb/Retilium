@@ -20,8 +20,9 @@ struct LANScanResult: Sendable {
 /// 1. ARP priming + kernel neighbour table (finds silent L2 neighbours),
 /// 2. ICMP echo sweep (latency and reachability),
 /// 3. TCP connect probes on common ports (open services + hosts that block ICMP),
-/// 4. Bonjour / mDNS (friendly names and services for devices that expose neither ICMP nor probed TCP ports),
-/// 5. Reverse DNS (PTR hostnames from the router's DHCP registrations for devices without a Bonjour name).
+/// 4. Bonjour / mDNS (friendly names, services and model identifiers),
+/// 5. Enrichment: reverse DNS (PTR), NetBIOS/SMB names, ICMPv6 + NDP link-local probing, AAAA names,
+///    and Apple model identification.
 enum LANScanner {
     static func scan(
         interface: LANInterface,
@@ -99,15 +100,29 @@ enum LANScanner {
             bonjourRecords: bonjourRecords,
             localHosts: scopedLocalHosts
         )
-        // Resolve PTR hostnames only for hosts still lacking a name after Bonjour,
-        // bounded by a short deadline so an unresponsive DNS server cannot delay the scan.
-        let unresolvedHosts = discovered.filter { $0.hostname == nil }.map(\.ip)
-        var reverseDNS: [String: String] = [:]
-        if !unresolvedHosts.isEmpty {
-            await tracker.beginReverseDNS()
-            reverseDNS = await ReverseDNS.lookup(hosts: unresolvedHosts, timeout: profile.reverseDNSTimeout)
+
+        // Enrichment runs concurrently after the base host list is known: PTR names, NetBIOS/SMB
+        // identity, and ICMPv6 / NDP / AAAA address discovery, all bounded by short deadlines.
+        await tracker.beginEnriching()
+        let allIPs = discovered.map(\.ip)
+        let knownMACs = discovered.compactMap(\.macAddress)
+        async let reverseDNSTask = ReverseDNS.lookup(hosts: allIPs, timeout: profile.reverseDNSTimeout)
+        async let netbiosTask = NetBIOSService.scan(hosts: allIPs, timeout: profile.netbiosTimeout)
+        async let ipv6RepliesTask = IPv6Discovery.probeLinkLocal(interfaceIndex: interface.index, macs: knownMACs, timeout: profile.ipv6ProbeTimeout)
+        let reverseDNS = await reverseDNSTask
+        let netbios = await netbiosTask
+        let ipv6Replies = await ipv6RepliesTask
+        let neighbors = await IPv6Discovery.readNeighborTable()
+
+        var nameCandidates = Set<String>()
+        for device in discovered {
+            if let hostname = device.hostname { nameCandidates.insert(hostname) }
+            if let mdnsName = device.mdnsName { nameCandidates.insert(mdnsName) }
         }
-        let devices = reverseDNS.isEmpty ? discovered : merge(
+        for (_, name) in reverseDNS { nameCandidates.insert(name) }
+        let namedIPv6 = await IPv6Discovery.resolveNames(Array(nameCandidates), interfaceIndex: interface.index, timeout: profile.ipv6NameTimeout)
+
+        let enriched = merge(
             interface: interface,
             localIPs: localIPs,
             ping: ping,
@@ -115,7 +130,27 @@ enum LANScanner {
             arpEntries: arpEntries,
             bonjourRecords: bonjourRecords,
             localHosts: scopedLocalHosts,
-            reverseDNS: reverseDNS
+            reverseDNS: reverseDNS,
+            netbios: netbios
+        )
+        let ipv6Map = IPv6Discovery.attribute(
+            devices: enriched,
+            linkLocalReplies: ipv6Replies,
+            neighbors: neighbors,
+            namedAddresses: namedIPv6,
+            interfaceName: interface.name
+        )
+        let devices = ipv6Map.isEmpty ? enriched : merge(
+            interface: interface,
+            localIPs: localIPs,
+            ping: ping,
+            tcpResults: tcpResults,
+            arpEntries: arpEntries,
+            bonjourRecords: bonjourRecords,
+            localHosts: scopedLocalHosts,
+            reverseDNS: reverseDNS,
+            netbios: netbios,
+            ipv6: ipv6Map
         )
         await tracker.finish()
 
@@ -158,7 +193,9 @@ enum LANScanner {
         arpEntries: [ARPEntry],
         bonjourRecords: [BonjourRecord],
         localHosts: [LocalHostInfo] = [],
-        reverseDNS: [String: String] = [:]
+        reverseDNS: [String: String] = [:],
+        netbios: [String: NetBIOSInfo] = [:],
+        ipv6: [String: [String]] = [:]
     ) -> [DiscoveredDevice] {
         let network = interface.network
         let now = Date()
@@ -198,8 +235,12 @@ enum LANScanner {
                 device.isLocal = true
                 device.localInterfaceName = host.interfaceName
                 device.localInterfaceDisplayName = host.interfaceDisplayName
-                if let hostname = host.hostname, !hostname.isEmpty, device.hostname == nil {
-                    device.hostname = hostname
+                if let hostname = host.hostname, !hostname.isEmpty {
+                    if device.hostname == nil { device.hostname = hostname }
+                    if device.mdnsName == nil { device.mdnsName = hostname }
+                }
+                if let identification = host.identification, !identification.isEmpty, device.identification == nil {
+                    device.identification = identification
                 }
                 if device.macAddress == nil, let mac = host.macAddress, let normalized = ARPService.normalizeMAC(mac) {
                     device.macAddress = normalized
@@ -266,6 +307,7 @@ enum LANScanner {
             mutate(ip) { device in
                 device.discoveryMethods.insert(.bonjour)
                 if let hostname = record.hostname, !hostname.isEmpty {
+                    if device.mdnsName == nil { device.mdnsName = hostname }
                     if device.hostname == nil { device.hostname = hostname }
                 }
             }
@@ -279,19 +321,57 @@ enum LANScanner {
                     return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
                 }
                 device.bonjourName = bestBonjourName(from: device.bonjourServices)
+                if device.identification == nil {
+                    device.identification = DeviceIdentification.identification(from: device.bonjourServices)
+                }
             }
         }
 
-        // 5. Reverse DNS hostnames for discovered hosts that Bonjour could not name.
+        // 5. Reverse DNS: always recorded as the DNS name; also fills the primary hostname when
+        // neither Bonjour nor the local host name provided one.
         for (ip, rawName) in reverseDNS {
-            guard let existing = devices[ip], existing.hostname == nil, !isExcluded(ip),
-                  let name = ReverseDNS.parseHostname(rawName, ip: ip) else { continue }
+            guard devices[ip] != nil, !isExcluded(ip), let name = ReverseDNS.parseHostname(rawName, ip: ip) else { continue }
             mutate(ip) { device in
+                if device.dnsName == nil { device.dnsName = name }
                 if device.hostname == nil { device.hostname = name }
             }
         }
 
-        // displayName cleans ".local" from Bonjour hostnames and falls back to the reverse DNS name.
+        // 6. NetBIOS / SMB identity.
+        for (ip, info) in netbios {
+            guard devices[ip] != nil, !isExcluded(ip) else { continue }
+            mutate(ip) { device in
+                if let name = info.name, !name.isEmpty { device.smbName = name }
+                if let domain = info.domain, !domain.isEmpty { device.smbDomain = domain }
+            }
+        }
+
+        // 7. IPv6 addresses (link-local and global/ULA), split into display buckets.
+        for (ip, addresses) in ipv6 {
+            guard devices[ip] != nil, !isExcluded(ip) else { continue }
+            var linkLocal: [String] = []
+            var global: [String] = []
+            for raw in addresses {
+                guard let address = IPv6Discovery.canonical(raw) else { continue }
+                if IPv6Discovery.isLinkLocal(address) {
+                    if !linkLocal.contains(address) { linkLocal.append(address) }
+                } else if IPv6Discovery.isGlobalUnicast(address) {
+                    if !global.contains(address) { global.append(address) }
+                }
+            }
+            let sortedGlobal = global.sorted { lhs, rhs in
+                let left = IPv6Discovery.isUniqueLocal(lhs) ? 1 : 0
+                let right = IPv6Discovery.isUniqueLocal(rhs) ? 1 : 0
+                if left != right { return left < right }
+                return lhs < rhs
+            }
+            mutate(ip) { device in
+                device.ipv6LinkLocal = linkLocal.sorted()
+                device.ipv6Global = sortedGlobal
+            }
+        }
+
+        // displayName prefers a custom alias, then Bonjour name, hostname, SMB name and vendor.
         return devices.values.sorted { lhs, rhs in
             let left = IPv4.parse(lhs.ip) ?? 0
             let right = IPv4.parse(rhs.ip) ?? 0
@@ -397,9 +477,9 @@ private actor LANProgressTracker {
         await publish(L("正在解析 ARP 邻居并合并结果…", "Resolving ARP neighbors and merging results…"))
     }
 
-    func beginReverseDNS() async {
+    func beginEnriching() async {
         merging = true
-        await publish(L("正在解析反向 DNS 主机名…", "Resolving reverse DNS hostnames…"))
+        await publish(L("正在解析主机名、SMB 与 IPv6 信息…", "Resolving hostnames, SMB and IPv6 details…"))
     }
 
     func finish() async {

@@ -111,6 +111,15 @@ struct LANScannerView: View {
                         .background(Capsule().fill(Theme.accent.opacity(0.10)))
                     }
                     Button {
+                        model.clearResults()
+                    } label: {
+                        Label(L("清除结果", "Clear Results"), systemImage: "trash")
+                    }
+                    .buttonStyle(SecondaryButtonStyle(compact: true))
+                    .disabled(model.devices.isEmpty && model.lastScan == nil && !model.isScanning)
+                    .help(L("清除当前扫描结果，保留自定义名称与选项", "Clear the current scan results; custom names and options are kept"))
+
+                    Button {
                         if model.isScanning {
                             model.cancelScan()
                         } else {

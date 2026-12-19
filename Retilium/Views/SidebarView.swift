@@ -206,8 +206,13 @@ private struct SidebarNavButton: View {
                             .foregroundStyle(.primary)
                     }
                 Spacer(minLength: 4)
+                // Reserve a fixed badge slot so switching between a live dot, a count pill
+                // or no badge (e.g. when BLE starts/stops scanning on page changes) never
+                // changes the row height or nudges the list.
                 badgeView
+                    .frame(width: 36, height: 18, alignment: .trailing)
             }
+            .frame(height: 18, alignment: .center)
             .padding(.horizontal, 10)
             .padding(.vertical, 8.5)
             .background {

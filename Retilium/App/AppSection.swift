@@ -6,6 +6,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case ports
     case wifi
     case bluetooth
+    case tools
     case system
 
     var id: String { rawValue }
@@ -17,6 +18,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .ports: L("本机端口", "Local Ports")
         case .wifi: L("Wi-Fi 信号", "Wi-Fi Signals")
         case .bluetooth: L("蓝牙扫描", "Bluetooth Scan")
+        case .tools: L("网络工具", "Network Tools")
         case .system: L("系统信息", "System Info")
         }
     }
@@ -28,6 +30,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .ports: L("查看本机正在监听的端口及其所属进程", "Inspect local listening ports and the processes that own them")
         case .wifi: L("实时信号强度、信道分析与附近网络扫描", "Live signal strength, channel details and nearby network scan")
         case .bluetooth: L("扫描附近低功耗蓝牙设备的广播与 RSSI", "Scan nearby Bluetooth Low Energy advertisements and RSSI")
+        case .tools: L("Ping、路由追踪、DNS 查询、端口检测与子网计算", "Ping, traceroute, DNS lookup, port check and subnet calculator")
         case .system: L("Apple Silicon 硬件、macOS 与网络接口详情", "Apple Silicon hardware, macOS and network interface details")
         }
     }
@@ -39,6 +42,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .ports: "list.bullet.rectangle.portrait"
         case .wifi: "wifi"
         case .bluetooth: "dot.radiowaves.left.and.right"
+        case .tools: "wrench.and.screwdriver"
         case .system: "cpu"
         }
     }

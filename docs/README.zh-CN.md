@@ -85,13 +85,21 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - **惰性初始化**：首次进入蓝牙页面时才创建 `CBCentralManager`，应用启动时不会提前弹出蓝牙授权框。
 - macOS 公开框架只暴露 BLE 广播，经典蓝牙设备的信号强度无法读取；界面会明确说明这一点。
 
-### 6. 系统信息
+### 6. 网络工具
+- **Ping**：调用 `/sbin/ping` 发送 1 / 4 / 10 次 Echo 请求，统计发送 / 接收包数、丢包率与最小 / 平均 / 最大 / 抖动往返延迟，并保留可复制的原始输出。
+- **路由追踪**：以数字形式逐跳显示到目标主机的路径（每跳 1 次探测、等待 1 秒，可选 8 / 16 / 24 跳），并显示耗时与原始输出。
+- **DNS 查询**：通过 `/usr/bin/dig` 查询 A、AAAA、PTR、MX、TXT、CNAME、NS、SRV 与 SOA 记录，可指定自定义 DNS 服务器；输入 IP 查询 PTR 时会自动使用 `dig -x` 反向解析。
+- **远程 TCP 端口检测**：使用非阻塞 `NWConnection` 握手（3 秒超时），显示端口是否开放、握手延迟，或连接被拒绝、超时、被过滤。
+- **IPv4 子网计算器**：支持 CIDR（`192.168.31.83/24`）或点分掩码（`192.168.31.83/255.255.255.0`）输入，实时显示网络地址、广播地址、子网掩码、通配符掩码、可用主机范围、总地址数、可用主机数与地址作用域；支持 `/0`–`/32`（包括 RFC 3021 `/31`）。
+- 所有输入在启动工具前都会校验（拒绝空值、空白字符与类似选项的参数），这些工具均不需要管理员权限。
+
+### 7. 系统信息
 - 硬件：机型名称与型号标识、芯片、架构、CPU 核心（性能 + 能效）、GPU 核心、统一内存、内置存储使用情况、启动固件、系统加载器、显示器型号与分辨率。
 - 软件：macOS 版本与构建号、Darwin 内核版本、运行时间、计算机名、主机名、用户名、默认 Shell、区域设置、时区、Retilium 版本。
 - 网络接口：默认网关、DNS（IPv4 优先排序，降权链路本地 IPv6 解析器）、搜索域、接口列表（IPv4 CIDR、IPv6、MAC、主接口标记）。
 - 支持一键刷新或使用 `⇧⌘R`。
 
-### 7. 设置（`⌘,`）
+### 8. 设置（`⌘,`）
 - **语言**：跟随系统（使用 macOS 首选语言）、简体中文或 English。切换后整个界面、自定义菜单与生成的 HTML 报告立即更新，无需重启。
 - **外观**：跟随系统、浅色或深色。立即应用到所有窗口，并在下次启动时保留。
 - 保存在 `UserDefaults`（`settings.language`、`settings.theme`），也可以点击侧边栏底部的齿轮按钮打开。
@@ -133,7 +141,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **57 个测试**，全部通过，覆盖：
+当前共 **65 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
@@ -142,6 +150,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
 - 信息补全解析与辅助函数：真实抓取的 NBSTAT 应答样本（SMB 名称与工作组）、EUI-64 链路本地地址推导、IPv6 分类、按 EUI-64 / NDP MAC / 接口 / 主机名 AAAA 归属 IPv6、内置 Apple 型号标识表与 Bonjour TXT 提取。
 - **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
 - **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化；Wi-Fi 位置授权状态映射与本地网络 `PolicyDenied` 错误识别。
+- **网络工具**：主机 / 服务器校验、Ping 统计解析（成功、重复包、全部丢包）、Ping / 路由追踪参数、DNS 参数与应答去重、子网计算（`/0`、`/24`、`/31`、`/32`、点分掩码与非法输入）以及本机回环 TCP 实时探测。
 - **自动监测**：扫描间隔映射与持久化、变化摘要过滤（新出现设备、已有设备的新端口、忽略本机条目、无基线不提醒）以及带可注入通知授权请求的监测设置持久化。
 - **设备历史**：新设备 / 重新上线 / 已知设备判定、新增端口检测、按子网限定的离线列表、历史上限裁剪、移除记录与 `UserDefaults` 往返持久化。
 - **局域网导出**：RFC 4180 CSV 转义、BOM / 表头布局、IP 排序、JSON 快照字段与 ISO-8601 往返解码。
@@ -211,6 +220,8 @@ Retilium/
 │   ├── DeviceIdentification.swift # Apple 型号标识 → 市场名称、Bonjour TXT 型号提示
 │   ├── DeviceActions.swift        # 设备快捷操作链接与 Wake-on-LAN 魔术包发送
 │   ├── NetworkThroughput.swift    # getifaddrs 网卡计数与实时流量监控
+│   ├── NetworkToolsService.swift  # Ping / 路由追踪 / DNS 解析、TCP 端口探测与子网计算
+│   ├── NetworkToolsService.swift  # Ping / 路由追踪 / DNS 解析、TCP 端口探测与子网计算
 │   ├── LocalPortService.swift     # lsof 解析（普通 / 管理员）
 │   ├── WiFiService.swift          # CoreWLAN 封装
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE 实时扫描（惰性初始化、权限状态实时同步）
@@ -222,6 +233,7 @@ Retilium/
 │   ├── LANScannerViewModel.swift  # 扫描生命周期、筛选排序、设备深度端口扫描
 │   ├── LocalPortsViewModel.swift  # 端口列表、范围切换、筛选
 │   ├── WiFiViewModel.swift        # 当前连接轮询、历史采样、附近网络扫描
+│   ├── NetworkToolsViewModel.swift # 诊断工具状态与执行
 │   └── SystemInfoViewModel.swift
 ├── Views/
 │   ├── SidebarView.swift
@@ -231,6 +243,7 @@ Retilium/
 │   ├── LocalPortsView.swift
 │   ├── WiFiView.swift
 │   ├── BluetoothView.swift
+│   ├── NetworkToolsView.swift
 │   ├── SystemInfoView.swift
 │   ├── SettingsView.swift         # 设置窗口（语言与外观）
 │   └── Components/                # 主题、卡片、按钮、信号仪表、雷达动画、RSSI 曲线
@@ -243,7 +256,8 @@ Retilium/
     └── apple-models.json          # Apple 型号标识 → 市场名称（SOFA 数据，600+ 条）
 RetiliumTests/
 ├── RetiliumCoreTests.swift        # 解析、模型、报告等单元测试
-└── RetiliumIntegrationTests.swift # 真实套接字/系统探测 + 合并逻辑测试
+├── RetiliumIntegrationTests.swift # 真实套接字/系统探测 + 合并逻辑测试
+└── NetworkToolsTests.swift        # 工具解析器、子网计算、实时 TCP 探测
 Scripts/
 ├── make_icon.swift                # 以 CoreGraphics 渲染 1024px 应用图标
 └── package_release.sh             # Release 构建、签名校验与 dist 打包

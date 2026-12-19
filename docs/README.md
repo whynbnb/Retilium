@@ -85,13 +85,21 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - **Lazy initialization:** `CBCentralManager` is created only when the Bluetooth page is opened, so launch never triggers the Bluetooth permission prompt early.
 - macOS public frameworks expose BLE advertisements only; classic Bluetooth signal strength cannot be read, and the UI states this explicitly.
 
-### 6. System Information
+### 6. Network Tools
+- **Ping:** runs `/sbin/ping` for 1, 4 or 10 echo requests and reports sent/received packets, packet loss and min/avg/max/stddev round-trip time, plus the raw output with a copy action.
+- **Traceroute:** hop-by-hop path to a host using numeric output (one probe per hop, 8/16/24 hops, one-second wait per hop) with elapsed time and raw output.
+- **DNS lookup:** A, AAAA, PTR, MX, TXT, CNAME, NS, SRV and SOA records via `/usr/bin/dig`, with an optional custom DNS server; PTR queries with an IP address use `dig -x` automatically.
+- **Remote TCP port check:** performs a non-blocking `NWConnection` handshake with a 3-second timeout and reports whether the port is open, the handshake latency, or that the connection was refused, timed out or filtered.
+- **IPv4 subnet calculator:** live CIDR (`192.168.31.83/24`) or dotted-netmask (`192.168.31.83/255.255.255.0`) parsing showing network/broadcast addresses, netmask, wildcard, usable host range, total and usable address counts and address scope; supports `/0`–`/32` including RFC 3021 `/31`.
+- Every input is validated before a tool is launched (rejecting empty values, whitespace and option-looking arguments), and none of these tools require administrator rights.
+
+### 7. System Information
 - Hardware: model name and identifier, chip, architecture, CPU cores (performance + efficiency), GPU cores, unified memory, internal storage usage, boot firmware, OS loader, displays and resolutions.
 - Software: macOS version and build, Darwin kernel, uptime, computer name, host name, user, default shell, locale, time zone and Retilium version.
 - Network interfaces: default gateway, DNS (IPv4 resolvers ordered first; link-local IPv6 resolvers deprioritized), search domains and interface rows (IPv4 CIDR, IPv6, MAC, primary-interface marker).
 - One-click refresh, or `⇧⌘R`.
 
-### 7. Settings (`⌘,`)
+### 8. Settings (`⌘,`)
 - **Language:** System (follows the macOS preferred language), 简体中文 or English. Applies immediately to the whole interface, menus and the generated HTML report; no restart required.
 - **Appearance:** System, Light or Dark. Applies immediately to every window and is persisted across launches.
 - Stored in `UserDefaults` (`settings.language`, `settings.theme`). Also reachable from the gear button in the sidebar footer.
@@ -133,7 +141,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **57 tests**, all passing:
+There are currently **65 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
@@ -142,6 +150,7 @@ There are currently **57 tests**, all passing:
 - Enrichment parsers and helpers: captured NBSTAT response fixtures (SMB name and workgroup), EUI-64 link-local derivation, IPv6 classification, IPv6 attribution by EUI-64 / NDP MAC / interface / hostname AAAA, and the bundled Apple model identifier table with Bonjour TXT extraction.
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
 - **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme; WiFi authorization-status mapping and Local Network `PolicyDenied` error classification.
+- **Network tools:** host/server validation, ping statistics parsing (success, duplicates, total loss), ping/traceroute arguments, DNS arguments and answer deduplication, subnet calculations (`/0`, `/24`, `/31`, `/32`, dotted masks and invalid input) and a live loopback TCP probe.
 - **Watch mode:** interval mapping/persistence, change-summary filtering (appeared devices, new ports on previously seen devices, local Mac ignored, no baseline → no alerts) and watch settings persistence with injectable notification authorization.
 - **Device history:** new/returning/known classification, added-port detection, subnet-scoped offline list, history-size cap, forgetting records and `UserDefaults` round-trip.
 - **LAN export:** RFC 4180 CSV escaping, BOM/header layout, IP ordering, JSON snapshot fields and ISO-8601 round-trip decoding.
@@ -202,7 +211,7 @@ Retilium/
 │   ├── BonjourDiscovery.swift     # DNS-SD meta-query → browse → resolve → address lookup
 │   ├── OUIStore.swift             # Offline OUI vendor lookup
 │   ├── DeviceHistory.swift        # Known-device history, change markers, offline list and persistence
-│   ├── LANChangeNotifier.swift    # Watch-mode intervals, change summaries and local notifications        # Known-device history, change markers, offline list and persistence
+│   ├── LANChangeNotifier.swift    # Watch-mode intervals, change summaries and local notifications
 │   ├── LANExporter.swift          # CSV / JSON export documents for LAN results
 │   ├── LANScanner.swift           # Multi-channel orchestration, progress, merging
 │   ├── ReverseDNSService.swift    # Concurrent PTR hostname lookups (bounded worker pool + deadline)
@@ -211,6 +220,7 @@ Retilium/
 │   ├── DeviceIdentification.swift # Apple model identifier → marketing name, Bonjour TXT model hints
 │   ├── DeviceActions.swift        # Device quick-action links + Wake-on-LAN magic packet sender
 │   ├── NetworkThroughput.swift    # getifaddrs interface counters + live throughput monitor
+│   ├── NetworkToolsService.swift  # Ping/traceroute/DNS parsers, TCP port probe, subnet calculator
 │   ├── LocalPortService.swift     # lsof parsing (user / admin)
 │   ├── WiFiService.swift          # CoreWLAN wrapper
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE scanner (lazy central, live authorization sync)
@@ -222,6 +232,7 @@ Retilium/
 │   ├── LANScannerViewModel.swift  # Scan lifecycle, filtering/sorting, deep port scans
 │   ├── LocalPortsViewModel.swift  # Port list, scope switch, filters
 │   ├── WiFiViewModel.swift        # Polling, RSSI history, nearby scan
+│   ├── NetworkToolsViewModel.swift # Diagnostic tools state and runners
 │   └── SystemInfoViewModel.swift
 ├── Views/
 │   ├── SidebarView.swift
@@ -231,6 +242,7 @@ Retilium/
 │   ├── LocalPortsView.swift
 │   ├── WiFiView.swift
 │   ├── BluetoothView.swift
+│   ├── NetworkToolsView.swift
 │   ├── SystemInfoView.swift
 │   ├── SettingsView.swift         # Settings window (language + appearance)
 │   └── Components/                # Theme, cards, buttons, signal gauges, radar, sparkline
@@ -243,7 +255,8 @@ Retilium/
     └── apple-models.json          # Apple model identifiers → marketing names (SOFA data, 600+ entries)
 RetiliumTests/
 ├── RetiliumCoreTests.swift        # Parsers, models, report generation
-└── RetiliumIntegrationTests.swift # Live socket/system probes + merge logic
+├── RetiliumIntegrationTests.swift # Live socket/system probes + merge logic
+└── NetworkToolsTests.swift        # Tool parsers, subnet calculator, live TCP probe
 Scripts/
 ├── make_icon.swift                # CoreGraphics-rendered 1024px app icon
 └── package_release.sh             # Release build, signature check and dist packaging

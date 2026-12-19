@@ -25,6 +25,7 @@ struct SidebarView: View {
             Section(L("网络工具", "Network Tools")) {
                 navItem(.lan)
                 navItem(.ports)
+                navItem(.tools)
             }
             Section(L("无线信号", "Wireless")) {
                 navItem(.wifi)
@@ -80,7 +81,7 @@ struct SidebarView: View {
 
     private func badge(for section: AppSection) -> SidebarBadge? {
         switch section {
-        case .dashboard, .wifi, .system:
+        case .dashboard, .wifi, .tools, .system:
             return nil
         case .lan:
             if lan.isScanning { return .live(Theme.accentBright) }

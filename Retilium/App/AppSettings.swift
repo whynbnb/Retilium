@@ -51,6 +51,23 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// Presentation style of the live-throughput item in the macOS menu bar.
+enum MenuBarStyle: String, CaseIterable, Identifiable, Sendable {
+    case compact
+    case stacked
+    case iconOnly
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .compact: L("并排显示", "Side by Side")
+        case .stacked: L("上下叠加", "Stacked")
+        case .iconOnly: L("仅图标", "Icon Only")
+        }
+    }
+}
+
 /// User preferences persisted in `UserDefaults` and applied app-wide.
 @MainActor
 @Observable
@@ -73,6 +90,25 @@ final class AppSettings {
         }
     }
 
+    /// Whether the live-throughput item is inserted into the menu bar (shown by default).
+    var showsMenuBarItem: Bool {
+        didSet {
+            guard showsMenuBarItem != oldValue else { return }
+            defaults.set(showsMenuBarItem, forKey: Keys.menuBarShow)
+            if isShared {
+                MenuBarStatusModel.shared.setMenuBarEnabled(showsMenuBarItem)
+            }
+        }
+    }
+
+    /// Layout of the menu bar throughput item.
+    var menuBarStyle: MenuBarStyle {
+        didSet {
+            guard menuBarStyle != oldValue else { return }
+            defaults.set(menuBarStyle.rawValue, forKey: Keys.menuBarStyle)
+        }
+    }
+
     /// Environment variable inspected for the user-provided iperf3 binary (default `IPERF3`).
     var iperf3EnvironmentVariable: String {
         didSet {
@@ -90,20 +126,29 @@ final class AppSettings {
     }
 
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let isShared: Bool
 
     private enum Keys {
         static let language = "settings.language"
         static let theme = "settings.theme"
+        static let menuBarShow = "settings.menuBar.show"
+        static let menuBarStyle = "settings.menuBar.style"
         static let iperf3EnvironmentVariable = "settings.iperf3.environmentVariable"
         static let iperf3CustomPath = "settings.iperf3.customPath"
     }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        self.isShared = defaults === UserDefaults.standard
         let storedLanguage = defaults.string(forKey: Keys.language) ?? AppLanguage.system.rawValue
         let storedTheme = defaults.string(forKey: Keys.theme) ?? AppTheme.system.rawValue
         language = AppLanguage(rawValue: storedLanguage) ?? .system
         theme = AppTheme(rawValue: storedTheme) ?? .system
+        showsMenuBarItem = defaults.object(forKey: Keys.menuBarShow) == nil
+            ? true
+            : defaults.bool(forKey: Keys.menuBarShow)
+        let storedMenuBarStyle = defaults.string(forKey: Keys.menuBarStyle) ?? MenuBarStyle.compact.rawValue
+        menuBarStyle = MenuBarStyle(rawValue: storedMenuBarStyle) ?? .compact
         if let storedEnvironmentVariable = defaults.string(forKey: Keys.iperf3EnvironmentVariable),
            !storedEnvironmentVariable.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             iperf3EnvironmentVariable = storedEnvironmentVariable

@@ -86,6 +86,7 @@
 		DC59861E916EDB26473D6830 /* WirelessAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5083437C2615FBC175F92E8A /* WirelessAnalysisTests.swift */; };
 		DDB8842E63A2182D09BC2B62 /* PortChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A5AD685A2F201E74B536096 /* PortChanges.swift */; };
 		DE418213D36244BB05E3E13F /* LANScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECDA43E82400704B9F8B793A /* LANScannerView.swift */; };
+		E2EF0EE0F2C5EB53FB3C3006 /* MenuBarLabelRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4D12C3FA92ADDF9C4E1B871 /* MenuBarLabelRenderer.swift */; };
 		E49632525FA7AA556EEE0C27 /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0FF71BD94349E6EBD3AED5F7 /* SystemConfiguration.framework */; };
 		E4DE20C1E1213EC8D9D9209E /* apple-models.json in Resources */ = {isa = PBXBuildFile; fileRef = F7D3D72FED73837A34527BE0 /* apple-models.json */; };
 		EF298CFC1D570E28871F4A7A /* LANScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE6743FA79C512E95D502F5 /* LANScanner.swift */; };
@@ -181,6 +182,7 @@
 		CC8E4BEDFB7EA7064F05F195 /* NetworkInfoService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkInfoService.swift; sourceTree = "<group>"; };
 		CEE149CAED0E2B73303E1D42 /* LocalNetworkPermission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalNetworkPermission.swift; sourceTree = "<group>"; };
 		D287AC7FA625B3B09E1EBF44 /* PortInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortInspectorView.swift; sourceTree = "<group>"; };
+		D4D12C3FA92ADDF9C4E1B871 /* MenuBarLabelRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarLabelRenderer.swift; sourceTree = "<group>"; };
 		D518A10722064927B09F21E9 /* QuickActionsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickActionsService.swift; sourceTree = "<group>"; };
 		D7CB47F294FA3DDEDF4D916E /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
 		DC0429F70FF670DBDCE2A45D /* RetiliumIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetiliumIntents.swift; sourceTree = "<group>"; };
@@ -235,6 +237,7 @@
 				358E9975FD11B4DC32DC8095 /* AppSection.swift */,
 				13592E299BDD548C9DD40135 /* AppSettings.swift */,
 				D7CB47F294FA3DDEDF4D916E /* Localization.swift */,
+				D4D12C3FA92ADDF9C4E1B871 /* MenuBarLabelRenderer.swift */,
 				E503D0C647B57EC3E05FAE45 /* MenuBarStatus.swift */,
 				92A910332DED83E3F3999B3C /* RetiliumApp.swift */,
 				DC0429F70FF670DBDCE2A45D /* RetiliumIntents.swift */,
@@ -531,6 +534,7 @@
 				9EA6CDDD0BF156025B939ED4 /* LocalPortsView.swift in Sources */,
 				AAA5EC0BB253CE7D6BDB3DA0 /* LocalPortsViewModel.swift in Sources */,
 				202C4AFCED58481F2F624CAB /* Localization.swift in Sources */,
+				E2EF0EE0F2C5EB53FB3C3006 /* MenuBarLabelRenderer.swift in Sources */,
 				847442B3DB4F9915AF70ADFB /* MenuBarStatus.swift in Sources */,
 				30E75334AD58706B73233C56 /* NetBIOSService.swift in Sources */,
 				8E159D72EE51830D67FE6CF6 /* NetworkInfoService.swift in Sources */,

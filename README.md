@@ -22,7 +22,7 @@ Retilium brings local network details, LAN discovery, port ownership, Wi-Fi and 
 - **Wi-Fi & Bluetooth LE** — live RSSI/SNR, channel occupancy analysis, roaming history and nearby-network scan; BLE advertisements with RSSI trends, filters, aliases and details.
 - **Network tools** — ping, traceroute, DNS lookups, TCP port checks, an IPv4 subnet calculator and **iperf3** client/server throughput tests with one-click scenario presets.
 - **System info & integrations** — Apple Silicon hardware/software details, live throughput in the menu bar, and App Intents for Shortcuts and Spotlight.
-- **Settings & About** — language (System / 简体中文 / English), appearance (System / Light / Dark) and iperf3 binary configuration apply immediately; the About window shows v1.0, the repository and the MIT license.
+- **Settings & About** — language (System / 简体中文 / English), appearance (System / Light / Dark), the menu bar item (on/off, Side by Side / Stacked / Icon Only, fixed-width so it never jumps) and iperf3 binary configuration apply immediately; the About window shows v1.0, the repository and the MIT license.
 - **Privacy-first** — no analytics, no cloud calls and no resident privileged helpers; permissions are requested lazily and synchronized live.
 
 ## Quick Start

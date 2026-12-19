@@ -44,6 +44,32 @@ struct SettingsView: View {
             }
 
             Section {
+                Toggle(L("在菜单栏显示实时流量", "Show Live Throughput in Menu Bar"), isOn: $settings.showsMenuBarItem)
+                if settings.showsMenuBarItem {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Picker(L("菜单栏样式", "Menu Bar Style"), selection: $settings.menuBarStyle) {
+                            ForEach(MenuBarStyle.allCases) { style in
+                                Text(style.title).tag(style)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        menuBarPreview
+                    }
+                }
+            } header: {
+                Text(L("菜单栏", "Menu Bar"))
+            } footer: {
+                Text(L(
+                    "并排显示与上下叠加使用固定列宽，数值变化时不会让菜单栏项宽度跳动。仅图标样式通过颜色表示数据传输：青色为下载、蓝色为上传，空闲时跟随系统菜单栏颜色。关闭开关即可隐藏菜单栏项；隐藏后关闭主窗口会直接退出 Retilium。",
+                    "Side by Side and Stacked use fixed column widths so changing values never make the menu bar item jump in width. Icon Only signals traffic with color: teal for downloads, blue for uploads, and the system menu bar color when idle. Turn the switch off to hide the item; with it hidden, closing the main window quits Retilium."
+                ))
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Section {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(L("环境变量名", "Environment Variable"))
                         .font(.system(size: 11, weight: .medium))
@@ -95,6 +121,26 @@ struct SettingsView: View {
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
         .id(settings.language)
+    }
+
+    private var menuBarPreview: some View {
+        let download = 2_400_000.0
+        let upload = 320_000.0
+        let colored = MenuBarLabelRenderer.usesColor(download: download, upload: upload, style: settings.menuBarStyle)
+        return HStack(spacing: 8) {
+            Text(L("预览", "Preview"))
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(.secondary)
+            ZStack {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color(red: 0.16, green: 0.19, blue: 0.23))
+                Image(nsImage: MenuBarLabelRenderer.image(download: download, upload: upload, style: settings.menuBarStyle))
+                    .renderingMode(colored ? .original : .template)
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 170, height: 24)
+            Spacer(minLength: 0)
+        }
     }
 
     private var resolution: Iperf3BinaryResolution {

@@ -119,14 +119,17 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 ### 8. 设置（`⌘,`）
 - **语言**：跟随系统（使用 macOS 首选语言）、简体中文或 English。切换后整个界面、自定义菜单与生成的 HTML 报告立即更新，无需重启。
 - **外观**：跟随系统、浅色或深色。立即应用到所有窗口，并在下次启动时保留。
+- **菜单栏**：**在菜单栏显示实时流量** 开关（默认开启）与菜单栏样式（并排显示、上下叠加、仅图标），并提供实时预览。关闭开关会隐藏菜单栏项并停止采样；隐藏后关闭最后一个窗口会直接退出 Retilium。样式细节见第 9 节。
 - **iperf3 可执行文件**：环境变量名（默认 `IPERF3`，留空同样使用默认值）与可选的自定义可执行文件路径（带文件选择与清除按钮）。设置页会实时显示解析结果：解析到的路径及其来源（自定义路径、环境变量或 PATH / 常见安装目录），或具体的失败原因。图形界面应用只能继承启动时的环境变量，因此修改 shell 配置后需要重新启动 Retilium，或直接填写自定义路径。
-- 保存在 `UserDefaults`（`settings.language`、`settings.theme`、`settings.iperf3.environmentVariable`、`settings.iperf3.customPath`），也可以点击侧边栏底部的齿轮按钮或 iperf3 工具卡片上的 **设置…** 按钮打开。
+- 保存在 `UserDefaults`（`settings.language`、`settings.theme`、`settings.menuBar.show`、`settings.menuBar.style`、`settings.iperf3.environmentVariable`、`settings.iperf3.customPath`），也可以点击侧边栏底部的齿轮按钮或 iperf3 工具卡片上的 **设置…** 按钮打开。
 - **关于窗口**：应用菜单中的 **关于 Retilium** 会打开自定义关于窗口，展示应用图标、版本 `v1.0`、简短介绍、可点击的 [GitHub 仓库](https://github.com/whynbnb/Retilium) 链接与 [MIT 许可证](https://github.com/whynbnb/Retilium/blob/main/LICENSE) 链接。窗口跟随应用内语言与外观设置，应用菜单中只保留一个“关于”条目。
 
 ### 9. 菜单栏实时状态
-- macOS 菜单栏直接显示实时下行 / 上行速率（每秒从非回环网卡计数采样一次），关闭主窗口后仍持续运行。
+- 菜单栏项启用期间，macOS 菜单栏直接显示实时下行 / 上行速率（每秒从非回环网卡计数采样一次），关闭主窗口后仍持续运行。可在 **设置 → 菜单栏 → 在菜单栏显示实时流量** 中关闭（默认开启），关闭后采样任务也会停止。
+- **三种样式**：**并排显示**（`↓ 43.9 KB/s  ↑ 12.8 MB/s`，默认）、**上下叠加**（下行在上、上行在下，两行紧凑排列）与 **仅图标**（一对箭头，用颜色表示数据传输：青色为下载、蓝色为上传，空闲时跟随系统菜单栏颜色；单个方向达到 1 KB/s 即点亮）。设置中可实时预览所选样式。
+- **宽度稳定**：菜单栏标题不再使用宽度可变的 SwiftUI `Text`，而是按预先测量的固定列宽绘制成固定尺寸图像（等宽数字、数字右对齐、单位占固定单元格），因此数值与单位变化不会改变状态栏项的宽度。并排显示与上下叠加使用单色模板图像；仅图标只在有数据传输时切换为彩色图像。
 - 点击菜单栏项弹出紧凑面板：下行 / 上行速率、滚动流量曲线、本机 IP、默认网关与 Wi-Fi 状态（有位置权限时显示 SSID 与 RSSI），以及 **打开 Retilium** 和 **退出** 操作。
-- 关闭最后一个窗口后应用会继续驻留在菜单栏；需要退出时请点击面板中的 **退出**。
+- 菜单栏项可见时，关闭最后一个窗口后应用会继续驻留在菜单栏；需要退出时请点击面板中的 **退出**。隐藏菜单栏项后，关闭最后一个窗口会直接退出应用，不再留下无法找回的后台进程。
 
 ### 10. 快捷指令与聚焦（App Intents）
 - **Scan Local Network（扫描局域网）**：在后台对第一个受支持的局域网接口执行“极速”配置扫描（不打开窗口），并以对话框返回子网、远程设备数量、本机地址数量、开放端口数量与最多 5 个设备名称。
@@ -171,7 +174,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **108 个测试**，全部通过，覆盖：
+当前共 **111 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
@@ -181,6 +184,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
 - **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
 - **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化；Wi-Fi 位置授权状态映射与本地网络 `PolicyDenied` 错误识别。
 - **关于信息**：`AppInfo` 暴露的仓库 / 许可证地址、版权信息与两位版本号（`1.0`）与构建产物的 `CFBundleShortVersionString` 一致。
+- **菜单栏**：设置的默认值与持久化（菜单栏项默认显示、样式持久化）、始终适配固定列的速率格式化、各样式在不同数值范围下渲染图像尺寸恒定，以及“仅图标”样式在 1 KB/s 活动阈值两侧的模板 / 彩色状态切换。
 - **扫描快照**：快照设备键与字段映射、差异对比（新增 / 消失 / 变化、重命名主机、新增 / 移除端口、同一 MAC 更换 IP、完全相同的快照）、JSON 存储往返、按最新 N 个文件裁剪、损坏文件容错，以及视图模型的保存 / 加载 / 删除持久化。
 - **快捷操作 / App Intents**：本地化的状态与扫描对话框文本（已连接 / 隐藏 SSID、错误、设备名截断、中英文）以及实时网络状态摘要。
 - **端口增强**：按 PID 分组与排序、组内排序，扫描差异对比（新增 / 关闭条目、同端口不同 PID 处理、排序），以及分组视图与新增标记在视图模型中的筛选联动。
@@ -243,9 +247,10 @@ Retilium/
 │   ├── RetiliumApp.swift          # @main、主窗口与设置场景、应用 / 网络菜单命令、FD 上限提升
 │   ├── AboutWindowController.swift # 自定义关于窗口的呈现（单窗口、应用菜单入口）
 │   ├── AppSection.swift           # 侧边栏导航定义
-│   ├── AppSettings.swift          # 语言 / 外观 / iperf3 路径偏好与 AppKit 外观应用
+│   ├── AppSettings.swift          # 语言 / 外观 / 菜单栏 / iperf3 偏好与 AppKit 外观应用
 │   ├── Localization.swift         # 运行时 L(zh, en) 与语言解析
-│   ├── MenuBarStatus.swift        # 菜单栏实时流量、网络摘要与打开 / 退出操作
+│   ├── MenuBarStatus.swift        # 菜单栏实时流量、采样开关、网络摘要与打开 / 退出操作
+│   ├── MenuBarLabelRenderer.swift # 固定尺寸菜单栏标题绘制（并排显示 / 上下叠加 / 仅图标）
 │   ├── RetiliumIntents.swift      # 面向快捷指令 / 聚焦的 App Intents 与 AppShortcutsProvider
 │   └── RootView.swift             # NavigationSplitView、全局模型、Quick Look 报告
 ├── Models/

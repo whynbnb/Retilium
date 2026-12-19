@@ -771,4 +771,109 @@ final class LocalizationAndSettingsTests: XCTestCase {
         let infoVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         XCTAssertEqual(infoVersion, "1.0")
     }
+
+    func testMenuBarSettingsPersistAndDefaultToVisible() {
+        let suiteName = "RetiliumTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertTrue(settings.showsMenuBarItem)
+        XCTAssertEqual(settings.menuBarStyle, .compact)
+
+        settings.showsMenuBarItem = false
+        settings.menuBarStyle = .stacked
+        XCTAssertFalse(defaults.bool(forKey: "settings.menuBar.show"))
+        XCTAssertEqual(defaults.string(forKey: "settings.menuBar.style"), "stacked")
+
+        let restored = AppSettings(defaults: defaults)
+        XCTAssertFalse(restored.showsMenuBarItem)
+        XCTAssertEqual(restored.menuBarStyle, .stacked)
+
+        restored.showsMenuBarItem = true
+        restored.menuBarStyle = .iconOnly
+        let again = AppSettings(defaults: defaults)
+        XCTAssertTrue(again.showsMenuBarItem)
+        XCTAssertEqual(again.menuBarStyle, .iconOnly)
+        XCTAssertEqual(Set(MenuBarStyle.allCases.map(\.rawValue)), ["compact", "stacked", "iconOnly"])
+
+        L10n.apply(.chinese)
+    }
+
+    func testMenuBarRateComponentsFitFixedColumns() {
+        func parts(_ bytesPerSecond: Double) -> [String] {
+            let result = MenuBarLabelRenderer.rateComponents(bytesPerSecond)
+            return [result.value, result.unit]
+        }
+        XCTAssertEqual(parts(0), ["0.00", "KB/s"])
+        XCTAssertEqual(parts(-50), ["0.00", "KB/s"])
+        XCTAssertEqual(parts(Double.nan), ["0.00", "KB/s"])
+        XCTAssertEqual(parts(512), ["0.50", "KB/s"])
+        XCTAssertEqual(parts(1024 * 4.73), ["4.73", "KB/s"])
+        XCTAssertEqual(parts(1024 * 43.9), ["43.9", "KB/s"])
+        XCTAssertEqual(parts(1024 * 171), ["171", "KB/s"])
+        // 1023.6 KB/s rounds to "1024" but still fits the four-character number column.
+        XCTAssertEqual(parts(1024 * 1023.6), ["1024", "KB/s"])
+        XCTAssertEqual(parts(12.8 * 1_048_576), ["12.8", "MB/s"])
+        XCTAssertEqual(parts(3.4 * 1_073_741_824), ["3.40", "GB/s"])
+        XCTAssertEqual(parts(9_999 * 1_073_741_824), ["9999", "GB/s"])
+
+        let samples: [Double] = [0, 12, 512, 1023, 1024, 5_300, 45_000, 130_000, 900_000, 1_500_000, 15_000_000, 250_000_000, 2_000_000_000, 80_000_000_000]
+        for sample in samples {
+            let result = MenuBarLabelRenderer.rateComponents(sample)
+            XCTAssertGreaterThanOrEqual(result.value.count, 3, "Too short for fixed columns: \(result)")
+            XCTAssertLessThanOrEqual(result.value.count, 4, "Too wide for fixed columns: \(result)")
+            XCTAssertTrue(["KB/s", "MB/s", "GB/s"].contains(result.unit))
+        }
+    }
+
+    func testMenuBarLabelRendererKeepsFixedWidthPerStyle() {
+        let samples: [(Double, Double)] = [
+            (0, 0),
+            (47, 120),
+            (999_000, 43_000),
+            (12_800_000, 3_400_000_000)
+        ]
+        for style in MenuBarStyle.allCases {
+            let reference = MenuBarLabelRenderer.image(download: samples[0].0, upload: samples[0].1, style: style)
+            XCTAssertGreaterThan(reference.size.width, 0)
+            XCTAssertGreaterThan(reference.size.height, 0)
+            for sample in samples.dropFirst() {
+                let image = MenuBarLabelRenderer.image(download: sample.0, upload: sample.1, style: style)
+                XCTAssertEqual(image.size, reference.size, "Width must stay fixed for \(style) at \(sample)")
+            }
+        }
+
+        // Relative footprints: compact is widest, stacked is narrow, icon-only is smallest.
+        XCTAssertGreaterThan(MenuBarLabelRenderer.compactSize.width, MenuBarLabelRenderer.stackedSize.width)
+        XCTAssertGreaterThan(MenuBarLabelRenderer.stackedSize.width, MenuBarLabelRenderer.iconSize.width)
+        XCTAssertEqual(MenuBarLabelRenderer.stackedSize.height, 22)
+        XCTAssertGreaterThan(MenuBarLabelRenderer.stackedSize.height, MenuBarLabelRenderer.compactSize.height)
+
+        // Compact and stacked stay monochrome templates.
+        XCTAssertTrue(MenuBarLabelRenderer.image(download: 5_000_000, upload: 1_000_000, style: .compact).isTemplate)
+        XCTAssertTrue(MenuBarLabelRenderer.image(download: 5_000_000, upload: 1_000_000, style: .stacked).isTemplate)
+        XCTAssertFalse(MenuBarLabelRenderer.usesColor(download: 5_000_000, upload: 1_000_000, style: .compact))
+        XCTAssertFalse(MenuBarLabelRenderer.usesColor(download: 5_000_000, upload: 1_000_000, style: .stacked))
+
+        // Icon only: template when idle, colored when either direction is active.
+        XCTAssertTrue(MenuBarLabelRenderer.image(download: 0, upload: 0, style: .iconOnly).isTemplate)
+        XCTAssertTrue(MenuBarLabelRenderer.image(download: 500, upload: 1023, style: .iconOnly).isTemplate)
+        XCTAssertFalse(MenuBarLabelRenderer.usesColor(download: 500, upload: 1023, style: .iconOnly))
+
+        XCTAssertEqual(MenuBarLabelRenderer.activityThreshold, 1024)
+        XCTAssertTrue(MenuBarLabelRenderer.isActive(1024))
+        XCTAssertFalse(MenuBarLabelRenderer.isActive(1023.9))
+        XCTAssertFalse(MenuBarLabelRenderer.isActive(Double.nan))
+
+        for sample in samples.dropFirst(2) {
+            XCTAssertTrue(MenuBarLabelRenderer.usesColor(download: sample.0, upload: sample.1, style: .iconOnly))
+        }
+        let activeDownloadOnly = MenuBarLabelRenderer.image(download: 2_000_000, upload: 0, style: .iconOnly)
+        XCTAssertFalse(activeDownloadOnly.isTemplate)
+        XCTAssertTrue(MenuBarLabelRenderer.usesColor(download: 2_000_000, upload: 0, style: .iconOnly))
+        let activeUploadOnly = MenuBarLabelRenderer.image(download: 0, upload: 2_000_000, style: .iconOnly)
+        XCTAssertFalse(activeUploadOnly.isTemplate)
+        XCTAssertTrue(MenuBarLabelRenderer.usesColor(download: 0, upload: 2_000_000, style: .iconOnly))
+    }
 }

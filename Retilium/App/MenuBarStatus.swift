@@ -51,16 +51,30 @@ final class MenuBarStatusModel {
         task?.cancel()
         task = nil
     }
+
+    /// Starts sampling when the menu bar item is visible and stops it when the user hides it.
+    func setMenuBarEnabled(_ enabled: Bool) {
+        if enabled {
+            start()
+        } else {
+            stop()
+        }
+    }
 }
 
-/// Compact title shown in the macOS menu bar: live download and upload rates.
+/// Fixed-size title shown in the macOS menu bar: live download and upload rates.
+/// Rendering as a pre-measured image keeps the status item width stable while numbers change.
 struct MenuBarLabel: View {
     let model: MenuBarStatusModel
 
     var body: some View {
-        Text("↓ \(ByteFormatter.rate(model.throughput.downloadBytesPerSecond))  ↑ \(ByteFormatter.rate(model.throughput.uploadBytesPerSecond))")
-            .font(.system(size: 11, weight: .medium, design: .monospaced))
-            .monospacedDigit()
+        let style = AppSettings.shared.menuBarStyle
+        let download = model.throughput.downloadBytesPerSecond
+        let upload = model.throughput.uploadBytesPerSecond
+        let colored = MenuBarLabelRenderer.usesColor(download: download, upload: upload, style: style)
+        Image(nsImage: MenuBarLabelRenderer.image(download: download, upload: upload, style: style))
+            .renderingMode(colored ? .original : .template)
+            .accessibilityLabel(Text("↓ \(ByteFormatter.rate(download))  ↑ \(ByteFormatter.rate(upload))"))
     }
 }
 

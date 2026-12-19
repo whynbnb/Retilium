@@ -49,7 +49,10 @@ struct RetiliumApp: App {
                 .environment(settings)
         }
 
-        MenuBarExtra {
+        MenuBarExtra(isInserted: Binding(
+            get: { settings.showsMenuBarItem },
+            set: { settings.showsMenuBarItem = $0 }
+        )) {
             MenuBarStatusView(model: menuStatus)
         } label: {
             MenuBarLabel(model: menuStatus)
@@ -64,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         AppSettings.applyAppearance(AppSettings.shared.theme)
         Task { @MainActor in
-            MenuBarStatusModel.shared.start()
+            MenuBarStatusModel.shared.setMenuBarEnabled(AppSettings.shared.showsMenuBarItem)
         }
     }
 
@@ -74,9 +77,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        // Keep running in the menu bar so live throughput stays visible and the main window
-        // can be reopened from the menu bar item. Quit is available from the item.
-        false
+        // With the menu bar item visible, keep running so the main window can be reopened from it.
+        // When the user hides the menu bar item, closing the last window quits Retilium instead of
+        // leaving an unreachable background process.
+        !AppSettings.shared.showsMenuBarItem
     }
 }
 

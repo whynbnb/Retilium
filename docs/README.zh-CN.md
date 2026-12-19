@@ -47,6 +47,7 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - **自定义名称与清除结果**：详情侧边栏标题旁的铅笔按钮可编辑设备显示名称；别名会持久化（`settings.lan.aliases`，按 MAC 或 IP 索引），在卡片、列表、概览、搜索与报告中优先于所有自动识别的名称，也可一键恢复默认名称。顶部的 **清除结果** 按钮会清空当前扫描结果与选中状态，但保留自定义名称、视图选项与“包含本机”偏好。
 - **服务指纹识别（按需）**：详情侧边栏可并行探测设备的全部开放端口（限制并发数，并跳过 SMB / NetBIOS / 打印等非文本端口），识别主动发送横幅的协议（SSH、FTP、SMTP、VNC 等）、Web 端口上的 HTTP 状态行 / `Server` 响应头 / HTML `<title>`；对于 TLS 端口会读取对端证书（主体 CN、签发者 CN、到期时间），不会因自签名证书而失败。证书会标记为有效、30 天内到期或已过期。指纹保存在设备条目上，下次局域网扫描时重置，并包含在 JSON 导出中。
 - **自动监测与本地通知**：筛选栏中的 **自动监测** 菜单可启用定时重新扫描（每 30 秒 / 每 1 分钟 / 每 5 分钟，`settings.lan.autoScan` / `settings.lan.autoScanInterval`），并可选择在新设备出现或开放端口变化时发送本地通知（`settings.lan.notifyChanges`）。通知权限只在启用监测时按需申请；正在扫描或本地网络权限被拒绝时会跳过该轮，应用启动后的第一次扫描不会触发变化通知。
+- **扫描快照与对比**：通过“导出”菜单可以把当前可见的扫描结果保存为快照（JSON 文件位于 `~/Library/Application Support/Retilium/Snapshots`，最多保留最新 20 个）。“对比历史快照…”会打开对比面板，按 MAC（无 MAC 时按 IP）比较任意两次快照：汇总卡片显示新增、消失、变化与未变化的设备数量；分区列出新增 / 消失的设备及其端口，以及每台设备的具体变化（名称、IP、厂商变化与新增 / 移除的端口）；同一面板中也可以删除已保存的快照。
 - **已知设备历史**：每次完成的扫描都会与本地历史记录（`settings.lan.history`，按 MAC 或 IP 索引）对比。卡片与列表会标记 **新设备** 以及缺席一次扫描后 **重新上线** 的设备；详情侧边栏新增首次 / 最近发现时间、累计发现次数与本次新增端口；同一子网内出现但本次未发现的历史设备会显示在紧凑的离线列表中，支持逐条移除或清空历史记录。
 - **导出**：顶部的 **导出** 菜单可将当前筛选后的设备列表（按 IP 排序）保存为 CSV 表格（UTF-8 BOM、RFC 4180 引号转义）或 JSON 快照，包含扫描与接口元数据以及每台设备的全部字段：自定义名称、MAC / 厂商、设备类型、型号识别、主机名 / DNS / mDNS / SMB 名称、延迟、开放端口、Bonjour 服务与 TXT 记录、IPv6 地址、发现方式与最近发现时间。
 - 支持搜索、仅看有开放端口的设备、按 IP / 名称 / 端口数 / 延迟排序。
@@ -159,7 +160,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **86 个测试**，全部通过，覆盖：
+当前共 **90 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
@@ -168,6 +169,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
 - 信息补全解析与辅助函数：真实抓取的 NBSTAT 应答样本（SMB 名称与工作组）、EUI-64 链路本地地址推导、IPv6 分类、按 EUI-64 / NDP MAC / 接口 / 主机名 AAAA 归属 IPv6、内置 Apple 型号标识表与 Bonjour TXT 提取。
 - **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
 - **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化；Wi-Fi 位置授权状态映射与本地网络 `PolicyDenied` 错误识别。
+- **扫描快照**：快照设备键与字段映射、差异对比（新增 / 消失 / 变化、重命名主机、新增 / 移除端口、同一 MAC 更换 IP、完全相同的快照）、JSON 存储往返、按最新 N 个文件裁剪、损坏文件容错，以及视图模型的保存 / 加载 / 删除持久化。
 - **快捷操作 / App Intents**：本地化的状态与扫描对话框文本（已连接 / 隐藏 SSID、错误、设备名截断、中英文）以及实时网络状态摘要。
 - **端口增强**：按 PID 分组与排序、组内排序，扫描差异对比（新增 / 关闭条目、同端口不同 PID 处理、排序），以及分组视图与新增标记在视图模型中的筛选联动。
 - **蓝牙增强**：自定义 BLE 名称覆盖广播名（包括未命名设备）、筛选匹配（未命名 / 可连接 / 厂商 / 服务 UUID）、别名持久化与清除，以及 RSSI 历史节流、无效值过滤与 60 样本上限。
@@ -238,6 +240,7 @@ Retilium/
 │   ├── DeviceHistory.swift        # 已知设备历史、变化标记、离线列表与持久化
 │   ├── LANChangeNotifier.swift    # 自动监测间隔、变化摘要与本地通知        # 已知设备历史、变化标记、离线列表与持久化
 │   ├── LANExporter.swift          # 局域网结果 CSV / JSON 导出文档
+│   ├── ScanSnapshotStore.swift    # 已保存的扫描快照（JSON 文件）与快照差异对比
 │   ├── LANScanner.swift           # 多通道编排、进度聚合、结果合并
 │   ├── ReverseDNSService.swift    # 并发 PTR 主机名解析（有界工作线程 + 超时）
 │   ├── NetBIOSService.swift       # UDP/137 NBSTAT 查询（SMB 名称与工作组）
@@ -272,6 +275,7 @@ Retilium/
 │   ├── WiFiView.swift
 │   ├── BluetoothView.swift
 │   ├── NetworkToolsView.swift
+│   ├── SnapshotCompareView.swift  # 两次快照对比面板
 │   ├── SystemInfoView.swift
 │   ├── SettingsView.swift         # 设置窗口（语言与外观）
 │   └── Components/                # 主题、卡片、按钮、信号仪表、雷达动画、RSSI 曲线
@@ -290,7 +294,8 @@ RetiliumTests/
 ├── WirelessAnalysisTests.swift    # 信道分析与漫游事件测试
 ├── BluetoothEnhancementTests.swift # BLE 别名、筛选与 RSSI 历史
 ├── PortEnhancementTests.swift     # 按进程分组与端口差异测试
-└── QuickActionsTests.swift        # App Intent 对话框文本与实时状态测试
+├── QuickActionsTests.swift        # App Intent 对话框文本与实时状态测试
+└── SnapshotTests.swift            # 快照存储、差异对比与视图模型持久化测试
 Scripts/
 ├── make_icon.swift                # 以 CoreGraphics 渲染 1024px 应用图标
 └── package_release.sh             # Release 构建、签名校验与 dist 打包

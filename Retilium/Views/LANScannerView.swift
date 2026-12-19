@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct LANScannerView: View {
     @Environment(LANScannerViewModel.self) private var model
     @State private var isInspectorPresented = false
+    @State private var showSnapshotCompare = false
     @AppStorage("settings.viewMode.lan") private var viewModeRaw = CollectionViewMode.card.rawValue
 
     private var viewModeBinding: Binding<CollectionViewMode> {
@@ -77,6 +78,10 @@ struct LANScannerView: View {
                 .help(isInspectorPresented ? L("隐藏设备详情侧边栏", "Hide the device details sidebar") : L("展开设备详情侧边栏", "Show the device details sidebar"))
                 .accessibilityLabel(L("设备详情", "Device Details"))
             }
+        }
+        .sheet(isPresented: $showSnapshotCompare) {
+            SnapshotCompareView()
+                .environment(model)
         }
     }
 
@@ -220,6 +225,19 @@ struct LANScannerView: View {
             } label: {
                 Label(LANExportFormat.json.title, systemImage: "curlybraces")
             }
+            Divider()
+            Button {
+                model.saveCurrentSnapshot()
+            } label: {
+                Label(L("保存当前快照", "Save Current Snapshot"), systemImage: "camera.aperture")
+            }
+            .disabled(model.lastScan == nil || model.devices.isEmpty)
+            Button {
+                showSnapshotCompare = true
+            } label: {
+                Label(L("对比历史快照…", "Compare Snapshots…"), systemImage: "rectangle.split.2x1")
+            }
+            .disabled(model.snapshots.isEmpty)
         } label: {
             Label(L("导出", "Export"), systemImage: "square.and.arrow.up")
                 .font(.system(size: 12.5, weight: .medium))
@@ -233,8 +251,8 @@ struct LANScannerView: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .disabled(model.filteredDevices.isEmpty)
-        .help(L("导出当前筛选后的设备列表（CSV / JSON）", "Export the currently filtered device list (CSV / JSON)"))
+        .disabled(model.filteredDevices.isEmpty && model.snapshots.isEmpty)
+        .help(L("导出当前筛选后的设备列表（CSV / JSON），或保存 / 对比扫描快照", "Export the currently filtered device list (CSV / JSON), or save / compare scan snapshots"))
     }
 
     private func exportLAN(_ format: LANExportFormat) {

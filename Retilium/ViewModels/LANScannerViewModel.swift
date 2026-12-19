@@ -130,6 +130,8 @@ final class LANScannerViewModel {
     var addedPortsByKey: [String: [Int]] = [:]
     /// Previously seen devices on the current subnet that were absent from the latest scan.
     var offlineDevices: [KnownDeviceRecord] = []
+    /// Saved scan snapshots (newest first), persisted as JSON files.
+    var snapshots: [ScanSnapshot] = []
     /// Inferred Local Network privacy status (macOS 15+). `unknown` means the system has not
     /// decided yet, e.g. the prompt is still showing.
     var localNetworkStatus: LocalNetworkAuthorization = .unknown
@@ -169,6 +171,12 @@ final class LANScannerViewModel {
     @ObservationIgnored private var historyRecords: [String: KnownDeviceRecord] = DeviceHistoryStore.load()
     @ObservationIgnored private var previousScanKeys: Set<String> = []
     @ObservationIgnored private var autoScanTask: Task<Void, Never>?
+    @ObservationIgnored private let snapshotDirectory: URL
+
+    init(snapshotDirectory: URL = ScanSnapshotStore.defaultDirectory()) {
+        self.snapshotDirectory = snapshotDirectory
+        self.snapshots = ScanSnapshotStore.load(from: snapshotDirectory)
+    }
     /// Persisted custom display names keyed by `DiscoveredDevice.aliasKey` (MAC or IP).
     @ObservationIgnored private var aliases: [String: String] = LANScannerViewModel.storedAliases()
 
@@ -607,6 +615,29 @@ final class LANScannerViewModel {
         }
         UserDefaults.standard.set(aliases, forKey: Self.aliasesKey)
         devices = visibleDevices(lastScan?.devices ?? devices)
+    }
+
+    // MARK: Scan snapshots
+
+    /// Saves the currently visible scan results as a snapshot for later comparison.
+    func saveCurrentSnapshot() {
+        guard let scan = lastScan, !devices.isEmpty else {
+            notifyAction(L("没有可保存的扫描结果", "No scan results to save"))
+            return
+        }
+        let snapshot = ScanSnapshotStore.makeSnapshot(devices: devices, interface: scan.interface)
+        do {
+            try ScanSnapshotStore.save(snapshot, to: snapshotDirectory)
+            snapshots = ScanSnapshotStore.load(from: snapshotDirectory)
+            notifyAction(L("已保存扫描快照 · \(snapshot.devices.count) 台设备", "Saved scan snapshot · \(snapshot.devices.count) devices"))
+        } catch {
+            notifyAction(L("保存快照失败：\(error.localizedDescription)", "Failed to save snapshot: \(error.localizedDescription)"))
+        }
+    }
+
+    func deleteSnapshot(_ id: UUID) {
+        ScanSnapshotStore.delete(id: id, from: snapshotDirectory)
+        snapshots = ScanSnapshotStore.load(from: snapshotDirectory)
     }
 
     // MARK: Quick actions

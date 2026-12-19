@@ -23,7 +23,7 @@ Retilium is a native, Apple Silicon-only macOS network toolkit for inspecting lo
 - **Precise details** — latency breakdown (ICMP/TCP), IP/MAC classification, OUI, IPv6 link-local/global addresses, DNS/mDNS/SMB names, SMB domain, device model (Apple identifiers mapped offline), editable custom names (remembered) and Clear Results; port socket state, bind scope, address family, file descriptors, parent process, start time and bundle ID; Wi-Fi center frequency, AP vendor, country code, beacon interval and adapter TX power; BLE average/min/max RSSI, advertisement rate/interval, service data and manufacturer payload; and on-demand service fingerprints (SSH/FTP/SMTP/VNC banners, HTTP status/Server/title, TLS certificate subject/issuer/expiry with expiry warnings).
 - **Watch mode** — optionally rescans the LAN every 30 seconds, 1 minute or 5 minutes and sends a local notification when devices appear or new ports open (permission is requested only when watch mode is enabled).
 - **Device history** — remembers previously seen LAN devices and marks new devices, returning devices, newly opened ports and known devices missing from the current scan; history is stored locally and can be pruned or cleared.
-- **Export** — save the currently filtered LAN device list as a CSV spreadsheet (UTF-8 BOM, RFC 4180 quoting) or a structured JSON snapshot.
+- **Export & snapshots** — save the currently filtered LAN device list as a CSV spreadsheet (UTF-8 BOM, RFC 4180 quoting) or a structured JSON snapshot; also save the current scan as a snapshot (latest 20 kept in Application Support) and compare any two snapshots in a sheet showing added, removed and changed devices, renamed/re-addressed hosts and added/removed ports.
 - **Local ports** — TCP listeners and bound UDP sockets via `lsof`, with process name/icon, PID, user and addresses; optional one-shot admin scan for system daemons, a grouped-by-process view, and a before/after diff that highlights newly opened and closed ports on each refresh.
 - **Card / list views** — LAN, Local Ports, Wi-Fi and Bluetooth each switch between card and list layouts, and each screen remembers its own choice.
 - **Wi-Fi** — Live RSSI, noise, SNR, channel, band, width, PHY mode, link rate, RSSI history, nearby network scan with band filters, channel-occupancy analysis with per-band recommendations and a BSSID-roaming history.
@@ -51,7 +51,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData build
 ```
 
-Run the test suite (86 tests):
+Run the test suite (90 tests):
 
 ```bash
 xcodebuild -project Retilium.xcodeproj -scheme Retilium \

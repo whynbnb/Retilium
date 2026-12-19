@@ -45,6 +45,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - **Device cards:** inferred device kind (router, computer, phone, tablet, printer, TV, speaker, NAS, smart-home, unknown), name, IP, vendor/MAC, latency, open ports, Bonjour services and discovery methods. Local entries add a “This Mac” badge and their interface name (`en0`, `en1`, …) next to the IP.
 - **Quick actions & Wake on LAN:** right-click a card or list row (or use the Quick Actions card in the inspector) to copy the IP, MAC or a plain-text device summary, open a detected web interface (`http`/`https` on common ports) or file share (`smb://` / `afp://`), copy an `ssh` command, or send a Wake-on-LAN magic packet (UDP port 9; limited broadcast, directed subnet broadcast and the device's unicast address). Wake-on-LAN is offered for non-local devices with a valid MAC and needs no extra privileges.
 - **Custom names & Clear Results:** the pencil button in the inspector header edits a device's display name; aliases are persisted (`settings.lan.aliases`, keyed by MAC or IP), override every discovered name on cards, lists, dashboard, search and reports, and can be reset to the default name. The **Clear Results** button in the header drops the current scan results and selection while keeping custom names, view options and the “Include This Mac” preference.
+- **Snapshots & comparison:** the Export menu can save the currently visible scan as a snapshot (JSON files under `~/Library/Application Support/Retilium/Snapshots`, newest 20 kept). **Compare Snapshots…** opens a sheet where any two saved snapshots are compared by MAC (or IP when no MAC is known): summary tiles count added, removed, changed and unchanged devices; sections list added/removed devices with ports plus per-device changes (name, IP and vendor changes, added and removed ports); saved snapshots can be deleted from the same sheet.
 - **Known-device history:** every finished scan is compared against a local history (`settings.lan.history`, keyed by MAC or IP). Cards and rows tag **New** devices and devices that are **Back** after missing a scan; the inspector adds first/last seen, cumulative sightings and newly opened ports; devices known on the same subnet but absent from the current scan appear in a compact offline list with per-device removal and a Clear History action.
 - **Service fingerprinting (on demand):** the inspector can probe every open port of a device in parallel (bounded concurrency, skipping non-text ports such as SMB/NetBIOS/printing). It reports server-speaks-first banners (SSH, FTP, SMTP, VNC, …), HTTP status line / `Server` header / HTML `<title>` on web ports, and for TLS ports reads the peer certificate (subject CN, issuer CN, expiry date) without rejecting self-signed certificates; certificate rows are tagged valid, expiring within 30 days or expired. Fingerprints are stored on the device, reset on the next LAN scan and included in JSON exports.
 - **Watch mode & notifications:** the **Watch** menu in the filter bar enables periodic rescans (every 30 seconds, 1 minute or 5 minutes, `settings.lan.autoScan` / `settings.lan.autoScanInterval`) and optional local notifications for newly appeared devices or newly opened ports (`settings.lan.notifyChanges`). Notification permission is requested lazily when watch mode is enabled; ticks are skipped while a scan is running or Local Network access is denied, and the first scan after launch never fires a change notification.
@@ -159,7 +160,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **86 tests**, all passing:
+There are currently **90 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
@@ -168,6 +169,7 @@ There are currently **86 tests**, all passing:
 - Enrichment parsers and helpers: captured NBSTAT response fixtures (SMB name and workgroup), EUI-64 link-local derivation, IPv6 classification, IPv6 attribution by EUI-64 / NDP MAC / interface / hostname AAAA, and the bundled Apple model identifier table with Bonjour TXT extraction.
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
 - **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme; WiFi authorization-status mapping and Local Network `PolicyDenied` error classification.
+- **Snapshots:** snapshot device keys and payload mapping, diffing (added/removed/changed, renamed hosts, added/removed ports, MAC moving to a new IP, identical snapshots), JSON store round-trip, retention pruning to the newest N files, corrupt-file tolerance, and view-model save/load/delete persistence.
 - **Quick actions / App Intents:** localized status and scan dialog formatting (connected/hidden SSID, errors, device-name truncation, English/Chinese) and a live network-status summary.
 - **Port enhancements:** grouping by PID with ordering and in-group sorting, scan diffing (added/closed entries, same-port/different-PID handling, ordering) and view-model visibility filters for grouped entries and change markers.
 - **Bluetooth enhancements:** custom BLE names overriding broadcast names (including unnamed devices), filter matching (unnamed, connectable, vendor, service UUID), alias persistence/clearing, and RSSI history throttling, sentinel rejection and 60-sample cap.
@@ -238,6 +240,7 @@ Retilium/
 │   ├── DeviceHistory.swift        # Known-device history, change markers, offline list and persistence
 │   ├── LANChangeNotifier.swift    # Watch-mode intervals, change summaries and local notifications
 │   ├── LANExporter.swift          # CSV / JSON export documents for LAN results
+│   ├── ScanSnapshotStore.swift    # Saved LAN scan snapshots (JSON files) + snapshot diffing
 │   ├── LANScanner.swift           # Multi-channel orchestration, progress, merging
 │   ├── ReverseDNSService.swift    # Concurrent PTR hostname lookups (bounded worker pool + deadline)
 │   ├── NetBIOSService.swift       # UDP/137 NBSTAT queries for SMB name & workgroup
@@ -272,6 +275,7 @@ Retilium/
 │   ├── WiFiView.swift
 │   ├── BluetoothView.swift
 │   ├── NetworkToolsView.swift
+│   ├── SnapshotCompareView.swift  # Sheet for comparing two saved snapshots
 │   ├── SystemInfoView.swift
 │   ├── SettingsView.swift         # Settings window (language + appearance)
 │   └── Components/                # Theme, cards, buttons, signal gauges, radar, sparkline
@@ -290,7 +294,8 @@ RetiliumTests/
 ├── WirelessAnalysisTests.swift    # Channel analysis + roaming event tests
 ├── BluetoothEnhancementTests.swift # BLE aliases, filters, RSSI history
 ├── PortEnhancementTests.swift     # Process grouping + port diff tests
-└── QuickActionsTests.swift        # App Intent dialog formatting + live status
+├── QuickActionsTests.swift        # App Intent dialog formatting + live status
+└── SnapshotTests.swift            # Snapshot store + diff + view-model persistence
 Scripts/
 ├── make_icon.swift                # CoreGraphics-rendered 1024px app icon
 └── package_release.sh             # Release build, signature check and dist packaging

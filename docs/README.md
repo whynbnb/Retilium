@@ -46,6 +46,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - **Quick actions & Wake on LAN:** right-click a card or list row (or use the Quick Actions card in the inspector) to copy the IP, MAC or a plain-text device summary, open a detected web interface (`http`/`https` on common ports) or file share (`smb://` / `afp://`), copy an `ssh` command, or send a Wake-on-LAN magic packet (UDP port 9; limited broadcast, directed subnet broadcast and the device's unicast address). Wake-on-LAN is offered for non-local devices with a valid MAC and needs no extra privileges.
 - **Custom names & Clear Results:** the pencil button in the inspector header edits a device's display name; aliases are persisted (`settings.lan.aliases`, keyed by MAC or IP), override every discovered name on cards, lists, dashboard, search and reports, and can be reset to the default name. The **Clear Results** button in the header drops the current scan results and selection while keeping custom names, view options and the “Include This Mac” preference.
 - **Known-device history:** every finished scan is compared against a local history (`settings.lan.history`, keyed by MAC or IP). Cards and rows tag **New** devices and devices that are **Back** after missing a scan; the inspector adds first/last seen, cumulative sightings and newly opened ports; devices known on the same subnet but absent from the current scan appear in a compact offline list with per-device removal and a Clear History action.
+- **Service fingerprinting (on demand):** the inspector can probe every open port of a device in parallel (bounded concurrency, skipping non-text ports such as SMB/NetBIOS/printing). It reports server-speaks-first banners (SSH, FTP, SMTP, VNC, …), HTTP status line / `Server` header / HTML `<title>` on web ports, and for TLS ports reads the peer certificate (subject CN, issuer CN, expiry date) without rejecting self-signed certificates; certificate rows are tagged valid, expiring within 30 days or expired. Fingerprints are stored on the device, reset on the next LAN scan and included in JSON exports.
 - **Watch mode & notifications:** the **Watch** menu in the filter bar enables periodic rescans (every 30 seconds, 1 minute or 5 minutes, `settings.lan.autoScan` / `settings.lan.autoScanInterval`) and optional local notifications for newly appeared devices or newly opened ports (`settings.lan.notifyChanges`). Notification permission is requested lazily when watch mode is enabled; ticks are skipped while a scan is running or Local Network access is denied, and the first scan after launch never fires a change notification.
 - **Export:** the header **Export** menu saves the currently filtered device list (sorted by IP) as a CSV spreadsheet (UTF-8 BOM, RFC 4180 quoting) or a JSON snapshot containing scan/interface metadata and every device field: custom name, MAC/vendor, kind, identification, host/DNS/mDNS/SMB names, latencies, open ports, Bonjour services with TXT records, IPv6 addresses, discovery methods and last-seen timestamps.
 - Search, “only with open ports” filter, and sorting by IP, name, port count or latency.
@@ -141,7 +142,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **65 tests**, all passing:
+There are currently **71 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
@@ -150,6 +151,7 @@ There are currently **65 tests**, all passing:
 - Enrichment parsers and helpers: captured NBSTAT response fixtures (SMB name and workgroup), EUI-64 link-local derivation, IPv6 classification, IPv6 attribution by EUI-64 / NDP MAC / interface / hostname AAAA, and the bundled Apple model identifier table with Bonjour TXT extraction.
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
 - **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme; WiFi authorization-status mapping and Local Network `PolicyDenied` error classification.
+- **Service fingerprints:** HTTP status/Server/title parsing with entity decoding, passive banner sanitization (SSH/FTP/VNC, binary rejection), summary and TLS expiry-day math, and live loopback HTTP and passive-banner probes.
 - **Network tools:** host/server validation, ping statistics parsing (success, duplicates, total loss), ping/traceroute arguments, DNS arguments and answer deduplication, subnet calculations (`/0`, `/24`, `/31`, `/32`, dotted masks and invalid input) and a live loopback TCP probe.
 - **Watch mode:** interval mapping/persistence, change-summary filtering (appeared devices, new ports on previously seen devices, local Mac ignored, no baseline → no alerts) and watch settings persistence with injectable notification authorization.
 - **Device history:** new/returning/known classification, added-port detection, subnet-scoped offline list, history-size cap, forgetting records and `UserDefaults` round-trip.
@@ -221,6 +223,7 @@ Retilium/
 │   ├── DeviceActions.swift        # Device quick-action links + Wake-on-LAN magic packet sender
 │   ├── NetworkThroughput.swift    # getifaddrs interface counters + live throughput monitor
 │   ├── NetworkToolsService.swift  # Ping/traceroute/DNS parsers, TCP port probe, subnet calculator
+│   ├── ServiceFingerprintService.swift # Banner/HTTP/TLS certificate fingerprinting for open ports
 │   ├── LocalPortService.swift     # lsof parsing (user / admin)
 │   ├── WiFiService.swift          # CoreWLAN wrapper
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE scanner (lazy central, live authorization sync)
@@ -256,7 +259,8 @@ Retilium/
 RetiliumTests/
 ├── RetiliumCoreTests.swift        # Parsers, models, report generation
 ├── RetiliumIntegrationTests.swift # Live socket/system probes + merge logic
-└── NetworkToolsTests.swift        # Tool parsers, subnet calculator, live TCP probe
+├── NetworkToolsTests.swift        # Tool parsers, subnet calculator, live TCP probe
+└── ServiceFingerprintTests.swift  # Fingerprint parsers + live HTTP/banner probes
 Scripts/
 ├── make_icon.swift                # CoreGraphics-rendered 1024px app icon
 └── package_release.sh             # Release build, signature check and dist packaging

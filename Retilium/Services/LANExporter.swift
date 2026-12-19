@@ -40,6 +40,16 @@ struct LANExportDocument: Codable, Sendable {
         let txt: [String: String]
     }
 
+    struct FingerprintInfo: Codable, Sendable {
+        let port: Int
+        let banner: String?
+        let server: String?
+        let title: String?
+        let tls_subject: String?
+        let tls_issuer: String?
+        let tls_not_after: Date?
+    }
+
     struct DeviceInfo: Codable, Sendable {
         let name: String
         let custom_name: String?
@@ -63,6 +73,7 @@ struct LANExportDocument: Codable, Sendable {
         let ipv6_global: [String]
         let open_ports: [PortInfo]
         let bonjour_services: [ServiceInfo]
+        let fingerprints: [FingerprintInfo]?
         let discovery_methods: [String]
         let last_seen: Date
     }
@@ -117,6 +128,12 @@ enum LANExporter {
                 },
                 bonjour_services: device.bonjourServices.map {
                     LANExportDocument.ServiceInfo(name: $0.name, type: $0.type, port: $0.port, hostname: $0.hostname, txt: $0.txt)
+                },
+                fingerprints: device.fingerprints.isEmpty ? nil : device.fingerprints.map {
+                    LANExportDocument.FingerprintInfo(
+                        port: $0.port, banner: $0.banner, server: $0.server, title: $0.title,
+                        tls_subject: $0.tlsSubject, tls_issuer: $0.tlsIssuer, tls_not_after: $0.tlsNotAfter
+                    )
                 },
                 discovery_methods: DiscoveryMethod.allCases.filter { device.discoveryMethods.contains($0) }.map(\.rawValue),
                 last_seen: device.lastSeen

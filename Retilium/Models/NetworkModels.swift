@@ -342,6 +342,8 @@ struct DiscoveredDevice: Identifiable, Hashable, Sendable {
     var ipv6Global: [String] = []
     /// User-assigned display name (persisted alias); overrides all discovered names.
     var customName: String? = nil
+    /// On-demand service fingerprints (banners, HTTP titles, TLS certificate info) by port.
+    var fingerprints: [ServiceFingerprint] = []
 
     /// Localized "Ethernet (en0)" label for local entries.
     var localInterfaceLabel: String? {

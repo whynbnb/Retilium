@@ -151,10 +151,18 @@ final class LANScannerViewModel {
     var detailResultCount = 0
     var detailScannedPortCount = 0
 
+    // On-demand service fingerprint scan for the selected device
+    var fingerprintIsScanning = false
+    var fingerprintMessage = ""
+    var fingerprintDeviceIP: String?
+    var fingerprintError: String?
+
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var cancellation: ScanCancellation?
     @ObservationIgnored private var detailTask: Task<Void, Never>?
     @ObservationIgnored private var detailCancellation: ScanCancellation?
+    @ObservationIgnored private var fingerprintTask: Task<Void, Never>?
+    @ObservationIgnored private var fingerprintCancellation: ScanCancellation?
     @ObservationIgnored private var localNetworkMonitor: LocalNetworkMonitor?
     @ObservationIgnored private var rescanAfterLocalNetworkGrant = false
     @ObservationIgnored private var actionNoticeTask: Task<Void, Never>?
@@ -643,6 +651,7 @@ final class LANScannerViewModel {
         detailScannedPortCount = 0
         detailDeviceIP = nil
         detailPreset = .common
+        resetFingerprintState()
     }
 
     func startDetailScan() {
@@ -724,6 +733,78 @@ final class LANScannerViewModel {
             )
         }
         devices = visibleDevices(full)
+    }
+
+    // MARK: Service fingerprints
+
+    private func resetFingerprintState() {
+        fingerprintCancellation?.cancel()
+        fingerprintCancellation = nil
+        fingerprintTask?.cancel()
+        fingerprintTask = nil
+        fingerprintIsScanning = false
+        fingerprintMessage = ""
+        fingerprintDeviceIP = nil
+        fingerprintError = nil
+    }
+
+    /// Probes every open port of the selected device for banners, HTTP responses and TLS
+    /// certificate details. Results are stored on the device (`fingerprints`).
+    func startFingerprintScan() {
+        guard let device = selectedDevice else { return }
+        let ports = device.sortedPorts.map(\.port)
+        guard !ports.isEmpty else {
+            fingerprintDeviceIP = device.ip
+            fingerprintError = L("没有可供识别的开放端口，请先完成端口扫描。", "No open ports to fingerprint. Run a port scan first.")
+            return
+        }
+        resetFingerprintState()
+        fingerprintIsScanning = true
+        fingerprintDeviceIP = device.ip
+        fingerprintMessage = L("正在识别 \(ports.count) 个开放端口的服务指纹…", "Fingerprinting \(ports.count) open ports…")
+        let ip = device.ip
+        let token = ScanCancellation()
+        fingerprintCancellation = token
+        fingerprintTask = Task { [weak self] in
+            let results = await ServiceFingerprintService.scan(ip: ip, ports: ports)
+            guard !Task.isCancelled, let self, self.fingerprintCancellation === token else { return }
+            self.finishFingerprintScan(ip: ip, results: results)
+        }
+    }
+
+    private func finishFingerprintScan(ip: String, results: [ServiceFingerprint]) {
+        fingerprintCancellation = nil
+        fingerprintTask = nil
+        fingerprintIsScanning = false
+        var full = lastScan?.devices ?? devices
+        guard let index = full.firstIndex(where: { $0.ip == ip }) else { return }
+        full[index].fingerprints = results
+        if let scan = lastScan {
+            lastScan = LANScanResult(
+                devices: full, duration: scan.duration, totalHosts: scan.totalHosts,
+                arpDeviceCount: scan.arpDeviceCount, bonjourRecordCount: scan.bonjourRecordCount,
+                scannedAt: scan.scannedAt, interface: scan.interface
+            )
+        }
+        devices = visibleDevices(full)
+        if results.isEmpty {
+            fingerprintMessage = ""
+            fingerprintError = L("未能获取到可识别的服务指纹：部分协议不会主动发送横幅，或端口需要认证后才响应。", "No recognizable fingerprints were returned: some protocols send no banner, or the port responds only after authentication.")
+        } else {
+            fingerprintError = nil
+            fingerprintMessage = L("识别完成 · 获取 \(results.count) 个服务指纹", "Complete · \(results.count) fingerprints gathered")
+        }
+    }
+
+    func cancelFingerprintScan() {
+        fingerprintCancellation?.cancel()
+        fingerprintCancellation = nil
+        fingerprintTask?.cancel()
+        fingerprintTask = nil
+        if fingerprintIsScanning {
+            fingerprintIsScanning = false
+            fingerprintMessage = L("已取消服务指纹识别", "Fingerprint scan cancelled")
+        }
     }
 
     func cancelDetailScan() {

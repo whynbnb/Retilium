@@ -45,6 +45,7 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - **设备卡片**：自动推断设备类型（路由器、电脑、手机、平板、打印机、电视、音箱、NAS、智能家居），显示名称、IP、厂商/MAC、延迟、开放端口、Bonjour 服务与发现方式；本机条目额外显示“本机”标记与接口名（`en0`、`en1` 等）。
 - **快捷操作与网络唤醒**：在设备卡片 / 列表行右键（或使用详情侧边栏的“快捷操作”卡片）可以复制 IP、MAC 或纯文本设备摘要，打开检测到的 Web 界面（常见端口上的 `http` / `https`）或文件共享（`smb://` / `afp://`），复制 `ssh` 命令，或向设备 MAC 发送 Wake-on-LAN 魔术包（UDP 9 端口，同时发往受限广播、子网定向广播与设备单播地址）。网络唤醒仅对拥有有效 MAC 的非本机设备提供，不需要额外权限。
 - **自定义名称与清除结果**：详情侧边栏标题旁的铅笔按钮可编辑设备显示名称；别名会持久化（`settings.lan.aliases`，按 MAC 或 IP 索引），在卡片、列表、概览、搜索与报告中优先于所有自动识别的名称，也可一键恢复默认名称。顶部的 **清除结果** 按钮会清空当前扫描结果与选中状态，但保留自定义名称、视图选项与“包含本机”偏好。
+- **服务指纹识别（按需）**：详情侧边栏可并行探测设备的全部开放端口（限制并发数，并跳过 SMB / NetBIOS / 打印等非文本端口），识别主动发送横幅的协议（SSH、FTP、SMTP、VNC 等）、Web 端口上的 HTTP 状态行 / `Server` 响应头 / HTML `<title>`；对于 TLS 端口会读取对端证书（主体 CN、签发者 CN、到期时间），不会因自签名证书而失败。证书会标记为有效、30 天内到期或已过期。指纹保存在设备条目上，下次局域网扫描时重置，并包含在 JSON 导出中。
 - **自动监测与本地通知**：筛选栏中的 **自动监测** 菜单可启用定时重新扫描（每 30 秒 / 每 1 分钟 / 每 5 分钟，`settings.lan.autoScan` / `settings.lan.autoScanInterval`），并可选择在新设备出现或开放端口变化时发送本地通知（`settings.lan.notifyChanges`）。通知权限只在启用监测时按需申请；正在扫描或本地网络权限被拒绝时会跳过该轮，应用启动后的第一次扫描不会触发变化通知。
 - **已知设备历史**：每次完成的扫描都会与本地历史记录（`settings.lan.history`，按 MAC 或 IP 索引）对比。卡片与列表会标记 **新设备** 以及缺席一次扫描后 **重新上线** 的设备；详情侧边栏新增首次 / 最近发现时间、累计发现次数与本次新增端口；同一子网内出现但本次未发现的历史设备会显示在紧凑的离线列表中，支持逐条移除或清空历史记录。
 - **导出**：顶部的 **导出** 菜单可将当前筛选后的设备列表（按 IP 排序）保存为 CSV 表格（UTF-8 BOM、RFC 4180 引号转义）或 JSON 快照，包含扫描与接口元数据以及每台设备的全部字段：自定义名称、MAC / 厂商、设备类型、型号识别、主机名 / DNS / mDNS / SMB 名称、延迟、开放端口、Bonjour 服务与 TXT 记录、IPv6 地址、发现方式与最近发现时间。
@@ -141,7 +142,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **65 个测试**，全部通过，覆盖：
+当前共 **71 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
@@ -150,6 +151,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
 - 信息补全解析与辅助函数：真实抓取的 NBSTAT 应答样本（SMB 名称与工作组）、EUI-64 链路本地地址推导、IPv6 分类、按 EUI-64 / NDP MAC / 接口 / 主机名 AAAA 归属 IPv6、内置 Apple 型号标识表与 Bonjour TXT 提取。
 - **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
 - **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化；Wi-Fi 位置授权状态映射与本地网络 `PolicyDenied` 错误识别。
+- **服务指纹**：HTTP 状态行 / Server / 标题解析与实体解码、被动横幅清洗（SSH / FTP / VNC、拒绝二进制握手）、摘要与 TLS 到期天数计算，以及本机回环 HTTP 与被动横幅实时探测。
 - **网络工具**：主机 / 服务器校验、Ping 统计解析（成功、重复包、全部丢包）、Ping / 路由追踪参数、DNS 参数与应答去重、子网计算（`/0`、`/24`、`/31`、`/32`、点分掩码与非法输入）以及本机回环 TCP 实时探测。
 - **自动监测**：扫描间隔映射与持久化、变化摘要过滤（新出现设备、已有设备的新端口、忽略本机条目、无基线不提醒）以及带可注入通知授权请求的监测设置持久化。
 - **设备历史**：新设备 / 重新上线 / 已知设备判定、新增端口检测、按子网限定的离线列表、历史上限裁剪、移除记录与 `UserDefaults` 往返持久化。
@@ -221,7 +223,7 @@ Retilium/
 │   ├── DeviceActions.swift        # 设备快捷操作链接与 Wake-on-LAN 魔术包发送
 │   ├── NetworkThroughput.swift    # getifaddrs 网卡计数与实时流量监控
 │   ├── NetworkToolsService.swift  # Ping / 路由追踪 / DNS 解析、TCP 端口探测与子网计算
-│   ├── NetworkToolsService.swift  # Ping / 路由追踪 / DNS 解析、TCP 端口探测与子网计算
+│   ├── ServiceFingerprintService.swift # 开放端口横幅 / HTTP / TLS 证书指纹识别
 │   ├── LocalPortService.swift     # lsof 解析（普通 / 管理员）
 │   ├── WiFiService.swift          # CoreWLAN 封装
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE 实时扫描（惰性初始化、权限状态实时同步）
@@ -257,7 +259,8 @@ Retilium/
 RetiliumTests/
 ├── RetiliumCoreTests.swift        # 解析、模型、报告等单元测试
 ├── RetiliumIntegrationTests.swift # 真实套接字/系统探测 + 合并逻辑测试
-└── NetworkToolsTests.swift        # 工具解析器、子网计算、实时 TCP 探测
+├── NetworkToolsTests.swift        # 工具解析器、子网计算、实时 TCP 探测
+└── ServiceFingerprintTests.swift  # 指纹解析器 + 实时 HTTP / 横幅探测
 Scripts/
 ├── make_icon.swift                # 以 CoreGraphics 渲染 1024px 应用图标
 └── package_release.sh             # Release 构建、签名校验与 dist 打包

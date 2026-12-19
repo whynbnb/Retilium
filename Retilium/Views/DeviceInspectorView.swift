@@ -52,6 +52,7 @@ private struct DeviceInspectorContent: View {
                     bonjourSection
                 }
                 openPortsSection
+                fingerprintsSection
                 DevicePortScanSection(device: device)
             }
             .padding(.horizontal, 16)
@@ -461,6 +462,145 @@ private struct DeviceInspectorContent: View {
                     }
                 }
             }
+        }
+    }
+
+    // MARK: Service fingerprints
+
+    private var fingerprintsSection: some View {
+        let isScanningThisDevice = model.fingerprintIsScanning && model.fingerprintDeviceIP == device.ip
+        return InspectorCard(
+            title: L("服务指纹", "Service Fingerprints"),
+            symbol: "touchid",
+            tint: Theme.accent,
+            trailing: device.fingerprints.isEmpty ? nil : "\(device.fingerprints.count)"
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L("读取开放端口的协议横幅、HTTP 响应与 TLS 证书信息，用于识别运行的服务并检查证书有效期。", "Read protocol banners, HTTP responses and TLS certificate details on open ports to identify services and check certificate expiry."))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if isScanningThisDevice {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(model.fingerprintMessage.isEmpty ? L("正在识别服务指纹…", "Fingerprinting services…") : model.fingerprintMessage)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                        Spacer(minLength: 0)
+                        Button {
+                            model.cancelFingerprintScan()
+                        } label: {
+                            Text(L("取消", "Cancel")).font(.system(size: 11.5, weight: .semibold))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.rose)
+                    }
+                } else {
+                    Button {
+                        model.startFingerprintScan()
+                    } label: {
+                        Label(
+                            device.fingerprints.isEmpty ? L("识别服务指纹", "Identify Services") : L("重新识别", "Re-identify"),
+                            systemImage: "touchid"
+                        )
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SecondaryButtonStyle(tint: Theme.accent))
+                    .disabled(device.openPorts.isEmpty)
+                    if device.openPorts.isEmpty {
+                        Text(L("请先在下方执行端口扫描，发现开放端口后再识别服务。", "Run the port scan below first; services can be identified once open ports are found."))
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                if let error = model.fingerprintError, model.fingerprintDeviceIP == device.ip, !isScanningThisDevice {
+                    HStack(alignment: .top, spacing: 6) {
+                        Image(systemName: "info.circle.fill").font(.system(size: 11)).foregroundStyle(Theme.amber)
+                        Text(error)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                if !device.fingerprints.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(device.fingerprints) { fingerprint in
+                            fingerprintRow(fingerprint)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func fingerprintRow(_ fingerprint: ServiceFingerprint) -> some View {
+        let serviceName = device.openPorts.first(where: { $0.port == fingerprint.port })?.displayService
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Text(verbatim: ":\(fingerprint.port)")
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Theme.accent)
+                if let serviceName, !serviceName.isEmpty {
+                    Text(serviceName)
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if fingerprint.isTLS {
+                    TagView(text: "TLS", color: Theme.blue, icon: "lock.fill")
+                }
+                if let days = fingerprint.daysUntilExpiry() {
+                    if days < 0 {
+                        TagView(text: L("证书已过期", "Expired"), color: Theme.rose, icon: "exclamationmark.triangle.fill")
+                    } else if days <= 30 {
+                        TagView(text: L("剩余 \(days) 天", "\(days) d left"), color: Theme.amber, icon: "clock")
+                    } else {
+                        TagView(text: L("证书有效", "Valid"), color: Theme.green, icon: "checkmark.shield")
+                    }
+                }
+            }
+            if let banner = fingerprint.banner, !banner.isEmpty {
+                Text(banner)
+                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let title = fingerprint.title, !title.isEmpty {
+                fingerprintDetail(label: L("页面标题", "Page Title"), value: title)
+            }
+            if let server = fingerprint.server, !server.isEmpty {
+                fingerprintDetail(label: "Server", value: server)
+            }
+            if let subject = fingerprint.tlsSubject, !subject.isEmpty {
+                fingerprintDetail(label: L("证书主体", "Certificate Subject"), value: subject)
+            }
+            if let issuer = fingerprint.tlsIssuer, !issuer.isEmpty {
+                fingerprintDetail(label: L("签发者", "Certificate Issuer"), value: issuer)
+            }
+            if let expiry = fingerprint.tlsNotAfter {
+                fingerprintDetail(label: L("证书到期", "Certificate Expiry"), value: TimestampFormatter.dateTime(expiry))
+            }
+        }
+        .padding(9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(0.035)))
+    }
+
+    private func fingerprintDetail(label: String, value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(label)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 84, alignment: .leading)
+            Text(value)
+                .font(.system(size: 11.5, weight: .medium))
+                .textSelection(.enabled)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

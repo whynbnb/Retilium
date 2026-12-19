@@ -29,7 +29,7 @@ struct LocalPortsView: View {
             .frame(maxWidth: 1360, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .inspectorSidebar(isPresented: isInspectorPresented) {
+        .inspectorSidebar(isPresented: isInspectorPresented, onDismiss: closeInspector) {
             PortInspectorView()
                 .environment(model)
         }

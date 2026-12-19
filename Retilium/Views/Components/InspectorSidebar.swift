@@ -8,11 +8,15 @@ extension View {
     func inspectorSidebar<Inspector: View>(
         isPresented: Bool,
         width: CGFloat = 396,
+        onDismiss: @escaping () -> Void,
         @ViewBuilder inspector: () -> Inspector
     ) -> some View {
         ZStack(alignment: .trailing) {
             self
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                // Clicking blank space outside the floating sidebar dismisses it. Child
+                // buttons, rows and cards keep precedence, so selecting another item still works.
+                .dismissOnTap(enabled: isPresented, action: onDismiss)
 
             if isPresented {
                 inspector()
@@ -39,6 +43,18 @@ extension View {
                 .help(isPresented ? L("隐藏详情侧边栏", "Hide the details sidebar") : L("展开详情侧边栏", "Show the details sidebar"))
                 .accessibilityLabel(L("详情", "Details"))
             }
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func dismissOnTap(enabled: Bool, action: @escaping () -> Void) -> some View {
+        if enabled {
+            contentShape(Rectangle())
+                .onTapGesture(perform: action)
+        } else {
+            self
         }
     }
 }

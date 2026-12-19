@@ -9,55 +9,40 @@ struct LANScannerView: View {
 
     var body: some View {
         @Bindable var model = model
-        ZStack(alignment: .trailing) {
-            // The main column keeps its full width at all times; the inspector floats above
-            // its trailing edge instead of resizing the grid or the operation panel.
-            VStack(spacing: 0) {
-                // Fixed operation panel: title, interface/profile controls + inline summary, search/filter.
-                VStack(alignment: .leading, spacing: 12) {
-                    header
-                    topControls
-                    filterBar
+        VStack(spacing: 0) {
+            // Fixed operation panel: title, interface/profile controls + inline summary, search/filter.
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                topControls
+                filterBar
+            }
+            .padding(.horizontal, 28)
+            .padding(.top, 20)
+            .padding(.bottom, 12)
+
+            Divider().opacity(0.6)
+
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let error = model.errorMessage {
+                        ErrorBanner(message: error, tint: Theme.amber)
+                    }
+                    if model.isScanning, !model.devices.isEmpty, model.selectedInterface?.isSupported == true {
+                        rescanProgress
+                    }
+                    content
                 }
                 .padding(.horizontal, 28)
-                .padding(.top, 20)
-                .padding(.bottom, 12)
-
-                Divider().opacity(0.6)
-
-                ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        if let error = model.errorMessage {
-                            ErrorBanner(message: error, tint: Theme.amber)
-                        }
-                        if model.isScanning, !model.devices.isEmpty, model.selectedInterface?.isSupported == true {
-                            rescanProgress
-                        }
-                        content
-                    }
-                    .padding(.horizontal, 28)
-                    .padding(.top, 14)
-                    .padding(.bottom, 32)
-                    .frame(maxWidth: 1360, alignment: .leading)
-                }
-                .defaultScrollAnchor(.top)
+                .padding(.top, 14)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 1360, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-
-            if isInspectorPresented {
-                DeviceInspectorView()
-                    .environment(model)
-                    .padding(.vertical, 8)
-                    .padding(.trailing, 8)
-                    .frame(width: inspectorWidth)
-                    .frame(maxHeight: .infinity)
-                    .compositingGroup()
-                    .transition(.move(edge: .trailing))
-                    .zIndex(1)
-            }
+            .defaultScrollAnchor(.top)
         }
-        .clipped()
-        .pinnedToAvailableSize()
+        .inspectorSidebar(isPresented: isInspectorPresented, width: inspectorWidth, onDismiss: closeInspector) {
+            DeviceInspectorView()
+                .environment(model)
+        }
         .task {
             await model.onAppear()
         }

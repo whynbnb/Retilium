@@ -68,7 +68,7 @@ struct WiFiView: View {
             }
             .defaultScrollAnchor(.top)
         }
-        .inspectorSidebar(isPresented: isInspectorPresented) {
+        .inspectorSidebar(isPresented: isInspectorPresented, onDismiss: closeInspector) {
             WiFiInspectorView(network: selectedNearby)
         }
         .detailsSidebarToolbar(isPresented: isInspectorPresented) {

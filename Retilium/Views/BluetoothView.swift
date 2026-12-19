@@ -84,7 +84,7 @@ struct BluetoothView: View {
             }
             .defaultScrollAnchor(.top)
         }
-        .inspectorSidebar(isPresented: isInspectorPresented) {
+        .inspectorSidebar(isPresented: isInspectorPresented, onDismiss: closeInspector) {
             BluetoothInspectorView(device: selectedDevice)
         }
         .detailsSidebarToolbar(isPresented: isInspectorPresented) {

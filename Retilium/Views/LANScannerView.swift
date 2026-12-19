@@ -2,15 +2,10 @@ import SwiftUI
 
 struct LANScannerView: View {
     @Environment(LANScannerViewModel.self) private var model
+    @State private var isInspectorPresented = false
 
-    private var inspectorPresented: Binding<Bool> {
-        Binding(
-            get: { model.selectedDeviceID != nil },
-            set: { newValue in
-                if !newValue { model.selectDevice(nil) }
-            }
-        )
-    }
+    /// Width of the overlay device-details sidebar. Fixed so opening it never reflows the grid.
+    private let inspectorWidth: CGFloat = 392
 
     var body: some View {
         @Bindable var model = model
@@ -27,32 +22,68 @@ struct LANScannerView: View {
 
             Divider().opacity(0.6)
 
-            ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 14) {
-                    if let error = model.errorMessage {
-                        ErrorBanner(message: error, tint: Theme.amber)
+            // The content area keeps its full width at all times; the inspector floats over
+            // its trailing edge instead of resizing the grid or the operation panel.
+            ZStack(alignment: .trailing) {
+                ScrollView(.vertical) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        if let error = model.errorMessage {
+                            ErrorBanner(message: error, tint: Theme.amber)
+                        }
+                        if model.isScanning, !model.devices.isEmpty, model.selectedInterface?.isSupported == true {
+                            rescanProgress
+                        }
+                        content
                     }
-                    if model.isScanning, !model.devices.isEmpty, model.selectedInterface?.isSupported == true {
-                        rescanProgress
-                    }
-                    content
+                    .padding(.horizontal, 28)
+                    .padding(.top, 14)
+                    .padding(.bottom, 32)
+                    .frame(maxWidth: 1360, alignment: .leading)
                 }
-                .padding(.horizontal, 28)
-                .padding(.top, 14)
-                .padding(.bottom, 32)
-                .frame(maxWidth: 1360, alignment: .leading)
+                .defaultScrollAnchor(.top)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+                if isInspectorPresented {
+                    DeviceInspectorView(onClose: closeInspector)
+                        .environment(model)
+                        .frame(width: inspectorWidth)
+                        .frame(maxHeight: .infinity)
+                        .compositingGroup()
+                        .transition(.move(edge: .trailing))
+                        .zIndex(1)
+                }
             }
+            .clipped()
         }
         .pinnedToAvailableSize()
-        .defaultScrollAnchor(.top)
-        .inspector(isPresented: inspectorPresented) {
-            DeviceInspectorView()
-                .environment(model)
-                .inspectorColumnWidth(min: 340, ideal: 392, max: 480)
-        }
         .task {
             await model.onAppear()
         }
+        .onChange(of: model.selectedDeviceID) { _, newValue in
+            updateInspector(presented: newValue != nil)
+        }
+    }
+
+    // MARK: Inspector sidebar
+
+    private func updateInspector(presented: Bool) {
+        guard presented != isInspectorPresented else { return }
+        withAnimation(.easeOut(duration: 0.16)) {
+            isInspectorPresented = presented
+        }
+    }
+
+    private func toggleInspector() {
+        if isInspectorPresented {
+            closeInspector()
+        } else {
+            updateInspector(presented: true)
+        }
+    }
+
+    private func closeInspector() {
+        updateInspector(presented: false)
+        model.selectDevice(nil)
     }
 
     // MARK: Header
@@ -85,6 +116,14 @@ struct LANScannerView: View {
                     .disabled(model.selectedInterface?.isSupported != true)
                     .keyboardShortcut("r", modifiers: [.command])
                     .help(model.isScanning ? L("取消当前扫描", "Cancel the current scan") : L("重新扫描所选子网（⌘R）", "Rescan the selected subnet (⌘R)"))
+
+                    Button {
+                        toggleInspector()
+                    } label: {
+                        Label(L("设备详情", "Device Details"), systemImage: "sidebar.right")
+                    }
+                    .buttonStyle(SecondaryButtonStyle(tint: isInspectorPresented ? Theme.accent : .primary))
+                    .help(isInspectorPresented ? L("隐藏设备详情侧边栏", "Hide the device details sidebar") : L("展开设备详情侧边栏", "Show the device details sidebar"))
                 }
         }
     }

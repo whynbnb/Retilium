@@ -1,20 +1,80 @@
 import SwiftUI
+import AppKit
 
 struct DeviceInspectorView: View {
     @Environment(LANScannerViewModel.self) private var model
+    var onClose: () -> Void = {}
 
     var body: some View {
-        if let device = model.selectedDevice {
-            DeviceInspectorContent(device: device)
-        } else {
-            EmptyView()
+        VStack(spacing: 0) {
+            sidebarHeader
+            Divider().opacity(0.6)
+            if let device = model.selectedDevice {
+                DeviceInspectorContent(device: device)
+                    .id(device.ip)
+            } else {
+                emptyState
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color(nsColor: .controlBackgroundColor))
+        .overlay(alignment: .leading) {
+            Rectangle()
+                .fill(Color.primary.opacity(0.10))
+                .frame(width: 1)
+        }
+    }
+
+    private var sidebarHeader: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "sidebar.right")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+            Text(L("设备详情", "Device Details"))
+                .font(.system(size: 13.5, weight: .semibold))
+            Spacer(minLength: 8)
+            if let device = model.selectedDevice {
+                Text(device.ip)
+                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+            }
+            .buttonStyle(PlainIconButtonStyle(tint: .secondary, size: 28))
+            .help(L("隐藏设备详情侧边栏", "Hide the device details sidebar"))
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 10) {
+            Spacer()
+            ZStack {
+                Circle().fill(Theme.accent.opacity(0.10)).frame(width: 54, height: 54)
+                Image(systemName: "sidebar.right")
+                    .font(.system(size: 21, weight: .medium))
+                    .foregroundStyle(Theme.accent)
+            }
+            Text(L("选择一台设备", "Select a Device"))
+                .font(.system(size: 14, weight: .semibold))
+            Text(L("点击设备卡片，在这里查看详细信息、开放端口与深度扫描。", "Click a device card to inspect its details, open ports and deep port scan here."))
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer()
+        }
+        .padding(.horizontal, 30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
 private struct DeviceInspectorContent: View {
     let device: DiscoveredDevice
-    @Environment(LANScannerViewModel.self) private var model
 
     private var tint: Color {
         switch device.kind {
@@ -79,14 +139,7 @@ private struct DeviceInspectorContent: View {
                 .buttonStyle(.plain)
                 .help(L("复制 IP 地址", "Copy IP address"))
             }
-            Spacer(minLength: 6)
-            Button {
-                model.selectDevice(nil)
-            } label: {
-                Image(systemName: "xmark")
-            }
-            .buttonStyle(PlainIconButtonStyle(tint: .secondary, size: 28))
-            .help(L("关闭设备详情", "Close device details"))
+            Spacer(minLength: 0)
         }
     }
 

@@ -14,9 +14,13 @@ extension View {
         ZStack(alignment: .trailing) {
             self
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                // Clicking blank space outside the floating sidebar dismisses it. Child
-                // buttons, rows and cards keep precedence, so selecting another item still works.
-                .dismissOnTap(enabled: isPresented, action: onDismiss)
+                // Keep the tap catcher structurally stable so toggling the sidebar never
+                // swaps the main content's view identity (which caused a brief dim/fade).
+                // It only acts while the sidebar is open; child controls keep precedence.
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    if isPresented { onDismiss() }
+                }
 
             if isPresented {
                 inspector()
@@ -24,7 +28,6 @@ extension View {
                     .padding(.trailing, 8)
                     .frame(width: width)
                     .frame(maxHeight: .infinity)
-                    .compositingGroup()
                     .transition(.move(edge: .trailing))
                     .zIndex(1)
             }
@@ -43,18 +46,6 @@ extension View {
                 .help(isPresented ? L("隐藏详情侧边栏", "Hide the details sidebar") : L("展开详情侧边栏", "Show the details sidebar"))
                 .accessibilityLabel(L("详情", "Details"))
             }
-        }
-    }
-}
-
-private extension View {
-    @ViewBuilder
-    func dismissOnTap(enabled: Bool, action: @escaping () -> Void) -> some View {
-        if enabled {
-            contentShape(Rectangle())
-                .onTapGesture(perform: action)
-        } else {
-            self
         }
     }
 }

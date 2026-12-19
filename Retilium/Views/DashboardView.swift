@@ -9,6 +9,7 @@ struct DashboardView: View {
     @Environment(LocalPortsViewModel.self) private var ports
     @Environment(WiFiViewModel.self) private var wifi
     @Environment(BluetoothScanner.self) private var bluetooth
+    @Environment(NetworkThroughputMonitor.self) private var throughput
 
     var body: some View {
         VStack(spacing: 0) {
@@ -56,6 +57,19 @@ struct DashboardView: View {
                 }
             }
         }
+        .task {
+            // First reading establishes the baseline; subsequent readings once per second
+            // produce live download/upload rates.
+            await throughput.sample()
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .seconds(1))
+                } catch {
+                    break
+                }
+                await throughput.sample()
+            }
+        }
     }
 
     private var statGrid: some View {
@@ -77,9 +91,15 @@ private struct DashboardHeroCard: View {
     @Binding var selection: AppSection?
     @Environment(SystemInfoViewModel.self) private var system
     @Environment(WiFiViewModel.self) private var wifi
+    @Environment(NetworkThroughputMonitor.self) private var throughput
     @Environment(\.colorScheme) private var colorScheme
 
     private var hero: HeroPalette { HeroPalette(isDark: colorScheme == .dark) }
+    private var uploadTint: Color {
+        colorScheme == .dark
+            ? Color(red: 0.50, green: 0.68, blue: 0.98)
+            : Color(red: 0.20, green: 0.42, blue: 0.74)
+    }
 
     private var network: NetworkSnapshot? { system.network }
     private var primary: NetworkInterfaceInfo? { network?.primaryInterface }
@@ -106,6 +126,20 @@ private struct DashboardHeroCard: View {
                                 .foregroundStyle(hero.secondaryText)
                         }
                         Spacer(minLength: 8)
+                        HStack(spacing: 7) {
+                            throughputPill(
+                                symbol: "arrow.down",
+                                label: L("下行", "Down"),
+                                value: ByteFormatter.rate(throughput.downloadBytesPerSecond),
+                                tint: hero.accent
+                            )
+                            throughputPill(
+                                symbol: "arrow.up",
+                                label: L("上行", "Up"),
+                                value: ByteFormatter.rate(throughput.uploadBytesPerSecond),
+                                tint: uploadTint
+                            )
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 3) {
@@ -159,9 +193,59 @@ private struct DashboardHeroCard: View {
                         heroMetric(symbol: "wifi", label: "Wi-Fi", value: wifi.current?.ssid ?? (wifi.current?.isPowerOn == false ? L("已关闭", "Off") : (wifi.isConnected ? L("已连接", "Connected") : "—")))
                     }
                     .padding(.top, 2)
+
+                    if throughput.history.count >= 2 {
+                        HStack(spacing: 10) {
+                            Text(L("实时流量 · 最近 40 秒", "Live throughput · last 40 s"))
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(hero.tertiaryText)
+                                .fixedSize()
+                            ThroughputSparkline(
+                                samples: throughput.history,
+                                downloadColor: hero.accent,
+                                uploadColor: uploadTint,
+                                gridColor: hero.divider
+                            )
+                            .frame(height: 26)
+                            .frame(maxWidth: .infinity)
+                            legendDot(L("下载", "Download"), color: hero.accent)
+                            legendDot(L("上传", "Upload"), color: uploadTint)
+                        }
+                    }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func throughputPill(symbol: String, label: String, value: String, tint: Color) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol)
+                .font(.system(size: 9.5, weight: .bold))
+                .foregroundStyle(tint)
+            Text(label)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(hero.tertiaryText)
+            Text(value)
+                .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(hero.primaryText)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(hero.insetFill))
+        .overlay(Capsule().strokeBorder(hero.insetStroke, lineWidth: 0.8))
+        .fixedSize()
+    }
+
+    private func legendDot(_ label: String, color: Color) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(label)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(hero.tertiaryText)
+        }
+        .fixedSize()
     }
 
     private var statusTitle: String {
@@ -191,6 +275,55 @@ private struct DashboardHeroCard: View {
             .fill(hero.divider)
             .frame(width: 1, height: 32)
             .padding(.horizontal, 14)
+    }
+}
+
+/// Minimal dual-series sparkline used for the live throughput strip in the overview hero.
+private struct ThroughputSparkline: View {
+    let samples: [ThroughputSample]
+    let downloadColor: Color
+    let uploadColor: Color
+    let gridColor: Color
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = max(proxy.size.width, 1)
+            let height = max(proxy.size.height, 1)
+            let maximum = max(
+                samples.map { max($0.downloadBytesPerSecond, $0.uploadBytesPerSecond) }.max() ?? 0,
+                1
+            )
+            ZStack {
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: height - 0.5))
+                    path.addLine(to: CGPoint(x: width, y: height - 0.5))
+                }
+                .stroke(gridColor, lineWidth: 0.8)
+                line(values: samples.map(\.downloadBytesPerSecond), maximum: maximum, width: width, height: height)
+                    .stroke(downloadColor, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                line(values: samples.map(\.uploadBytesPerSecond), maximum: maximum, width: width, height: height)
+                    .stroke(uploadColor, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func line(values: [Double], maximum: Double, width: CGFloat, height: CGFloat) -> Path {
+        var path = Path()
+        guard values.count >= 2 else { return path }
+        let step = width / CGFloat(values.count - 1)
+        let inset: CGFloat = 2
+        for (index, value) in values.enumerated() {
+            let x = CGFloat(index) * step
+            let normalized = min(max(value / maximum, 0), 1)
+            let y = (height - inset) - CGFloat(normalized) * (height - inset * 2)
+            if index == 0 {
+                path.move(to: CGPoint(x: x, y: y))
+            } else {
+                path.addLine(to: CGPoint(x: x, y: y))
+            }
+        }
+        return path
     }
 }
 

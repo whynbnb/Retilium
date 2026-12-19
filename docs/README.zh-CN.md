@@ -26,6 +26,7 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - 本机 IP 大号展示，一键复制；默认网关、DNS、子网、Wi-Fi 状态实时呈现。
 - 四张状态卡片：Wi-Fi 信号（含实时趋势）、局域网设备、本机端口占用、低功耗蓝牙设备。
 - Apple Silicon 系统摘要条：机型、芯片、CPU / GPU 核心、内存、存储与运行时间。
+- **实时流量**：概览顶部区域每秒采样一次非回环网卡的字节计数（`getifaddrs` / `AF_LINK`），显示当前下行 / 上行速率与最近 40 秒的双线趋势图。不需要额外权限，自动排除回环接口，并正确处理 32 位计数器回绕与网卡重置。
 - **Quick Look 网络诊断报告**：生成自包含 HTML 报告（内联样式、无外部资源），通过系统 Quick Look 面板直接预览（`⇧⌘P`）；报告包含网络、设备、端口、Wi-Fi、BLE、硬件与软件信息。
 
 ### 2. 局域网扫描（核心功能）
@@ -129,7 +130,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **50 个测试**，全部通过，覆盖：
+当前共 **52 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
@@ -138,6 +139,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
 - 信息补全解析与辅助函数：真实抓取的 NBSTAT 应答样本（SMB 名称与工作组）、EUI-64 链路本地地址推导、IPv6 分类、按 EUI-64 / NDP MAC / 接口 / 主机名 AAAA 归属 IPv6、内置 Apple 型号标识表与 Bonjour TXT 提取。
 - **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
 - **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化；Wi-Fi 位置授权状态映射与本地网络 `PolicyDenied` 错误识别。
+- **实时流量**：32 位计数器回绕 / 重置处理、多网卡速率聚合，以及 `NetworkThroughputMonitor` 的基线建立、历史长度上限与暂停后重新取基线行为；字节速率格式化。
 - **设备快捷操作**：Wake-on-LAN 魔术包构造与 MAC 规范化（冒号、短横线、点分与纯十六进制；拒绝组播与全零地址）、广播目标选择、Web / 文件共享地址选择与摘要生成。
 
 ---
@@ -199,6 +201,7 @@ Retilium/
 │   ├── IPv6Discovery.swift        # ICMPv6 探测、NDP 缓存读取、AAAA 解析与 IPv6 归属
 │   ├── DeviceIdentification.swift # Apple 型号标识 → 市场名称、Bonjour TXT 型号提示
 │   ├── DeviceActions.swift        # 设备快捷操作链接与 Wake-on-LAN 魔术包发送
+│   ├── NetworkThroughput.swift    # getifaddrs 网卡计数与实时流量监控
 │   ├── LocalPortService.swift     # lsof 解析（普通 / 管理员）
 │   ├── WiFiService.swift          # CoreWLAN 封装
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE 实时扫描（惰性初始化、权限状态实时同步）

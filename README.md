@@ -14,7 +14,7 @@ Retilium is a native, Apple Silicon-only macOS network toolkit for inspecting lo
 
 ## Highlights
 
-- **Dashboard** — Local IP, gateway, DNS, subnet, Wi-Fi state, LAN devices, listening ports, BLE devices and Apple Silicon specs at a glance.
+- **Dashboard** — Local IP, gateway, DNS, subnet, Wi-Fi state, live download/upload throughput with a 40-second trend sparkline, LAN devices, listening ports, BLE devices and Apple Silicon specs at a glance.
 - **Quick Look report** — Generates a self-contained HTML diagnostics report and previews it with the system Quick Look panel (`⇧⌘P`).
 - **LAN scanner** — ARP priming, kernel neighbour table, ICMP/ICMPv6 sweeps, non-blocking TCP probes, Bonjour/mDNS, reverse DNS, NetBIOS/SMB names and device-model identification in parallel; typically finishes a `/24` scan in about 4–5 seconds. An **Include This Mac** checkbox (on by default, remembered) shows or hides this Mac's own addresses on the subnet, badged “This Mac” with their interface.
 - **Device actions** — right-click any device (or open its inspector) to copy its IP, MAC or a plain-text summary, open a detected web interface or file share, copy an `ssh` command, or send a **Wake-on-LAN** magic packet to its MAC address.
@@ -45,7 +45,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData build
 ```
 
-Run the test suite (50 tests):
+Run the test suite (52 tests):
 
 ```bash
 xcodebuild -project Retilium.xcodeproj -scheme Retilium \

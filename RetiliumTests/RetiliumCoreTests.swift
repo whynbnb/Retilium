@@ -407,6 +407,77 @@ final class LocalizationAndSettingsTests: XCTestCase {
         XCTAssertTrue(summary.contains("22, 445"))
     }
 
+    func testNetworkThroughputDeltaAndRates() {
+        XCTAssertEqual(NetworkThroughput.counterDelta(previous: 100, current: 350), 250)
+        XCTAssertEqual(NetworkThroughput.counterDelta(previous: 100, current: 100), 0)
+        // 32-bit counter wrap: modulus - 10 → 20 crosses zero by 30 bytes.
+        XCTAssertEqual(NetworkThroughput.counterDelta(previous: NetworkThroughput.counterModulus - 10, current: 20), 30)
+        // Counter reset (large backwards jump) is treated as zero rather than a huge burst.
+        XCTAssertEqual(NetworkThroughput.counterDelta(previous: 1_000_000, current: 5), 0)
+
+        let before: [String: InterfaceByteCounters] = [
+            "en0": .init(received: 1_000, sent: 500),
+            "en1": .init(received: 200, sent: 100)
+        ]
+        let after: [String: InterfaceByteCounters] = [
+            "en0": .init(received: 3_000, sent: 1_500),
+            "en1": .init(received: 600, sent: 100),
+            "utun9": .init(received: 9_999, sent: 9_999)
+        ]
+        let rates = NetworkThroughput.rates(previous: before, current: after, elapsed: 2)
+        XCTAssertEqual(rates.download, 1_200, accuracy: 0.001) // (2000 + 400) / 2
+        XCTAssertEqual(rates.upload, 500, accuracy: 0.001) // (1000 + 0) / 2
+        XCTAssertEqual(NetworkThroughput.rates(previous: before, current: after, elapsed: 0).download, 0)
+
+        // Live read should not fail and should return finite aggregate counters.
+        let aggregate = NetworkThroughput.readAggregateCounters()
+        XCTAssertGreaterThan(aggregate.received, 0)
+
+        XCTAssertEqual(ByteFormatter.rate(0), "0 B/s")
+        XCTAssertEqual(ByteFormatter.rate(512), "512 B/s")
+        XCTAssertEqual(ByteFormatter.rate(1024), "1.00 KB/s")
+        XCTAssertEqual(ByteFormatter.rate(12.4 * 1024), "12.4 KB/s")
+        XCTAssertEqual(ByteFormatter.rate(125 * 1024), "125 KB/s")
+        XCTAssertEqual(ByteFormatter.rate(1.25 * 1024 * 1024), "1.25 MB/s")
+    }
+
+    @MainActor
+    func testThroughputMonitorEstablishesBaselineAndKeepsHistory() {
+        let monitor = NetworkThroughputMonitor(maxSamples: 3)
+        let start = Date(timeIntervalSince1970: 1_000)
+        var rx: UInt64 = 1_000
+        var tx: UInt64 = 500
+
+        monitor.record(counters: ["en0": .init(received: rx, sent: tx)], at: start)
+        XCTAssertFalse(monitor.hasSample)
+        XCTAssertTrue(monitor.history.isEmpty)
+
+        for step in 1...5 {
+            rx += 2_048
+            tx += 1_024
+            monitor.record(
+                counters: ["en0": .init(received: rx, sent: tx)],
+                at: start.addingTimeInterval(Double(step))
+            )
+        }
+        XCTAssertTrue(monitor.hasSample)
+        XCTAssertEqual(monitor.downloadBytesPerSecond, 2_048, accuracy: 0.001)
+        XCTAssertEqual(monitor.uploadBytesPerSecond, 1_024, accuracy: 0.001)
+        XCTAssertEqual(monitor.history.count, 3)
+
+        // A long pause re-baselines instead of reporting an averaged burst.
+        monitor.record(
+            counters: ["en0": .init(received: rx + 100_000, sent: tx + 100_000)],
+            at: start.addingTimeInterval(20)
+        )
+        XCTAssertEqual(monitor.history.count, 3)
+        XCTAssertEqual(monitor.downloadBytesPerSecond, 2_048, accuracy: 0.001)
+
+        monitor.reset()
+        XCTAssertFalse(monitor.hasSample)
+        XCTAssertTrue(monitor.history.isEmpty)
+    }
+
     func testSettingsPersistLanguageAndTheme() {
         let suiteName = "RetiliumTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

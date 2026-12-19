@@ -11,6 +11,7 @@
 		140173FC1A81C8AF2108DFC3 /* CoreBluetooth.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A63E3D8ED422F5C690F24F6B /* CoreBluetooth.framework */; };
 		145FF07BFC5ECE961ACAD503 /* SignalViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B45010A198DA6A833A008A9B /* SignalViews.swift */; };
 		19535D77A867342D1C3B7860 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13592E299BDD548C9DD40135 /* AppSettings.swift */; };
+		1AC75FF5032EABF68485799E /* NetworkThroughput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53D8A7FDDEB6E2458B5BA942 /* NetworkThroughput.swift */; };
 		1DE24FDB05974EAFF7618F95 /* LocalNetworkPermission.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE149CAED0E2B73303E1D42 /* LocalNetworkPermission.swift */; };
 		202C4AFCED58481F2F624CAB /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7CB47F294FA3DDEDF4D916E /* Localization.swift */; };
 		2549AE878C88407C93F27B05 /* QuickLook.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B72C1D5A3F9C0FCEC1D32BED /* QuickLook.framework */; };
@@ -106,6 +107,7 @@
 		4DF0E2C1039EBE9652259DD7 /* ProcessRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessRunner.swift; sourceTree = "<group>"; };
 		4EF57A98839534EE4823F73A /* ReportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportBuilder.swift; sourceTree = "<group>"; };
 		527F342F71414F68844B3798 /* IPv6Discovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPv6Discovery.swift; sourceTree = "<group>"; };
+		53D8A7FDDEB6E2458B5BA942 /* NetworkThroughput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkThroughput.swift; sourceTree = "<group>"; };
 		604934D8E41DAA6AAB53D7E7 /* WiFiViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiViewModel.swift; sourceTree = "<group>"; };
 		629D7272C4D5BDCC371E5C9C /* WiFiView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiView.swift; sourceTree = "<group>"; };
 		647AE7DC79AAD5C639D7813E /* SystemModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemModels.swift; sourceTree = "<group>"; };
@@ -240,6 +242,7 @@
 				9376CF6061FE408FF333EE44 /* LocalPortService.swift */,
 				261C5BFA3856A1CD3A6C908F /* NetBIOSService.swift */,
 				CC8E4BEDFB7EA7064F05F195 /* NetworkInfoService.swift */,
+				53D8A7FDDEB6E2458B5BA942 /* NetworkThroughput.swift */,
 				9C6F1D85F23180AD48BFE317 /* OUIStore.swift */,
 				A5F63771BDF69285C7E0BBA2 /* PortScanner.swift */,
 				4DF0E2C1039EBE9652259DD7 /* ProcessRunner.swift */,
@@ -438,6 +441,7 @@
 				30E75334AD58706B73233C56 /* NetBIOSService.swift in Sources */,
 				8E159D72EE51830D67FE6CF6 /* NetworkInfoService.swift in Sources */,
 				CE9ABC50671786E31813BC43 /* NetworkModels.swift in Sources */,
+				1AC75FF5032EABF68485799E /* NetworkThroughput.swift in Sources */,
 				9BE3A69C8A86C2984D064DA1 /* OUIStore.swift in Sources */,
 				3A669931C54ADF4F4F46CF42 /* PortInspectorView.swift in Sources */,
 				D24FEC6D3C2B449E535DF58A /* PortModels.swift in Sources */,

@@ -11,6 +11,7 @@ struct RootView: View {
     @State private var portsModel = LocalPortsViewModel()
     @State private var wifiModel = WiFiViewModel()
     @State private var bluetoothModel = BluetoothScanner()
+    @State private var throughput = NetworkThroughputMonitor()
     @State private var reportURL: URL?
     @State private var reportError: String?
 
@@ -40,6 +41,7 @@ struct RootView: View {
         .environment(portsModel)
         .environment(wifiModel)
         .environment(bluetoothModel)
+        .environment(throughput)
         // Rebuild the view tree (not the models) when the UI language changes so every
         // `L(...)` call re-evaluates with the new language.
         .id(settings.language)

@@ -76,6 +76,22 @@ enum ByteFormatter {
         formatter.isAdaptive = true
         return formatter.string(fromByteCount: bytes)
     }
+
+    /// Compact binary throughput label such as `0 B/s`, `480 B/s`, `12.4 KB/s` or `1.25 MB/s`.
+    static func rate(_ bytesPerSecond: Double) -> String {
+        let value = max(0, bytesPerSecond.isFinite ? bytesPerSecond : 0)
+        let units = ["B/s", "KB/s", "MB/s", "GB/s"]
+        var scaled = value
+        var unitIndex = 0
+        while scaled >= 1024, unitIndex < units.count - 1 {
+            scaled /= 1024
+            unitIndex += 1
+        }
+        if unitIndex == 0 { return "\(Int(scaled.rounded())) B/s" }
+        if scaled >= 100 { return String(format: "%.0f %@", scaled, units[unitIndex]) }
+        if scaled >= 10 { return String(format: "%.1f %@", scaled, units[unitIndex]) }
+        return String(format: "%.2f %@", scaled, units[unitIndex])
+    }
 }
 
 enum DurationFormatter {

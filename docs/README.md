@@ -26,6 +26,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - Large local IP address with one-click copy; gateway, DNS, subnet and Wi-Fi state at a glance.
 - Four status cards: Wi-Fi signal with live sparkline, LAN devices, local port ownership and BLE devices.
 - Apple Silicon summary strip: model, chip, CPU/GPU cores, memory, storage and uptime.
+- **Live throughput:** the overview hero samples non-loopback interface byte counters (`getifaddrs` / `AF_LINK`) once per second and shows current download and upload rates plus a rolling 40-second dual sparkline. It needs no extra permissions, excludes loopback interfaces, and handles 32-bit counter wraps and interface resets.
 - **Quick Look diagnostics report:** builds a self-contained HTML report (inline CSS, no external assets) and opens it in the system Quick Look panel (`⇧⌘P`). The report covers network, devices, ports, Wi-Fi, BLE, hardware and software.
 
 ### 2. LAN Scanner (core feature)
@@ -129,7 +130,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **50 tests**, all passing:
+There are currently **52 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
@@ -138,6 +139,7 @@ There are currently **50 tests**, all passing:
 - Enrichment parsers and helpers: captured NBSTAT response fixtures (SMB name and workgroup), EUI-64 link-local derivation, IPv6 classification, IPv6 attribution by EUI-64 / NDP MAC / interface / hostname AAAA, and the bundled Apple model identifier table with Bonjour TXT extraction.
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
 - **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme; WiFi authorization-status mapping and Local Network `PolicyDenied` error classification.
+- **Throughput:** 32-bit counter wrap/reset handling, multi-interface rate aggregation and `NetworkThroughputMonitor` baseline, history-limit and pause re-baselining behaviour; byte-rate formatting.
 - **Device actions:** Wake-on-LAN magic-packet construction and MAC normalization (colon, dash, dotted and bare hex; rejecting multicast/all-zero addresses), broadcast target selection, web/file-share URL selection and summary generation.
 
 ---
@@ -199,6 +201,7 @@ Retilium/
 │   ├── IPv6Discovery.swift        # ICMPv6 probe, NDP cache read, AAAA lookup, IPv6 attribution
 │   ├── DeviceIdentification.swift # Apple model identifier → marketing name, Bonjour TXT model hints
 │   ├── DeviceActions.swift        # Device quick-action links + Wake-on-LAN magic packet sender
+│   ├── NetworkThroughput.swift    # getifaddrs interface counters + live throughput monitor
 │   ├── LocalPortService.swift     # lsof parsing (user / admin)
 │   ├── WiFiService.swift          # CoreWLAN wrapper
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE scanner (lazy central, live authorization sync)

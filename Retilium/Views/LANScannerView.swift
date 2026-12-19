@@ -4,27 +4,27 @@ struct LANScannerView: View {
     @Environment(LANScannerViewModel.self) private var model
     @State private var isInspectorPresented = false
 
-    /// Width of the overlay device-details sidebar. Fixed so opening it never reflows the grid.
-    private let inspectorWidth: CGFloat = 392
+    /// Outer width of the floating device-details sidebar (including its 8 pt outer margin).
+    private let inspectorWidth: CGFloat = 396
 
     var body: some View {
         @Bindable var model = model
-        VStack(spacing: 0) {
-            // Fixed operation panel: title, interface/profile controls + inline summary, search/filter.
-            VStack(alignment: .leading, spacing: 12) {
-                header
-                topControls
-                filterBar
-            }
-            .padding(.horizontal, 28)
-            .padding(.top, 20)
-            .padding(.bottom, 12)
-
-            Divider().opacity(0.6)
-
-            // The content area keeps its full width at all times; the inspector floats over
+        ZStack(alignment: .trailing) {
+            // The main column keeps its full width at all times; the inspector floats above
             // its trailing edge instead of resizing the grid or the operation panel.
-            ZStack(alignment: .trailing) {
+            VStack(spacing: 0) {
+                // Fixed operation panel: title, interface/profile controls + inline summary, search/filter.
+                VStack(alignment: .leading, spacing: 12) {
+                    header
+                    topControls
+                    filterBar
+                }
+                .padding(.horizontal, 28)
+                .padding(.top, 20)
+                .padding(.bottom, 12)
+
+                Divider().opacity(0.6)
+
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 14) {
                         if let error = model.errorMessage {
@@ -41,26 +41,39 @@ struct LANScannerView: View {
                     .frame(maxWidth: 1360, alignment: .leading)
                 }
                 .defaultScrollAnchor(.top)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-
-                if isInspectorPresented {
-                    DeviceInspectorView(onClose: closeInspector)
-                        .environment(model)
-                        .frame(width: inspectorWidth)
-                        .frame(maxHeight: .infinity)
-                        .compositingGroup()
-                        .transition(.move(edge: .trailing))
-                        .zIndex(1)
-                }
             }
-            .clipped()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+            if isInspectorPresented {
+                DeviceInspectorView()
+                    .environment(model)
+                    .padding(.vertical, 8)
+                    .padding(.trailing, 8)
+                    .frame(width: inspectorWidth)
+                    .frame(maxHeight: .infinity)
+                    .compositingGroup()
+                    .transition(.move(edge: .trailing))
+                    .zIndex(1)
+            }
         }
+        .clipped()
         .pinnedToAvailableSize()
         .task {
             await model.onAppear()
         }
         .onChange(of: model.selectedDeviceID) { _, newValue in
             updateInspector(presented: newValue != nil)
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    toggleInspector()
+                } label: {
+                    Image(systemName: "sidebar.right")
+                }
+                .help(isInspectorPresented ? L("隐藏设备详情侧边栏", "Hide the device details sidebar") : L("展开设备详情侧边栏", "Show the device details sidebar"))
+                .accessibilityLabel(L("设备详情", "Device Details"))
+            }
         }
     }
 
@@ -116,14 +129,6 @@ struct LANScannerView: View {
                     .disabled(model.selectedInterface?.isSupported != true)
                     .keyboardShortcut("r", modifiers: [.command])
                     .help(model.isScanning ? L("取消当前扫描", "Cancel the current scan") : L("重新扫描所选子网（⌘R）", "Rescan the selected subnet (⌘R)"))
-
-                    Button {
-                        toggleInspector()
-                    } label: {
-                        Label(L("设备详情", "Device Details"), systemImage: "sidebar.right")
-                    }
-                    .buttonStyle(SecondaryButtonStyle(tint: isInspectorPresented ? Theme.accent : .primary))
-                    .help(isInspectorPresented ? L("隐藏设备详情侧边栏", "Hide the device details sidebar") : L("展开设备详情侧边栏", "Show the device details sidebar"))
                 }
         }
     }

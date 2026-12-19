@@ -3,12 +3,11 @@ import AppKit
 
 struct DeviceInspectorView: View {
     @Environment(LANScannerViewModel.self) private var model
-    var onClose: () -> Void = {}
+
+    private let cornerRadius: CGFloat = 14
 
     var body: some View {
-        VStack(spacing: 0) {
-            sidebarHeader
-            Divider().opacity(0.6)
+        Group {
             if let device = model.selectedDevice {
                 DeviceInspectorContent(device: device)
                     .id(device.ip)
@@ -18,36 +17,11 @@ struct DeviceInspectorView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color(nsColor: .controlBackgroundColor))
-        .overlay(alignment: .leading) {
-            Rectangle()
-                .fill(Color.primary.opacity(0.10))
-                .frame(width: 1)
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
         }
-    }
-
-    private var sidebarHeader: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "sidebar.right")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.accent)
-            Text(L("设备详情", "Device Details"))
-                .font(.system(size: 13.5, weight: .semibold))
-            Spacer(minLength: 8)
-            if let device = model.selectedDevice {
-                Text(device.ip)
-                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-            }
-            .buttonStyle(PlainIconButtonStyle(tint: .secondary, size: 28))
-            .help(L("隐藏设备详情侧边栏", "Hide the device details sidebar"))
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 12)
     }
 
     private var emptyState: some View {

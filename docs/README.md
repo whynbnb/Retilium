@@ -38,7 +38,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - **Three profiles:** Quick (~1–2 s), Balanced (recommended) and Deep (more probe ports).
 - **Device cards:** inferred device kind (router, computer, phone, tablet, printer, TV, speaker, NAS, smart-home, unknown), name, IP, vendor/MAC, latency, open ports, Bonjour services and discovery methods.
 - Search, “only with open ports” filter, and sorting by IP, name, port count or latency.
-- **Device inspector:** identity, Bonjour services and TXT records, open ports, and **deep TCP port scans**. It opens as a fast overlay sidebar on the right (toggled from the header button or by selecting a device card) so showing or hiding it never resizes the device grid or operation panel:
+- **Device inspector:** identity, Bonjour services and TXT records, open ports, and **deep TCP port scans**. It opens as a fast floating overlay sidebar on the right, toggled from the native toolbar button (with the standard circular glass appearance) or by selecting a device card, so showing or hiding it never resizes the device grid or operation panel:
   - Common 64 ports, `1–1024`, `1–10000`, all `1–65535`, or custom input such as `80,443,8000-8100`.
   - Cancellable at any time; newly discovered ports are merged into the device list.
 - Ignores loopback, tunnel, point-to-point interfaces and subnets larger than 4094 hosts (suggests a `/20` or smaller subnet instead).
@@ -215,7 +215,7 @@ Scripts/
 ## Design Notes
 
 - Calm, native surfaces: opaque card backgrounds with hairline borders, no backdrop materials, shadows or background gradients; the dark status panel is a solid colour. This keeps scrolling smooth and avoids a flashy look.
-- Layout: every screen keeps a fixed operation panel at the top (title, primary actions, filters; the LAN page also folds its summary counts into the control row) with the content scrolling beneath it. List filters (LAN/Local Ports search bars, Wi-Fi band filter, Bluetooth toggles) stay pinned while the list scrolls. The LAN device inspector is an overlay sidebar over the content area (fast 0.16 s slide, toggled from the header or device cards) that leaves the main column width untouched.
+- Layout: every screen keeps a fixed operation panel at the top (title, primary actions, filters; the LAN page also folds its summary counts into the control row) with the content scrolling beneath it. List filters (LAN/Local Ports search bars, Wi-Fi band filter, Bluetooth toggles) stay pinned while the list scrolls. The LAN device inspector is a floating overlay sidebar over the trailing edge of the LAN screen (fast 0.16 s slide, toggled from the window toolbar or device cards) that leaves the main column width untouched.
 - Periodic polling and BLE flushes are deduplicated: unchanged readings are not published, the raw advertisement counter is only published on flush, and per-row lookups such as process icons are cached.
 - Signal, port and PID values use monospaced digits to avoid layout jitter; port numbers and PIDs are rendered with `Text(verbatim:)` to avoid thousands separators.
 - Scanning shows a lightweight radar sweep and phased progress (ICMP / ARP / TCP / Bonjour); the radar is rendered only while a scan is actually running. Completed scans show an interactive device grid, with clear empty states and next actions when no data is available.

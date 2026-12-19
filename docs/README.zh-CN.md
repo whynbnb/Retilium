@@ -71,6 +71,8 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - CoreWLAN 实时读取：SSID、BSSID、RSSI、噪声、SNR、信道、频段（2.4 / 5 / 6 GHz）、带宽（20–160 MHz）、PHY 模式（Wi-Fi 4/5/6/7）、协商速率、安全类型、地区代码。
 - 每秒刷新，最近 48 个采样绘制实时 RSSI 趋势曲线。
 - **扫描附近网络**：SSID、BSSID、RSSI、信道/频段/带宽、PHY、安全类型；按信号强度排序，可按频段筛选，标记当前已连接网络。
+- **信道分析**：扫描附近网络后估算各信道与频段的占用情况（包含更宽信道的重叠范围：2.4 GHz 按频率重叠计算干扰，5 / 6 GHz 按标准信道块宽度计算），并为每个频段推荐最空闲信道（2.4 GHz 的 1 / 6 / 11，以及标准 5 GHz 与 6 GHz 信道），同时标记当前信道是否为推荐信道。
+- **漫游记录**：监测期间每次 BSSID 变化都会记录时间、切换前后的 SSID 与 BSSID 以及 RSSI；最近记录显示在紧凑卡片中，并可一键清空。
 - **网络详情侧边栏**：点击任意附近网络卡片（或工具栏侧栏按钮）打开右侧浮动侧边栏，查看 SSID、BSSID、信道、频段、带宽、PHY 模式、安全类型、连接状态，以及 RSSI、噪声、SNR 与相对信号强度条。
 - 附近网络支持顶部 **卡片 / 列表模式切换**，选择保存在 `settings.viewMode.wifi`。
 - 位置权限引导：未授权 / 被拒绝时给出清晰说明与系统设置入口；授权状态实时更新（代理回调 + 回到前台复查），授权前发起的扫描会在允许后自动开始，受阻的扫描会在授权后自动重扫。即使没有位置权限，RSSI、信道与速率仍可正常显示。
@@ -142,7 +144,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **71 个测试**，全部通过，覆盖：
+当前共 **76 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
@@ -151,6 +153,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
 - 信息补全解析与辅助函数：真实抓取的 NBSTAT 应答样本（SMB 名称与工作组）、EUI-64 链路本地地址推导、IPv6 分类、按 EUI-64 / NDP MAC / 接口 / 主机名 AAAA 归属 IPv6、内置 Apple 型号标识表与 Bonjour TXT 提取。
 - **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
 - **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化；Wi-Fi 位置授权状态映射与本地网络 `PolicyDenied` 错误识别。
+- **无线分析**：信道宽度解析、占用分组、2.4 GHz 频率重叠与 5 / 6 GHz 信道块重叠、推荐信道选择（含当前信道标记）、6 GHz 处理、空信道过滤与漫游事件摘要。
 - **服务指纹**：HTTP 状态行 / Server / 标题解析与实体解码、被动横幅清洗（SSH / FTP / VNC、拒绝二进制握手）、摘要与 TLS 到期天数计算，以及本机回环 HTTP 与被动横幅实时探测。
 - **网络工具**：主机 / 服务器校验、Ping 统计解析（成功、重复包、全部丢包）、Ping / 路由追踪参数、DNS 参数与应答去重、子网计算（`/0`、`/24`、`/31`、`/32`、点分掩码与非法输入）以及本机回环 TCP 实时探测。
 - **自动监测**：扫描间隔映射与持久化、变化摘要过滤（新出现设备、已有设备的新端口、忽略本机条目、无基线不提醒）以及带可注入通知授权请求的监测设置持久化。
@@ -224,6 +227,7 @@ Retilium/
 │   ├── NetworkThroughput.swift    # getifaddrs 网卡计数与实时流量监控
 │   ├── NetworkToolsService.swift  # Ping / 路由追踪 / DNS 解析、TCP 端口探测与子网计算
 │   ├── ServiceFingerprintService.swift # 开放端口横幅 / HTTP / TLS 证书指纹识别
+│   ├── WirelessAnalysis.swift     # Wi-Fi 信道占用 / 推荐与漫游事件
 │   ├── LocalPortService.swift     # lsof 解析（普通 / 管理员）
 │   ├── WiFiService.swift          # CoreWLAN 封装
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE 实时扫描（惰性初始化、权限状态实时同步）
@@ -260,7 +264,8 @@ RetiliumTests/
 ├── RetiliumCoreTests.swift        # 解析、模型、报告等单元测试
 ├── RetiliumIntegrationTests.swift # 真实套接字/系统探测 + 合并逻辑测试
 ├── NetworkToolsTests.swift        # 工具解析器、子网计算、实时 TCP 探测
-└── ServiceFingerprintTests.swift  # 指纹解析器 + 实时 HTTP / 横幅探测
+├── ServiceFingerprintTests.swift  # 指纹解析器 + 实时 HTTP / 横幅探测
+└── WirelessAnalysisTests.swift    # 信道分析与漫游事件测试
 Scripts/
 ├── make_icon.swift                # 以 CoreGraphics 渲染 1024px 应用图标
 └── package_release.sh             # Release 构建、签名校验与 dist 打包

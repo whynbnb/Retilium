@@ -71,6 +71,8 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - CoreWLAN live values: SSID, BSSID, RSSI, noise, SNR, channel, band (2.4 / 5 / 6 GHz), width (20–160 MHz), PHY mode (Wi-Fi 4/5/6/7), link rate, security and country code.
 - Refreshes every second; keeps the last 48 samples for a live RSSI trend curve.
 - **Nearby network scan:** SSID, BSSID, RSSI, channel/band/width, PHY and security; sorted by signal strength, filterable by band, and marks the currently connected network.
+- **Channel analysis:** after a nearby scan, estimates occupancy per channel and band (including overlapping wider channels, with 2.4 GHz interference computed by frequency overlap and 5/6 GHz by standard channel-block widths) and recommends the least congested channel per band (1 / 6 / 11 on 2.4 GHz, standard 5 GHz and 6 GHz channels), highlighting whether the current channel is the recommendation.
+- **Roaming history:** every BSSID change detected while monitoring records time, old/new SSID and BSSID, and RSSI before/after; the latest events appear in a compact card and can be cleared.
 - **Network details sidebar:** click any nearby network card (or the toolbar sidebar button) to open a floating right sidebar with SSID, BSSID, channel, band, width, PHY mode, security, connection status plus RSSI, noise, SNR and a relative signal meter.
 - **Card / list view toggle** in the header for nearby networks; the preference is stored in `settings.viewMode.wifi`.
 - Location-permission guidance: clear explanation and a System Settings shortcut when undetermined or denied. Permission status updates live (delegate + app-activation re-check); a scan requested before authorization starts as soon as the prompt is allowed, and blocked scans re-run automatically after access is granted. RSSI, channel and link rate still work without Location access.
@@ -142,7 +144,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **71 tests**, all passing:
+There are currently **76 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
@@ -151,6 +153,7 @@ There are currently **71 tests**, all passing:
 - Enrichment parsers and helpers: captured NBSTAT response fixtures (SMB name and workgroup), EUI-64 link-local derivation, IPv6 classification, IPv6 attribution by EUI-64 / NDP MAC / interface / hostname AAAA, and the bundled Apple model identifier table with Bonjour TXT extraction.
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
 - **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme; WiFi authorization-status mapping and Local Network `PolicyDenied` error classification.
+- **Wireless analysis:** channel width parsing, occupancy grouping, 2.4 GHz frequency-overlap and 5/6 GHz channel-block overlap, recommendation selection (including current-channel marking), 6 GHz handling, nil-channel filtering and roaming event summaries.
 - **Service fingerprints:** HTTP status/Server/title parsing with entity decoding, passive banner sanitization (SSH/FTP/VNC, binary rejection), summary and TLS expiry-day math, and live loopback HTTP and passive-banner probes.
 - **Network tools:** host/server validation, ping statistics parsing (success, duplicates, total loss), ping/traceroute arguments, DNS arguments and answer deduplication, subnet calculations (`/0`, `/24`, `/31`, `/32`, dotted masks and invalid input) and a live loopback TCP probe.
 - **Watch mode:** interval mapping/persistence, change-summary filtering (appeared devices, new ports on previously seen devices, local Mac ignored, no baseline → no alerts) and watch settings persistence with injectable notification authorization.
@@ -224,6 +227,7 @@ Retilium/
 │   ├── NetworkThroughput.swift    # getifaddrs interface counters + live throughput monitor
 │   ├── NetworkToolsService.swift  # Ping/traceroute/DNS parsers, TCP port probe, subnet calculator
 │   ├── ServiceFingerprintService.swift # Banner/HTTP/TLS certificate fingerprinting for open ports
+│   ├── WirelessAnalysis.swift     # Wi-Fi channel occupancy/recommendations + roaming events
 │   ├── LocalPortService.swift     # lsof parsing (user / admin)
 │   ├── WiFiService.swift          # CoreWLAN wrapper
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE scanner (lazy central, live authorization sync)
@@ -260,7 +264,8 @@ RetiliumTests/
 ├── RetiliumCoreTests.swift        # Parsers, models, report generation
 ├── RetiliumIntegrationTests.swift # Live socket/system probes + merge logic
 ├── NetworkToolsTests.swift        # Tool parsers, subnet calculator, live TCP probe
-└── ServiceFingerprintTests.swift  # Fingerprint parsers + live HTTP/banner probes
+├── ServiceFingerprintTests.swift  # Fingerprint parsers + live HTTP/banner probes
+└── WirelessAnalysisTests.swift    # Channel analysis + roaming event tests
 Scripts/
 ├── make_icon.swift                # CoreGraphics-rendered 1024px app icon
 └── package_release.sh             # Release build, signature check and dist packaging

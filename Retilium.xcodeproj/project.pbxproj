@@ -40,6 +40,7 @@
 		7220FD8FAAEDFBEDCF2A7E12 /* NetworkToolsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6132F8A3B1457EEAF718738A /* NetworkToolsViewModel.swift */; };
 		77C2E48C44606BEF9D5A0E5E /* ReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EF57A98839534EE4823F73A /* ReportBuilder.swift */; };
 		7B0755B64FC2FC8E3FCF0725 /* NetworkToolsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5644E1603F55FC8FAB8840D9 /* NetworkToolsView.swift */; };
+		7C2E5E87D4E4C3DDE255E56C /* WirelessAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5377B6F2AEED828C5F1B2FBC /* WirelessAnalysis.swift */; };
 		852E4C56B99B90C1CDEF87AD /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E428B22F378A863C0CA5BF5 /* DashboardView.swift */; };
 		8993B6A462408127E8A42EE3 /* SystemInfoService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3902C3C82C7C9C368F3EB9FD /* SystemInfoService.swift */; };
 		8CA393ED838CB6139179D2DA /* ReverseDNSService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DD69A6A3A71F501B5E4F6C2 /* ReverseDNSService.swift */; };
@@ -68,6 +69,7 @@
 		D24FEC6D3C2B449E535DF58A /* PortModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32729BB9DC4A0CCF1B799E00 /* PortModels.swift */; };
 		DB0343519427316A5C8AB0BD /* ServiceFingerprintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EEFBCE8D67976FBEB37A5DC /* ServiceFingerprintTests.swift */; };
 		DBFD4F805BF7E2CC24E1D0F8 /* BluetoothInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DBCAABCEB621D3B2EB85E35 /* BluetoothInspectorView.swift */; };
+		DC59861E916EDB26473D6830 /* WirelessAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5083437C2615FBC175F92E8A /* WirelessAnalysisTests.swift */; };
 		DE418213D36244BB05E3E13F /* LANScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECDA43E82400704B9F8B793A /* LANScannerView.swift */; };
 		E49632525FA7AA556EEE0C27 /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0FF71BD94349E6EBD3AED5F7 /* SystemConfiguration.framework */; };
 		E4DE20C1E1213EC8D9D9209E /* apple-models.json in Resources */ = {isa = PBXBuildFile; fileRef = F7D3D72FED73837A34527BE0 /* apple-models.json */; };
@@ -116,7 +118,9 @@
 		4B9E95D223C7A849E75DA58F /* RetiliumTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RetiliumTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4DF0E2C1039EBE9652259DD7 /* ProcessRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessRunner.swift; sourceTree = "<group>"; };
 		4EF57A98839534EE4823F73A /* ReportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportBuilder.swift; sourceTree = "<group>"; };
+		5083437C2615FBC175F92E8A /* WirelessAnalysisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WirelessAnalysisTests.swift; sourceTree = "<group>"; };
 		527F342F71414F68844B3798 /* IPv6Discovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPv6Discovery.swift; sourceTree = "<group>"; };
+		5377B6F2AEED828C5F1B2FBC /* WirelessAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WirelessAnalysis.swift; sourceTree = "<group>"; };
 		53D8A7FDDEB6E2458B5BA942 /* NetworkThroughput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkThroughput.swift; sourceTree = "<group>"; };
 		5644E1603F55FC8FAB8840D9 /* NetworkToolsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkToolsView.swift; sourceTree = "<group>"; };
 		604934D8E41DAA6AAB53D7E7 /* WiFiViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiViewModel.swift; sourceTree = "<group>"; };
@@ -275,6 +279,7 @@
 				AF88033CEB99D692AC357BC8 /* ServiceFingerprintService.swift */,
 				3902C3C82C7C9C368F3EB9FD /* SystemInfoService.swift */,
 				9F9AB32CB2C4F8D32EC22FA6 /* WiFiService.swift */,
+				5377B6F2AEED828C5F1B2FBC /* WirelessAnalysis.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -295,6 +300,7 @@
 				1BB6BFC5412E427DF7A08A33 /* RetiliumCoreTests.swift */,
 				96A28A7EE63186225A0EE5C4 /* RetiliumIntegrationTests.swift */,
 				6EEFBCE8D67976FBEB37A5DC /* ServiceFingerprintTests.swift */,
+				5083437C2615FBC175F92E8A /* WirelessAnalysisTests.swift */,
 			);
 			path = RetiliumTests;
 			sourceTree = "<group>";
@@ -498,6 +504,7 @@
 				2A3E31E33C0201900941F28C /* WiFiService.swift in Sources */,
 				C55112125FF1696E6C079911 /* WiFiView.swift in Sources */,
 				485077F9B73FA7F4DA63D56B /* WiFiViewModel.swift in Sources */,
+				7C2E5E87D4E4C3DDE255E56C /* WirelessAnalysis.swift in Sources */,
 				99A469C03E2AF58AD783081D /* WirelessModels.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -510,6 +517,7 @@
 				71F3F76433FBEA95F4E517FD /* RetiliumCoreTests.swift in Sources */,
 				C77D3DAAD4F54AED3229D781 /* RetiliumIntegrationTests.swift in Sources */,
 				DB0343519427316A5C8AB0BD /* ServiceFingerprintTests.swift in Sources */,
+				DC59861E916EDB26473D6830 /* WirelessAnalysisTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

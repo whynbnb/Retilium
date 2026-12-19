@@ -7,6 +7,8 @@ import CoreLocation
 final class WiFiViewModel: NSObject, CLLocationManagerDelegate {
     var current: WiFiCurrent?
     var history: [RSSISample] = []
+    /// Recent BSSID changes while monitoring the current connection (newest first).
+    var roamingEvents: [RoamingEvent] = []
     var nearby: [WiFiNetwork] = []
     var isScanningNearby = false
     var hasScannedNearby = false
@@ -122,6 +124,7 @@ final class WiFiViewModel: NSObject, CLLocationManagerDelegate {
         isRefreshing = true
         let snapshot = await WiFiService.currentAsync()
         isRefreshing = false
+        let previous = current
         // Only publish when something actually changed; otherwise the 1-second poll would
         // invalidate every view observing this model and cause periodic scroll hitching.
         if current != snapshot { current = snapshot }
@@ -134,6 +137,21 @@ final class WiFiViewModel: NSObject, CLLocationManagerDelegate {
             return
         }
         if lastBSSID != snapshot.bssid {
+            if let previousBSSID = lastBSSID, previousBSSID != snapshot.bssid {
+                let event = RoamingEvent(
+                    date: Date(),
+                    fromSSID: previous?.ssid,
+                    fromBSSID: previousBSSID,
+                    fromRSSI: previous?.rssi,
+                    toSSID: snapshot.ssid,
+                    toBSSID: snapshot.bssid,
+                    toRSSI: snapshot.rssi
+                )
+                roamingEvents.insert(event, at: 0)
+                if roamingEvents.count > 30 {
+                    roamingEvents.removeLast(roamingEvents.count - 30)
+                }
+            }
             if !history.isEmpty { history = [] }
             lastSampleAt = nil
             lastBSSID = snapshot.bssid
@@ -210,6 +228,10 @@ final class WiFiViewModel: NSObject, CLLocationManagerDelegate {
                 self.scanError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
         }
+    }
+
+    func clearRoamingEvents() {
+        roamingEvents = []
     }
 
     func cancelNearbyScan() {

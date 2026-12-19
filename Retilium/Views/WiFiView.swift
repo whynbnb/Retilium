@@ -63,6 +63,8 @@ struct WiFiView: View {
                 LazyVStack(alignment: .leading, spacing: 18, pinnedViews: [.sectionHeaders]) {
                     permissionBanner
                     heroSection
+                    channelAnalysisSection
+                    roamingSection
                     Section {
                         nearbyContent
                     } header: {
@@ -117,6 +119,198 @@ struct WiFiView: View {
         .onChange(of: model.nearby) { _, nearby in
             if let id = selectedNetworkID, !nearby.contains(where: { $0.id == id }) {
                 selectedNetworkID = nil
+            }
+        }
+    }
+
+    // MARK: Channel analysis & roaming
+
+    @ViewBuilder
+    private var channelAnalysisSection: some View {
+        if !model.nearby.isEmpty {
+            let analysis = WiFiChannelAnalyzer.analyze(networks: model.nearby, current: model.current)
+            if !analysis.usages.isEmpty {
+                GlassCard(padding: 16, radius: 12) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 9) {
+                            IconBubble(symbol: "chart.bar.xaxis", tint: Theme.blue, size: 28)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(L("信道分析", "Channel Analysis"))
+                                    .font(.system(size: 13.5, weight: .semibold))
+                                Text(L("基于附近 \(model.nearby.count) 个网络的扫描结果，估算信道占用并推荐最佳信道。", "Based on \(model.nearby.count) nearby networks; estimates channel occupancy and recommends the best channel."))
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 8)
+                        }
+
+                        if !analysis.recommendations.isEmpty {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 420), spacing: 10)], alignment: .leading, spacing: 10) {
+                                ForEach(analysis.recommendations) { recommendation in
+                                    recommendationCard(recommendation)
+                                }
+                            }
+                        }
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(analysis.bandGroups) { group in
+                                HStack(alignment: .top, spacing: 10) {
+                                    Text(group.band)
+                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 56, alignment: .leading)
+                                        .padding(.top, 4)
+                                    FlowLayout(spacing: 6) {
+                                        ForEach(group.usages) { usage in
+                                            channelUsageChip(usage, currentChannel: currentChannel(for: usage.band))
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                        }
+
+                        HStack(spacing: 12) {
+                            channelLegend(L("1 个网络", "1 network"), color: Theme.blue)
+                            channelLegend(L("2 个网络", "2 networks"), color: Theme.amber)
+                            channelLegend(L("3 个及以上", "3 or more"), color: Theme.rose)
+                            channelLegend(L("当前信道（高亮描边）", "Current channel (outlined)"), color: Theme.accent)
+                        }
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private func currentChannel(for band: String) -> Int? {
+        guard let current = model.current, current.band == band else { return nil }
+        return current.channelNumber
+    }
+
+    private func recommendationCard(_ recommendation: WiFiChannelRecommendation) -> some View {
+        HStack(alignment: .top, spacing: 9) {
+            IconBubble(symbol: "dot.radiowaves.left.and.right", tint: Theme.green, size: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text("\(recommendation.band) · \(L("信道", "Channel")) \(recommendation.channel)")
+                        .font(.system(size: 12.5, weight: .semibold))
+                    if recommendation.isCurrent {
+                        TagView(text: L("当前", "Current"), color: Theme.accent)
+                    }
+                }
+                Text(recommendation.interferingNetworks == 0
+                     ? L("无重叠网络 · 空闲", "No overlapping networks · clear")
+                     : L("\(recommendation.interferingNetworks) 个重叠网络 · 干扰评分 \(String(format: "%.1f", recommendation.score))", "\(recommendation.interferingNetworks) overlapping · score \(String(format: "%.1f", recommendation.score))"))
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.green.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.green.opacity(0.16), lineWidth: 0.8))
+    }
+
+    private func channelUsageChip(_ usage: WiFiChannelUsage, currentChannel: Int?) -> some View {
+        let tint: Color = usage.networkCount >= 3 ? Theme.rose : (usage.networkCount == 2 ? Theme.amber : Theme.blue)
+        let isCurrent = currentChannel == usage.channel
+        return HStack(spacing: 4) {
+            Text(L("信道 \(usage.channel)", "Ch \(usage.channel)"))
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+            Text("×\(usage.networkCount)")
+                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+            if let rssi = usage.strongestRSSI {
+                Text("\(rssi) dBm")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .opacity(0.8)
+            }
+        }
+        .foregroundStyle(tint)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4.5)
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint.opacity(isCurrent ? 0.16 : 0.09)))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(isCurrent ? Theme.accent : tint.opacity(0.22), lineWidth: isCurrent ? 1.4 : 0.8))
+        .help(L("信道 \(usage.channel) · \(usage.networkCount) 个网络 · 最强信号 \(usage.strongestRSSI.map { "\($0) dBm" } ?? "—")", "Channel \(usage.channel) · \(usage.networkCount) networks · strongest \(usage.strongestRSSI.map { "\($0) dBm" } ?? "—")"))
+    }
+
+    private func channelLegend(_ label: String, color: Color) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(label)
+        }
+        .fixedSize()
+    }
+
+    @ViewBuilder
+    private var roamingSection: some View {
+        if !model.roamingEvents.isEmpty {
+            GlassCard(padding: 16, radius: 12) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        IconBubble(symbol: "arrow.triangle.swap", tint: Theme.accent, size: 28)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(L("漫游 / 切换记录", "Roaming History"))
+                                .font(.system(size: 13.5, weight: .semibold))
+                            Text(L("检测到接入点 BSSID 变化时自动记录，用于排查漫游与信号切换。", "Recorded automatically whenever the access point BSSID changes, to help diagnose roaming and handoffs."))
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        Button(L("清空", "Clear")) {
+                            model.clearRoamingEvents()
+                        }
+                        .buttonStyle(SecondaryButtonStyle(compact: true))
+                    }
+                    ForEach(Array(model.roamingEvents.prefix(8).enumerated()), id: \.element.id) { index, event in
+                        if index > 0 { Divider().opacity(0.5) }
+                        HStack(spacing: 10) {
+                            Text(TimestampFormatter.dateTime(event.date))
+                                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 128, alignment: .leading)
+                                .lineLimit(1)
+                            VStack(alignment: .leading, spacing: 1) {
+                                HStack(spacing: 5) {
+                                    Text(event.fromSSID ?? L("未知网络", "Unknown"))
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .lineLimit(1)
+                                    Image(systemName: "arrow.right")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(.secondary)
+                                    Text(event.toSSID ?? L("未知网络", "Unknown"))
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .lineLimit(1)
+                                }
+                                Text(event.bssidSummary)
+                                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 6)
+                            if let fromRSSI = event.fromRSSI, let toRSSI = event.toRSSI {
+                                HStack(spacing: 4) {
+                                    Text("\(fromRSSI)")
+                                        .foregroundStyle(.secondary)
+                                    Image(systemName: "arrow.right")
+                                        .font(.system(size: 8.5, weight: .bold))
+                                        .foregroundStyle(.secondary)
+                                    Text("\(toRSSI) dBm")
+                                        .foregroundStyle(Theme.signalColor(forRSSI: toRSSI))
+                                }
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            }
+                        }
+                    }
+                    if model.roamingEvents.count > 8 {
+                        Text(L("仅显示最近 8 条，共记录 \(model.roamingEvents.count) 条", "Showing the latest 8 of \(model.roamingEvents.count) events"))
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
         }
     }

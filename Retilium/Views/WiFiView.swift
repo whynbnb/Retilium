@@ -1,49 +1,67 @@
 import SwiftUI
+import AppKit
 
 struct WiFiView: View {
     @Environment(WiFiViewModel.self) private var model
     @State private var bandFilter = ""
 
     var body: some View {
-        ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 18) {
-                PageHeader(title: L("Wi-Fi 信号", "Wi-Fi Signals"), subtitle: L("实时监测当前无线连接信号，并扫描附近网络的信道、频段与安全类型。", "Monitor the current connection in real time and scan nearby networks for channel, band and security details."), symbol: AppSection.wifi.symbol) {
-                    HStack(spacing: 9) {
-                        Button {
-                            Task { await model.refreshCurrent() }
-                        } label: {
-                            Label(L("刷新", "Refresh"), systemImage: "arrow.clockwise")
-                        }
-                        .buttonStyle(SecondaryButtonStyle())
-
-                        Button {
-                            model.scanNearby()
-                        } label: {
-                            if model.isScanningNearby {
-                                HStack(spacing: 6) {
-                                    ProgressView().controlSize(.small)
-                                    Text(L("正在扫描…", "Scanning…"))
-                                }
-                            } else {
-                                Label(L("扫描附近网络", "Scan Nearby"), systemImage: "wifi")
-                            }
-                        }
-                        .buttonStyle(PrimaryButtonStyle(tint: Theme.blue))
-                        .disabled(model.isScanningNearby || model.current?.isPowerOn == false)
-                        .help(L("调用 CoreWLAN 扫描周围的 Wi-Fi 网络（通常需要 2–5 秒）", "Scan nearby Wi-Fi networks with CoreWLAN (usually takes 2–5 seconds)"))
+        VStack(spacing: 0) {
+            // Fixed operation panel.
+            PageHeader(title: L("Wi-Fi 信号", "Wi-Fi Signals"), subtitle: L("实时监测当前无线连接信号，并扫描附近网络的信道、频段与安全类型。", "Monitor the current connection in real time and scan nearby networks for channel, band and security details."), symbol: AppSection.wifi.symbol) {
+                HStack(spacing: 9) {
+                    Button {
+                        Task { await model.refreshCurrent() }
+                    } label: {
+                        Label(L("刷新", "Refresh"), systemImage: "arrow.clockwise")
                     }
-                }
+                    .buttonStyle(SecondaryButtonStyle())
 
-                permissionBanner
-                heroSection
-                nearbySection
+                    Button {
+                        model.scanNearby()
+                    } label: {
+                        if model.isScanningNearby {
+                            HStack(spacing: 6) {
+                                ProgressView().controlSize(.small)
+                                Text(L("正在扫描…", "Scanning…"))
+                            }
+                        } else {
+                            Label(L("扫描附近网络", "Scan Nearby"), systemImage: "wifi")
+                        }
+                    }
+                    .buttonStyle(PrimaryButtonStyle(tint: Theme.blue))
+                    .disabled(model.isScanningNearby || model.current?.isPowerOn == false)
+                    .help(L("调用 CoreWLAN 扫描周围的 Wi-Fi 网络（通常需要 2–5 秒）", "Scan nearby Wi-Fi networks with CoreWLAN (usually takes 2–5 seconds)"))
+                }
             }
             .padding(.horizontal, 28)
-            .padding(.top, 24)
-            .padding(.bottom, 34)
-            .frame(maxWidth: 1320, alignment: .leading)
+            .padding(.top, 22)
+            .padding(.bottom, 12)
+
+            Divider().opacity(0.6)
+
+            ScrollView(.vertical) {
+                LazyVStack(alignment: .leading, spacing: 18, pinnedViews: [.sectionHeaders]) {
+                    permissionBanner
+                    heroSection
+                    Section {
+                        nearbyContent
+                    } header: {
+                        // Sticks to the top of the scroll area so the band filter stays reachable.
+                        nearbyHeader
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color(nsColor: .windowBackgroundColor))
+                    }
+                }
+                .padding(.horizontal, 28)
+                .padding(.top, 14)
+                .padding(.bottom, 34)
+                .frame(maxWidth: 1320, alignment: .leading)
+            }
+            .defaultScrollAnchor(.top)
         }
-        .defaultScrollAnchor(.top)
+        .pinnedToAvailableSize()
         .task {
             model.requestLocationPermission()
             if ProcessInfo.processInfo.environment["RETILIUM_SCAN_NEARBY"] == "1", !model.hasScannedNearby, !model.isScanningNearby {
@@ -214,8 +232,7 @@ struct WiFiView: View {
         return model.nearby.filter { $0.bandGroup == filter }
     }
 
-    private var nearbySection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private var nearbyHeader: some View {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {
@@ -259,7 +276,10 @@ struct WiFiView: View {
                     .overlay(Capsule().strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8))
                 }
             }
+    }
 
+    private var nearbyContent: some View {
+        VStack(alignment: .leading, spacing: 12) {
             if let error = model.scanError {
                 ErrorBanner(message: error, tint: Theme.rose)
             }

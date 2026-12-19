@@ -25,7 +25,6 @@ struct LocalPortsView: View {
                             tint: model.entries.isEmpty ? Theme.rose : Theme.amber
                         )
                     }
-                    statsStrip
                     filterBar
                     tableCard
                 }
@@ -114,48 +113,6 @@ struct LocalPortsView: View {
     }
 
     // MARK: Summary
-
-    private var statsStrip: some View {
-        GlassCard(padding: 13, radius: 12) {
-            HStack(spacing: 10) {
-                statTile(symbol: "list.bullet.rectangle.portrait", tint: Theme.accent, label: L("全部条目", "All Entries"), value: "\(model.entries.count)")
-                statDivider
-                statTile(symbol: "cable.connector", tint: Theme.green, label: L("TCP 监听", "TCP Listeners"), value: "\(model.tcpCount)")
-                statDivider
-                statTile(symbol: "dot.radiowaves.left.and.right", tint: Theme.amber, label: L("UDP 绑定", "UDP Binds"), value: "\(model.udpCount)")
-                statDivider
-                statTile(symbol: "app.badge", tint: Theme.violet, label: L("占用进程", "Processes"), value: "\(model.processCount)")
-                statDivider
-                HStack(spacing: 10) {
-                    IconBubble(symbol: model.isPrivileged ? "lock.open.fill" : "lock.fill", tint: model.isPrivileged ? Theme.violet : .secondary, size: 31)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(L("扫描范围", "Scope")).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary)
-                        Text(model.isPrivileged ? L("全部进程（含 root）", "All processes (incl. root)") : L("当前用户可见进程", "Visible to current user"))
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 2)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
-
-    private func statTile(symbol: String, tint: Color, label: String, value: String) -> some View {
-        HStack(spacing: 10) {
-            IconBubble(symbol: symbol, tint: tint, size: 31)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(label).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary)
-                Text(value).font(.display(17, .bold)).monospacedDigit()
-            }
-            Spacer(minLength: 2)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var statDivider: some View {
-        Rectangle().fill(Color.primary.opacity(0.07)).frame(width: 1, height: 30)
-    }
 
     // MARK: Filters
 

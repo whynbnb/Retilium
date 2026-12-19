@@ -11,32 +11,40 @@ struct DashboardView: View {
     @Environment(BluetoothScanner.self) private var bluetooth
 
     var body: some View {
-        ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 18) {
-                PageHeader(
-                    title: L("网络概览", "Overview"),
-                    subtitle: L("本机网络状态、局域网设备、端口占用与无线信号概览。", "An overview of local network status, LAN devices, port ownership and wireless signals."),
-                    symbol: AppSection.dashboard.symbol
-                ) {
-                    Button {
-                        onPreviewReport()
-                    } label: {
-                        Label(L("快速查看报告", "Quick Look Report"), systemImage: "doc.text.magnifyingglass")
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .help(L("使用 Quick Look 预览完整网络诊断报告（⇧⌘P）", "Preview the full network diagnostics report with Quick Look (⇧⌘P)"))
+        VStack(spacing: 0) {
+            PageHeader(
+                title: L("网络概览", "Overview"),
+                subtitle: L("本机网络状态、局域网设备、端口占用与无线信号概览。", "An overview of local network status, LAN devices, port ownership and wireless signals."),
+                symbol: AppSection.dashboard.symbol
+            ) {
+                Button {
+                    onPreviewReport()
+                } label: {
+                    Label(L("快速查看报告", "Quick Look Report"), systemImage: "doc.text.magnifyingglass")
                 }
-
-                DashboardHeroCard(selection: $selection)
-                statGrid
-                DashboardSystemStrip { selection = .system }
+                .buttonStyle(SecondaryButtonStyle())
+                .help(L("使用 Quick Look 预览完整网络诊断报告（⇧⌘P）", "Preview the full network diagnostics report with Quick Look (⇧⌘P)"))
             }
             .padding(.horizontal, 28)
-            .padding(.top, 24)
-            .padding(.bottom, 34)
-            .frame(maxWidth: 1320, alignment: .leading)
+            .padding(.top, 22)
+            .padding(.bottom, 12)
+
+            Divider().opacity(0.6)
+
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 18) {
+                    DashboardHeroCard(selection: $selection)
+                    statGrid
+                    DashboardSystemStrip { selection = .system }
+                }
+                .padding(.horizontal, 28)
+                .padding(.top, 14)
+                .padding(.bottom, 34)
+                .frame(maxWidth: 1320, alignment: .leading)
+            }
+            .defaultScrollAnchor(.top)
         }
-        .defaultScrollAnchor(.top)
+        .pinnedToAvailableSize()
         .task {
             await system.loadIfNeeded()
             while !Task.isCancelled {

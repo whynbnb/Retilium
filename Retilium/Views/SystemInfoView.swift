@@ -4,54 +4,62 @@ struct SystemInfoView: View {
     @Environment(SystemInfoViewModel.self) private var system
 
     var body: some View {
-        ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 18) {
-                PageHeader(
-                    title: L("系统信息", "System Info"),
-                    subtitle: L("Apple Silicon 硬件、macOS 软件版本与本机网络接口详情。", "Apple Silicon hardware, macOS version and local network interface details."),
-                    symbol: AppSection.system.symbol
-                ) {
-                    HStack(spacing: 9) {
-                        Button {
-                            NotificationCenter.default.post(name: .requestReportPreview, object: nil)
-                        } label: {
-                            Label(L("快速查看报告", "Quick Look Report"), systemImage: "doc.text.magnifyingglass")
-                        }
-                        .buttonStyle(SecondaryButtonStyle())
-                        .help(L("使用 Quick Look 预览完整网络诊断报告（⇧⌘P）", "Preview the full network diagnostics report with Quick Look (⇧⌘P)"))
-
-                        Button {
-                            Task { await system.reload() }
-                        } label: {
-                            if system.isLoading {
-                                HStack(spacing: 6) {
-                                    ProgressView().controlSize(.small)
-                                    Text(L("刷新中…", "Refreshing…"))
-                                }
-                            } else {
-                                Label(L("刷新", "Refresh"), systemImage: "arrow.clockwise")
-                            }
-                        }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(system.isLoading)
-                        .keyboardShortcut("r", modifiers: [.command])
+        VStack(spacing: 0) {
+            PageHeader(
+                title: L("系统信息", "System Info"),
+                subtitle: L("Apple Silicon 硬件、macOS 软件版本与本机网络接口详情。", "Apple Silicon hardware, macOS version and local network interface details."),
+                symbol: AppSection.system.symbol
+            ) {
+                HStack(spacing: 9) {
+                    Button {
+                        NotificationCenter.default.post(name: .requestReportPreview, object: nil)
+                    } label: {
+                        Label(L("快速查看报告", "Quick Look Report"), systemImage: "doc.text.magnifyingglass")
                     }
-                }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .help(L("使用 Quick Look 预览完整网络诊断报告（⇧⌘P）", "Preview the full network diagnostics report with Quick Look (⇧⌘P)"))
 
-                if let snapshot = system.snapshot {
-                    hardwareHero(snapshot)
-                    detailColumns(snapshot)
-                    networkCard(snapshot.network)
-                } else {
-                    loadingState
+                    Button {
+                        Task { await system.reload() }
+                    } label: {
+                        if system.isLoading {
+                            HStack(spacing: 6) {
+                                ProgressView().controlSize(.small)
+                                Text(L("刷新中…", "Refreshing…"))
+                            }
+                        } else {
+                            Label(L("刷新", "Refresh"), systemImage: "arrow.clockwise")
+                        }
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(system.isLoading)
+                    .keyboardShortcut("r", modifiers: [.command])
                 }
             }
             .padding(.horizontal, 28)
-            .padding(.top, 24)
-            .padding(.bottom, 34)
-            .frame(maxWidth: 1320, alignment: .leading)
+            .padding(.top, 22)
+            .padding(.bottom, 12)
+
+            Divider().opacity(0.6)
+
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 18) {
+                    if let snapshot = system.snapshot {
+                        hardwareHero(snapshot)
+                        detailColumns(snapshot)
+                        networkCard(snapshot.network)
+                    } else {
+                        loadingState
+                    }
+                }
+                .padding(.horizontal, 28)
+                .padding(.top, 14)
+                .padding(.bottom, 34)
+                .frame(maxWidth: 1320, alignment: .leading)
+            }
+            .defaultScrollAnchor(.top)
         }
-        .defaultScrollAnchor(.top)
+        .pinnedToAvailableSize()
         .task {
             await system.loadIfNeeded()
         }

@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct BluetoothView: View {
     @Environment(BluetoothScanner.self) private var bluetooth
@@ -14,52 +15,69 @@ struct BluetoothView: View {
     }
 
     var body: some View {
-        ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 18) {
-                PageHeader(
-                    title: L("蓝牙扫描", "Bluetooth Scan"),
-                    subtitle: L("实时监听附近低功耗蓝牙（BLE）设备的广播数据包、厂商信息与信号强度（RSSI）。", "Listen for nearby Bluetooth Low Energy (BLE) advertisements, manufacturer data and signal strength (RSSI)."),
-                    symbol: AppSection.bluetooth.symbol
-                ) {
-                    HStack(spacing: 9) {
-                        Button {
-                            bluetooth.restart()
-                        } label: {
-                            Label(L("重新开始", "Restart"), systemImage: "arrow.clockwise")
-                        }
-                        .buttonStyle(SecondaryButtonStyle())
-                        .disabled(!bluetooth.availability.canScan)
-                        .help(L("清空当前列表并重新开始监听", "Clear the list and restart scanning"))
-
-                        Button {
-                            if bluetooth.isScanning || bluetooth.wantsScanning {
-                                bluetooth.stopScanning()
-                            } else {
-                                bluetooth.startScanning()
-                            }
-                        } label: {
-                            Label(bluetooth.isScanning ? L("停止扫描", "Stop Scanning") : L("开始扫描", "Start Scanning"), systemImage: bluetooth.isScanning ? "stop.fill" : "play.fill")
-                        }
-                        .buttonStyle(PrimaryButtonStyle(tint: bluetooth.isScanning ? Theme.rose : Theme.violet))
+        VStack(spacing: 0) {
+            // Fixed operation panel.
+            PageHeader(
+                title: L("蓝牙扫描", "Bluetooth Scan"),
+                subtitle: L("实时监听附近低功耗蓝牙（BLE）设备的广播数据包、厂商信息与信号强度（RSSI）。", "Listen for nearby Bluetooth Low Energy (BLE) advertisements, manufacturer data and signal strength (RSSI)."),
+                symbol: AppSection.bluetooth.symbol
+            ) {
+                HStack(spacing: 9) {
+                    Button {
+                        bluetooth.restart()
+                    } label: {
+                        Label(L("重新开始", "Restart"), systemImage: "arrow.clockwise")
                     }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .disabled(!bluetooth.availability.canScan)
+                    .help(L("清空当前列表并重新开始监听", "Clear the list and restart scanning"))
+
+                    Button {
+                        if bluetooth.isScanning || bluetooth.wantsScanning {
+                            bluetooth.stopScanning()
+                        } else {
+                            bluetooth.startScanning()
+                        }
+                    } label: {
+                        Label(bluetooth.isScanning ? L("停止扫描", "Stop Scanning") : L("开始扫描", "Start Scanning"), systemImage: bluetooth.isScanning ? "stop.fill" : "play.fill")
+                    }
+                    .buttonStyle(PrimaryButtonStyle(tint: bluetooth.isScanning ? Theme.rose : Theme.violet))
                 }
-
-                if bluetooth.availability == .poweredOn {
-                    scanningHero
-                } else {
-                    statusHero
-                }
-
-                devicesSection
-
-                infoNote
             }
             .padding(.horizontal, 28)
-            .padding(.top, 24)
-            .padding(.bottom, 34)
-            .frame(maxWidth: 1320, alignment: .leading)
+            .padding(.top, 22)
+            .padding(.bottom, 12)
+
+            Divider().opacity(0.6)
+
+            ScrollView(.vertical) {
+                LazyVStack(alignment: .leading, spacing: 18, pinnedViews: [.sectionHeaders]) {
+                    if bluetooth.availability == .poweredOn {
+                        scanningHero
+                    } else {
+                        statusHero
+                    }
+                    Section {
+                        VStack(alignment: .leading, spacing: 18) {
+                            devicesContent
+                            infoNote
+                        }
+                    } header: {
+                        // Sticks to the top of the scroll area so filters stay reachable.
+                        devicesHeader
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color(nsColor: .windowBackgroundColor))
+                    }
+                }
+                .padding(.horizontal, 28)
+                .padding(.top, 14)
+                .padding(.bottom, 34)
+                .frame(maxWidth: 1320, alignment: .leading)
+            }
+            .defaultScrollAnchor(.top)
         }
-        .defaultScrollAnchor(.top)
+        .pinnedToAvailableSize()
         .task {
             bluetooth.startScanning()
         }
@@ -188,8 +206,7 @@ struct BluetoothView: View {
 
     // MARK: Devices
 
-    private var devicesSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private var devicesHeader: some View {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {
@@ -223,7 +240,10 @@ struct BluetoothView: View {
                 .disabled(bluetooth.devices.isEmpty)
                 .help(L("清空设备列表", "Clear device list"))
             }
+    }
 
+    @ViewBuilder
+    private var devicesContent: some View {
             if bluetooth.devices.isEmpty {
                 GlassCard {
                     EmptyStateView(
@@ -259,7 +279,6 @@ struct BluetoothView: View {
                     }
                 }
             }
-        }
     }
 
     private var infoNote: some View {

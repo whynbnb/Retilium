@@ -208,13 +208,14 @@ Scripts/
 - Port scanning uses a thread-safe `ScanCancellation` token; cancellation closes all in-flight sockets within roughly 20 ms.
 - CoreBluetooth delegate callbacks are `nonisolated` and hop synchronously onto the main actor with `MainActor.assumeIsolated` after confirming the main-queue context, satisfying the Objective-C protocols under strict concurrency checking.
 - On launch, `setrlimit(RLIMIT_NOFILE)` raises the soft descriptor limit up to the hard limit (capped at 65,536) to support hundreds of concurrent connections.
-- The sidebar uses a native `List` (`.sidebar` style) with `safeAreaInset` for the pinned status card; the Ports screen is pinned to the available height with `GeometryReader` so it cannot push the split-view layout beyond the visible window.
+- The sidebar uses a native `List` (`.sidebar` style) with `safeAreaInset` for the pinned status card; every detail screen is pinned to the available height with `pinnedToAvailableSize()` (`GeometryReader`) so tall panels cannot push the split-view layout beyond the visible window.
 
 ---
 
 ## Design Notes
 
 - Calm, native surfaces: opaque card backgrounds with hairline borders, no backdrop materials, shadows or background gradients; the dark status panel is a solid colour. This keeps scrolling smooth and avoids a flashy look.
+- Layout: every screen keeps a fixed operation panel at the top (title, primary actions, filters; the LAN page also folds its summary counts into the control row) with the content scrolling beneath it. List filters (LAN/Local Ports search bars, Wi-Fi band filter, Bluetooth toggles) stay pinned while the list scrolls.
 - Periodic polling and BLE flushes are deduplicated: unchanged readings are not published, the raw advertisement counter is only published on flush, and per-row lookups such as process icons are cached.
 - Signal, port and PID values use monospaced digits to avoid layout jitter; port numbers and PIDs are rendered with `Text(verbatim:)` to avoid thousands separators.
 - Scanning shows a lightweight radar sweep and phased progress (ICMP / ARP / TCP / Bonjour); the radar is rendered only while a scan is actually running. Completed scans show an interactive device grid, with clear empty states and next actions when no data is available.

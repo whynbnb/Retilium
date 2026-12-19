@@ -418,6 +418,17 @@ extension View {
     func hoverScale(_ isHovering: Bool, amount: CGFloat = 1.012) -> some View {
         self
     }
+
+    /// Pins a screen to the exact size proposed by its container so a tall fixed panel or grid
+    /// can never push the enclosing split view taller than the visible window (which would
+    /// otherwise shift the sidebar footer below the window edge).
+    func pinnedToAvailableSize() -> some View {
+        GeometryReader { proxy in
+            self
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+                .frame(maxWidth: .infinity, alignment: .center)
+        }
+    }
 }
 
 /// Minimal wrapping layout for tag clouds (TXT records, discovery methods, services).

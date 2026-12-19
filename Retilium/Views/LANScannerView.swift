@@ -15,23 +15,35 @@ struct LANScannerView: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
-            header
-                .padding(.horizontal, 28)
-                .padding(.top, 22)
-                .padding(.bottom, 14)
+            // Fixed operation panel: title, interface/profile controls + inline summary, search/filter.
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                topControls
+                filterBar
+            }
+            .padding(.horizontal, 28)
+            .padding(.top, 20)
+            .padding(.bottom, 12)
+
+            Divider().opacity(0.6)
 
             ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 14) {
                     if let error = model.errorMessage {
                         ErrorBanner(message: error, tint: Theme.amber)
+                    }
+                    if model.isScanning, !model.devices.isEmpty, model.selectedInterface?.isSupported == true {
+                        rescanProgress
                     }
                     content
                 }
                 .padding(.horizontal, 28)
+                .padding(.top, 14)
                 .padding(.bottom, 32)
                 .frame(maxWidth: 1360, alignment: .leading)
             }
         }
+        .pinnedToAvailableSize()
         .defaultScrollAnchor(.top)
         .inspector(isPresented: inspectorPresented) {
             DeviceInspectorView()
@@ -47,8 +59,7 @@ struct LANScannerView: View {
 
     private var header: some View {
         @Bindable var model = model
-        return VStack(alignment: .leading, spacing: 14) {
-            PageHeader(title: L("局域网扫描", "LAN Scan"), subtitle: headerSubtitle, symbol: AppSection.lan.symbol) {
+        return PageHeader(title: L("局域网扫描", "LAN Scan"), subtitle: headerSubtitle, symbol: AppSection.lan.symbol) {
                 HStack(spacing: 9) {
                     if model.isScanning {
                         HStack(spacing: 6) {
@@ -75,9 +86,6 @@ struct LANScannerView: View {
                     .keyboardShortcut("r", modifiers: [.command])
                     .help(model.isScanning ? L("取消当前扫描", "Cancel the current scan") : L("重新扫描所选子网（⌘R）", "Rescan the selected subnet (⌘R)"))
                 }
-            }
-
-            controlBar
         }
     }
 
@@ -94,73 +102,124 @@ struct LANScannerView: View {
         return L("快速发现局域网设备、Bonjour 服务与开放端口，所有探测均在本机完成。", "Discover LAN devices, Bonjour services and open ports. All probes run locally.")
     }
 
-    private var controlBar: some View {
+    private var topControls: some View {
         @Bindable var model = model
-        return HStack(spacing: 12) {
-            HStack(spacing: 7) {
-                Image(systemName: "network")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
-                Picker(L("网络接口", "Interface"), selection: Binding(
-                    get: { model.selectedInterfaceID ?? "" },
-                    set: { model.selectInterface($0) }
-                )) {
-                    ForEach(model.interfaces) { iface in
-                        Text("\(iface.title) · \(iface.name) · \(iface.network.cidr)").tag(iface.id)
-                    }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                interfacePicker
+                hostCountBadge
+                inlineSummary
+                Spacer(minLength: 4)
+                profileSelector
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    interfacePicker
+                    hostCountBadge
+                    Spacer(minLength: 4)
+                    profileSelector
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .frame(maxWidth: 290)
-                .disabled(model.interfaces.isEmpty)
+                inlineSummary
             }
-            .padding(.leading, 10)
-            .padding(.trailing, 4)
-            .padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.045)))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8))
-
-            if let selected = model.selectedInterface {
-                Text(L("\(selected.hostCount) 台主机", "\(selected.hostCount) hosts"))
-                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(Color.primary.opacity(0.05)))
-            }
-
-            Spacer(minLength: 6)
-
-            HStack(spacing: 3) {
-                ForEach(ScanProfile.allCases) { profile in
-                    let selected = model.profile == profile
-                    Button {
-                        model.profile = profile
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: profile.symbolName).font(.system(size: 10.5, weight: .semibold))
-                            Text(profile.title).font(.system(size: 12, weight: .semibold))
-                        }
-                        .foregroundStyle(selected ? Color.white : Color.secondary)
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 6.5)
-                        .background {
-                            if selected {
-                                Capsule().fill(Theme.accent)
-                            }
-                        }
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .help(profile.subtitle)
-                }
-            }
-            .padding(3)
-            .background(Capsule().fill(Color.primary.opacity(0.05)))
-            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8))
-            .disabled(model.isScanning)
-            .opacity(model.isScanning ? 0.65 : 1)
         }
+    }
+
+    private var interfacePicker: some View {
+        @Bindable var model = model
+        return HStack(spacing: 7) {
+            Image(systemName: "network")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+            Picker(L("网络接口", "Interface"), selection: Binding(
+                get: { model.selectedInterfaceID ?? "" },
+                set: { model.selectInterface($0) }
+            )) {
+                ForEach(model.interfaces) { iface in
+                    Text("\(iface.title) · \(iface.name) · \(iface.network.cidr)").tag(iface.id)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(maxWidth: 230)
+            .disabled(model.interfaces.isEmpty)
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 4)
+        .padding(.vertical, 4)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.045)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8))
+    }
+
+    @ViewBuilder
+    private var hostCountBadge: some View {
+        if let selected = model.selectedInterface {
+            Text(L("\(selected.hostCount) 台主机", "\(selected.hostCount) hosts"))
+                .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color.primary.opacity(0.05)))
+                .fixedSize()
+        }
+    }
+
+    private var profileSelector: some View {
+        @Bindable var model = model
+        return HStack(spacing: 3) {
+            ForEach(ScanProfile.allCases) { profile in
+                let selected = model.profile == profile
+                Button {
+                    model.profile = profile
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: profile.symbolName).font(.system(size: 10.5, weight: .semibold))
+                        Text(profile.title).font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundStyle(selected ? Color.white : Color.secondary)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 6.5)
+                    .background {
+                        if selected {
+                            Capsule().fill(Theme.accent)
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help(profile.subtitle)
+            }
+        }
+        .padding(3)
+        .background(Capsule().fill(Color.primary.opacity(0.05)))
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8))
+        .disabled(model.isScanning)
+        .opacity(model.isScanning ? 0.65 : 1)
+        .fixedSize()
+    }
+
+    private var inlineSummary: some View {
+        HStack(spacing: 8) {
+            inlineStat(L("设备", "Devices"), value: "\(model.devices.count)")
+            summaryDivider
+            inlineStat(L("开放端口", "Open Ports"), value: "\(model.totalOpenPorts)")
+            summaryDivider
+            inlineStat("Bonjour", value: "\(model.devices.reduce(0) { $0 + $1.bonjourServices.count })")
+            summaryDivider
+            inlineStat(L("耗时", "Time"), value: model.lastScan.map { String(format: "%.2f s", $0.duration) } ?? "—")
+        }
+        .fixedSize()
+    }
+
+    private func inlineStat(_ label: String, value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(label)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.primary)
+        }
+        .lineLimit(1)
     }
 
     // MARK: Content
@@ -190,11 +249,6 @@ struct LANScannerView: View {
                 )
             }
         } else {
-            summaryStrip
-            if model.isScanning {
-                rescanProgress
-            }
-            filterBar
             deviceContent
         }
     }
@@ -268,50 +322,8 @@ struct LANScannerView: View {
         }
     }
 
-    private var summaryStrip: some View {
-        GlassCard(padding: 13, radius: 12) {
-            HStack(spacing: 10) {
-                summaryTile(symbol: "point.3.connected.trianglepath.dotted", tint: Theme.accent, label: L("设备", "Devices"), value: "\(model.devices.count)", unit: L("台", ""))
-                summaryDivider
-                summaryTile(symbol: "cable.connector", tint: Theme.violet, label: L("开放端口", "Open Ports"), value: "\(model.totalOpenPorts)", unit: L("个", ""))
-                summaryDivider
-                summaryTile(symbol: "bonjour", tint: Theme.blue, label: L("Bonjour 服务", "Bonjour Services"), value: "\(model.devices.reduce(0) { $0 + $1.bonjourServices.count })", unit: L("项", ""))
-                summaryDivider
-                summaryTile(symbol: "clock", tint: Theme.amber, label: L("扫描耗时", "Scan Time"), value: model.lastScan.map { String(format: "%.2f", $0.duration) } ?? "—", unit: L("秒", "s"))
-            }
-        }
-    }
-
-    private func summaryTile(symbol: String, tint: Color, label: String, value: String, unit: String) -> some View {
-        HStack(spacing: 9) {
-            IconBubble(symbol: symbol, tint: tint, size: 31)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(label)
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(value)
-                        .font(.display(17, .bold))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                    if !unit.isEmpty {
-                        Text(unit)
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-            }
-            Spacer(minLength: 2)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     private var summaryDivider: some View {
-        Rectangle().fill(Color.primary.opacity(0.07)).frame(width: 1, height: 30)
+        Rectangle().fill(Color.primary.opacity(0.10)).frame(width: 1, height: 16)
     }
 
     private var rescanProgress: some View {

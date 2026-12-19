@@ -1,0 +1,234 @@
+import Foundation
+import Observation
+import CoreBluetooth
+
+/// Live BLE scanner exposed directly as an observable view model.
+///
+/// CoreBluetooth delivers callbacks on the main queue. Delegate methods are declared `nonisolated`
+/// to satisfy the Objective-C protocols under Swift 6, then hop onto the main actor synchronously via
+/// `MainActor.assumeIsolated`. Advertisements are coalesced into ~4 UI updates per second so a busy
+/// radio environment does not cause constant SwiftUI re-renders.
+@MainActor
+@Observable
+final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
+    var availability: BluetoothAvailability = .idle
+    var devices: [BLEDevice] = []
+    var isScanning = false
+    var wantsScanning = false
+    var lastFlush: Date?
+    var totalAdvertisements = 0
+    var scanStartedAt: Date?
+
+    @ObservationIgnored private var central: CBCentralManager?
+    @ObservationIgnored private var store: [UUID: BLEDevice] = [:]
+    @ObservationIgnored private var flushTask: Task<Void, Never>?
+
+    override init() {
+        super.init()
+    }
+
+    /// Creating `CBCentralManager` triggers the system Bluetooth permission prompt, so it is
+    /// deferred until the user actually opens the Bluetooth scanner or starts a scan.
+    private func ensureCentral() {
+        guard central == nil else { return }
+        availability = .unknown
+        central = CBCentralManager(
+            delegate: self,
+            queue: .main,
+            options: [CBCentralManagerOptionShowPowerAlertKey: false]
+        )
+    }
+
+    // MARK: Controls
+
+    func startScanning() {
+        wantsScanning = true
+        ensureCentral()
+        beginScanIfPossible()
+    }
+
+    func stopScanning() {
+        wantsScanning = false
+        central?.stopScan()
+        isScanning = false
+        scanStartedAt = nil
+        flushNow()
+    }
+
+    func restart() {
+        flushTask?.cancel()
+        flushTask = nil
+        store.removeAll()
+        devices.removeAll()
+        totalAdvertisements = 0
+        lastFlush = nil
+        scanStartedAt = nil
+        wantsScanning = true
+        ensureCentral()
+        if let central, central.state == .poweredOn {
+            if central.isScanning { central.stopScan() }
+            isScanning = false
+            beginScanIfPossible()
+        }
+    }
+
+    func clear() {
+        flushTask?.cancel()
+        flushTask = nil
+        store.removeAll()
+        devices.removeAll()
+        totalAdvertisements = 0
+        lastFlush = nil
+    }
+
+    private func beginScanIfPossible() {
+        guard wantsScanning, let central, central.state == .poweredOn, !central.isScanning else { return }
+        central.scanForPeripherals(
+            withServices: nil,
+            options: [CBCentralManagerScanOptionAllowDuplicatesKey: true]
+        )
+        isScanning = true
+        if scanStartedAt == nil { scanStartedAt = Date() }
+    }
+
+    // MARK: Delegate (nonisolated → main actor)
+
+    nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        // CoreBluetooth calls back on the main queue (we pass `.main` when creating the manager),
+        // so it is safe to assert main-actor isolation synchronously. `nonisolated(unsafe)` only
+        // tells the compiler about that runtime guarantee for the non-Sendable CoreBluetooth object.
+        nonisolated(unsafe) let central = central
+        MainActor.assumeIsolated {
+            self.handleStateUpdate(central)
+        }
+    }
+
+    nonisolated func centralManager(
+        _ central: CBCentralManager,
+        didDiscover peripheral: CBPeripheral,
+        advertisementData: [String: Any],
+        rssi RSSI: NSNumber
+    ) {
+        let rssiValue = RSSI.intValue
+        nonisolated(unsafe) let peripheral = peripheral
+        nonisolated(unsafe) let advertisementData = advertisementData
+        MainActor.assumeIsolated {
+            self.handleDiscovery(peripheral: peripheral, advertisementData: advertisementData, rssi: rssiValue)
+        }
+    }
+
+    // MARK: Main-actor handling
+
+    private func handleStateUpdate(_ central: CBCentralManager) {
+        switch central.state {
+        case .poweredOn:
+            availability = .poweredOn
+            beginScanIfPossible()
+        case .poweredOff:
+            availability = .poweredOff
+            isScanning = false
+            scanStartedAt = nil
+        case .unauthorized:
+            availability = .unauthorized
+            isScanning = false
+            scanStartedAt = nil
+        case .unsupported:
+            availability = .unsupported
+            isScanning = false
+            scanStartedAt = nil
+        case .resetting:
+            availability = .resetting
+            isScanning = false
+            scanStartedAt = nil
+        case .unknown:
+            availability = .unknown
+            isScanning = false
+            scanStartedAt = nil
+        @unknown default:
+            availability = .unknown
+            isScanning = false
+            scanStartedAt = nil
+        }
+    }
+
+    private func handleDiscovery(peripheral: CBPeripheral, advertisementData: [String: Any], rssi: Int) {
+        // 127 is the CoreBluetooth sentinel for "RSSI not available".
+        guard rssi != 127, rssi < 0 || rssi == 0 else { return }
+        let now = Date()
+        let localName = advertisementData[CBAdvertisementDataLocalNameKey] as? String
+        let advertisedName = localName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedName: String? = {
+            if let advertisedName, !advertisedName.isEmpty { return advertisedName }
+            if let name = peripheral.name, !name.isEmpty { return name }
+            return nil
+        }()
+
+        let txPower = (advertisementData[CBAdvertisementDataTxPowerLevelKey] as? NSNumber)?.intValue
+        let manufacturerData = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data
+        var manufacturerID: Int?
+        if let manufacturerData, manufacturerData.count >= 2 {
+            manufacturerID = Int(manufacturerData[manufacturerData.startIndex])
+                | (Int(manufacturerData[manufacturerData.startIndex + 1]) << 8)
+        }
+        let manufacturerHex = manufacturerData?.map { String(format: "%02X", $0) }.joined(separator: " ") ?? ""
+        let serviceUUIDs = ((advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]) ?? []).map(\.uuidString)
+        let overflowUUIDs = ((advertisementData[CBAdvertisementDataOverflowServiceUUIDsKey] as? [CBUUID]) ?? []).map(\.uuidString)
+        let connectable = (advertisementData[CBAdvertisementDataIsConnectable] as? NSNumber)?.boolValue ?? false
+
+        totalAdvertisements += 1
+
+        if var existing = store[peripheral.identifier] {
+            if let resolvedName, !resolvedName.isEmpty { existing.name = resolvedName }
+            existing.rssi = rssi
+            if let txPower { existing.txPower = txPower }
+            if let manufacturerID { existing.manufacturerID = manufacturerID }
+            if !manufacturerHex.isEmpty { existing.manufacturerDataHex = manufacturerHex }
+            var merged = existing.serviceUUIDs
+            for uuid in serviceUUIDs + overflowUUIDs where !merged.contains(uuid) {
+                merged.append(uuid)
+            }
+            existing.serviceUUIDs = merged
+            existing.isConnectable = existing.isConnectable || connectable
+            existing.lastSeen = now
+            existing.advertisementCount += 1
+            store[peripheral.identifier] = existing
+        } else {
+            store[peripheral.identifier] = BLEDevice(
+                id: peripheral.identifier,
+                name: resolvedName,
+                rssi: rssi,
+                txPower: txPower,
+                manufacturerID: manufacturerID,
+                manufacturerDataHex: manufacturerHex,
+                serviceUUIDs: serviceUUIDs + overflowUUIDs,
+                isConnectable: connectable,
+                firstSeen: now,
+                lastSeen: now,
+                advertisementCount: 1
+            )
+        }
+
+        scheduleFlush()
+    }
+
+    private func scheduleFlush() {
+        guard flushTask == nil else { return }
+        flushTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(240))
+            guard !Task.isCancelled else { return }
+            self?.flushNow()
+        }
+    }
+
+    private func flushNow() {
+        flushTask?.cancel()
+        flushTask = nil
+        guard !store.isEmpty || !devices.isEmpty else { return }
+        devices = store.values.sorted { lhs, rhs in
+            if lhs.rssi != rhs.rssi { return lhs.rssi > rhs.rssi }
+            if lhs.lastSeen != rhs.lastSeen { return lhs.lastSeen > rhs.lastSeen }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
+        lastFlush = Date()
+    }
+}

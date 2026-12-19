@@ -1,0 +1,430 @@
+import Foundation
+
+// MARK: - IPv4 helpers
+
+/// Small, allocation-free IPv4 utility set used across scanners and tests.
+/// Addresses are represented as host-order UInt32 values (192.168.1.1 == 0xC0A80101).
+enum IPv4 {
+    static func parse(_ string: String) -> UInt32? {
+        var addr = in_addr()
+        guard inet_pton(AF_INET, string, &addr) == 1 else { return nil }
+        return UInt32(bigEndian: addr.s_addr)
+    }
+
+    static func string(_ value: UInt32) -> String {
+        var addr = in_addr(s_addr: value.bigEndian)
+        var buffer = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+        inet_ntop(AF_INET, &addr, &buffer, socklen_t(INET_ADDRSTRLEN))
+        return buffer.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+    }
+
+    static func mask(forPrefix prefix: Int) -> UInt32 {
+        let clamped = min(max(prefix, 0), 32)
+        if clamped == 0 { return 0 }
+        return ~UInt32(0) << UInt32(32 - clamped)
+    }
+
+    static func prefix(forMask mask: UInt32) -> Int {
+        mask.nonzeroBitCount
+    }
+
+    static func network(ip: UInt32, prefix: Int) -> UInt32 {
+        ip & mask(forPrefix: prefix)
+    }
+
+    static func broadcast(ip: UInt32, prefix: Int) -> UInt32 {
+        network(ip: ip, prefix: prefix) | ~mask(forPrefix: prefix)
+    }
+
+    /// Usable host addresses, excluding network and broadcast addresses for prefixes <= 30.
+    static func hostRange(ip: UInt32, prefix: Int) -> ClosedRange<UInt32>? {
+        guard prefix <= 30 else { return nil }
+        let net = network(ip: ip, prefix: prefix)
+        let bcast = broadcast(ip: ip, prefix: prefix)
+        guard bcast > net + 1 else { return nil }
+        return (net + 1)...(bcast - 1)
+    }
+
+    static func hostCount(prefix: Int) -> Int {
+        guard prefix <= 30 else { return 0 }
+        return max(0, (1 << (32 - prefix)) - 2)
+    }
+
+    static func contains(ip: UInt32, network net: UInt32, prefix: Int) -> Bool {
+        (ip & mask(forPrefix: prefix)) == (net & mask(forPrefix: prefix))
+    }
+
+    static func isPrivate(_ value: UInt32) -> Bool {
+        let a = (value >> 24) & 0xFF
+        let b = (value >> 16) & 0xFF
+        return a == 10
+            || (a == 172 && (16...31).contains(b))
+            || (a == 192 && b == 168)
+            || (a == 169 && b == 254)
+            || (a == 100 && (64...127).contains(b))
+    }
+
+    static func isLinkLocal(_ value: UInt32) -> Bool {
+        (value >> 16) == 0xA9FE
+    }
+
+    static func isMulticastOrReserved(_ value: UInt32) -> Bool {
+        let a = (value >> 24) & 0xFF
+        return a == 0 || a >= 224
+    }
+}
+
+// MARK: - Interfaces
+
+struct IPv4Network: Identifiable, Hashable, Sendable {
+    let address: UInt32
+    let netmask: UInt32
+    let prefixLength: Int
+
+    var id: String { "\(addressString)/\(prefixLength)" }
+    var addressString: String { IPv4.string(address) }
+    var netmaskString: String { IPv4.string(netmask) }
+    var networkAddress: UInt32 { IPv4.network(ip: address, prefix: prefixLength) }
+    var broadcastAddress: UInt32 { IPv4.broadcast(ip: address, prefix: prefixLength) }
+    var networkString: String { IPv4.string(networkAddress) }
+    var broadcastString: String { IPv4.string(broadcastAddress) }
+    var hostCount: Int { IPv4.hostCount(prefix: prefixLength) }
+    var cidr: String { "\(addressString)/\(prefixLength)" }
+}
+
+struct NetworkInterfaceInfo: Identifiable, Hashable, Sendable {
+    let name: String
+    let displayName: String
+    let isUp: Bool
+    let isRunning: Bool
+    let isLoopback: Bool
+    let isPointToPoint: Bool
+    let macAddress: String?
+    let ipv4: [IPv4Network]
+    let ipv6: [String]
+    let index: UInt32
+
+    var id: String { name }
+    var primaryIPv4: IPv4Network? { ipv4.first }
+    var kindLabel: String { displayName.isEmpty ? name : displayName }
+
+    var isScannable: Bool {
+        guard isUp, isRunning, !isLoopback, !isPointToPoint, let net = primaryIPv4 else { return false }
+        let hosts = net.hostCount
+        return hosts >= 2 && hosts <= 4094
+    }
+}
+
+// MARK: - Interfaces for LAN scan
+
+struct LANInterface: Identifiable, Hashable, Sendable {
+    let name: String
+    let displayName: String
+    let network: IPv4Network
+    let macAddress: String?
+    let index: UInt32
+    let isPrimary: Bool
+    let gateway: String?
+
+    var id: String { "\(name)-\(network.addressString)" }
+    var title: String { displayName.isEmpty ? name : displayName }
+    var hostCount: Int { network.hostCount }
+    var isSupported: Bool { hostCount >= 2 && hostCount <= 4094 }
+}
+
+struct NetworkSnapshot: Sendable {
+    var hostName: String
+    var interfaces: [NetworkInterfaceInfo]
+    var primaryInterfaceName: String?
+    var defaultGateway: String?
+    var dnsServers: [String]
+    var searchDomains: [String]
+
+    var primaryInterface: NetworkInterfaceInfo? {
+        if let primaryInterfaceName, let match = interfaces.first(where: { $0.name == primaryInterfaceName }) {
+            return match
+        }
+        return interfaces.first(where: { $0.isUp && !$0.isLoopback && $0.primaryIPv4 != nil })
+    }
+
+    var activeInterfaces: [NetworkInterfaceInfo] {
+        interfaces.filter { $0.isUp && !$0.isLoopback && $0.primaryIPv4 != nil }
+    }
+
+    var localIPv4Addresses: Set<String> {
+        Set(interfaces.flatMap { $0.ipv4.map(\.addressString) })
+    }
+
+    func lanInterfaces() -> [LANInterface] {
+        let prim = primaryInterface?.name
+        var result: [LANInterface] = []
+        for iface in interfaces {
+            guard iface.isUp, iface.isRunning, !iface.isLoopback, !iface.isPointToPoint,
+                  let net = iface.primaryIPv4 else { continue }
+            result.append(LANInterface(
+                name: iface.name,
+                displayName: iface.displayName,
+                network: net,
+                macAddress: iface.macAddress,
+                index: iface.index,
+                isPrimary: iface.name == prim,
+                gateway: iface.name == prim ? defaultGateway : nil
+            ))
+        }
+        return result.sorted { lhs, rhs in
+            if lhs.isPrimary != rhs.isPrimary { return lhs.isPrimary }
+            if lhs.isSupported != rhs.isSupported { return lhs.isSupported }
+            return lhs.name < rhs.name
+        }
+    }
+}
+
+// MARK: - LAN scan models
+
+enum DiscoveryMethod: String, Hashable, Sendable, CaseIterable {
+    case icmp = "ICMP"
+    case arp = "ARP"
+    case tcp = "TCP"
+    case bonjour = "Bonjour"
+}
+
+enum DeviceKind: String, Hashable, Sendable {
+    case router
+    case computer
+    case phone
+    case tablet
+    case printer
+    case tv
+    case speaker
+    case nas
+    case iot
+    case unknown
+
+    var label: String {
+        switch self {
+        case .router: "路由器 / 网关"
+        case .computer: "电脑"
+        case .phone: "手机"
+        case .tablet: "平板"
+        case .printer: "打印机"
+        case .tv: "电视 / 投影"
+        case .speaker: "音箱 / 音频"
+        case .nas: "NAS / 存储"
+        case .iot: "智能家居"
+        case .unknown: "未知设备"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .router: "wifi.router"
+        case .computer: "desktopcomputer"
+        case .phone: "iphone"
+        case .tablet: "ipad"
+        case .printer: "printer"
+        case .tv: "appletv"
+        case .speaker: "hifispeaker"
+        case .nas: "externaldrive.connected.to.line.below"
+        case .iot: "house"
+        case .unknown: "questionmark.circle"
+        }
+    }
+}
+
+struct OpenPort: Identifiable, Hashable, Sendable {
+    let port: Int
+    let service: String
+    let latencyMS: Double?
+
+    var id: Int { port }
+    var displayService: String { service.isEmpty ? "未知服务" : service }
+}
+
+struct BonjourService: Identifiable, Hashable, Sendable {
+    let name: String
+    let type: String
+    let port: Int
+    let hostname: String?
+    let txt: [String: String]
+
+    var id: String { "\(type)|\(name)|\(port)" }
+
+    var friendlyType: String { PortCatalog.bonjourTypeLabel(type) }
+
+    var cleanedName: String {
+        // RAOP instances often look like "AABBCCDDEEFF@Living Room".
+        if let at = name.firstIndex(of: "@") {
+            let prefix = name[..<at]
+            if prefix.count >= 8, prefix.allSatisfy({ $0.isHexDigit }) {
+                return String(name[name.index(after: at)...])
+            }
+        }
+        return name
+    }
+}
+
+struct DiscoveredDevice: Identifiable, Hashable, Sendable {
+    let ip: String
+    var macAddress: String?
+    var vendor: String?
+    var hostname: String?
+    var bonjourName: String?
+    var openPorts: [OpenPort]
+    var bonjourServices: [BonjourService]
+    var latencyMS: Double?
+    var discoveryMethods: Set<DiscoveryMethod>
+    var lastSeen: Date
+    var isGateway: Bool
+
+    var id: String { ip }
+
+    var displayName: String {
+        if let bonjourName, !bonjourName.isEmpty { return bonjourName }
+        if let hostname, !hostname.isEmpty {
+            let trimmed = hostname.hasSuffix(".local") ? String(hostname.dropLast(6)) : hostname
+            if !trimmed.isEmpty { return trimmed }
+        }
+        if isGateway { return "网关设备" }
+        // Short vendor names make friendly titles ("Nintendo"), while long corporate
+        // names stay in the vendor chip so the title does not turn into a truncated legal name.
+        if let vendor, !vendor.isEmpty, vendor.count <= 18 { return vendor }
+        return "未知设备"
+    }
+
+    var kind: DeviceKind {
+        DeviceKind.infer(device: self)
+    }
+
+    var sortedPorts: [OpenPort] { openPorts.sorted { $0.port < $1.port } }
+
+    /// The first Bonjour instance name that represents the device itself.
+    var primaryBonjourTypeLabel: String? {
+        bonjourServices.first(where: { !$0.friendlyType.isEmpty })?.friendlyType
+    }
+}
+
+extension DeviceKind {
+    static func infer(device: DiscoveredDevice) -> DeviceKind {
+        let services = device.bonjourServices.map { $0.type.lowercased() + " " + $0.cleanedName.lowercased() }
+        let serviceBlob = services.joined(separator: " ")
+        let nameBlob = (device.bonjourName ?? "") + " " + (device.hostname ?? "") + " " + (device.vendor ?? "")
+        let lowerName = nameBlob.lowercased()
+        let ports = Set(device.openPorts.map(\.port))
+
+        if device.isGateway { return .router }
+        if serviceBlob.contains("_ipp.") || serviceBlob.contains("_printer.") || serviceBlob.contains("_pdl-datastream.")
+            || ports.contains(9100) || ports.contains(515) || ports.contains(631) {
+            return .printer
+        }
+        if serviceBlob.contains("_companion-link.") || serviceBlob.contains("_apple-mobdev2.") {
+            if lowerName.contains("ipad") { return .tablet }
+            if lowerName.contains("iphone") || lowerName.contains("ipod") { return .phone }
+            if lowerName.contains("mac") || lowerName.contains("macbook") || lowerName.contains("imac") { return .computer }
+        }
+        if lowerName.contains("ipad") { return .tablet }
+        if lowerName.contains("iphone") || lowerName.contains("android") || lowerName.contains("pixel") || lowerName.contains("galaxy") {
+            return .phone
+        }
+        if serviceBlob.contains("_googlecast.") || serviceBlob.contains("_airplay.") || serviceBlob.contains("_raop.") {
+            if lowerName.contains("tv") || lowerName.contains("appletv") || lowerName.contains("电视") || lowerName.contains("投影") {
+                return .tv
+            }
+            return .speaker
+        }
+        if serviceBlob.contains("_smb.") || serviceBlob.contains("_afpovertcp.") || lowerName.contains("nas")
+            || lowerName.contains("synology") || lowerName.contains("qnap") || lowerName.contains("homelab")
+            || ports.contains(445) && ports.contains(548) {
+            return .nas
+        }
+        if ports.contains(3389) || lowerName.contains("windows") || lowerName.contains("mac") || lowerName.contains("linux")
+            || ports.contains(22) || ports.contains(5900) {
+            return .computer
+        }
+        if serviceBlob.contains("_miot") || serviceBlob.contains("_homekit") || serviceBlob.contains("_hap.")
+            || serviceBlob.contains("_matter.") || ports.contains(1883) || lowerName.contains("gateway") {
+            return .iot
+        }
+        if lowerName.contains("router") || lowerName.contains("gateway") || lowerName.contains("路由") {
+            return .router
+        }
+        return .unknown
+    }
+}
+
+// MARK: - Scan configuration
+
+enum ScanProfile: String, CaseIterable, Identifiable, Sendable {
+    case quick
+    case balanced
+    case deep
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .quick: "极速"
+        case .balanced: "均衡"
+        case .deep: "深度"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .quick: "约 1–2 秒 · 快速了解网络"
+        case .balanced: "约 2–3 秒 · 推荐"
+        case .deep: "约 3–5 秒 · 更多端口"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .quick: "bolt.fill"
+        case .balanced: "scalemass.fill"
+        case .deep: "scope"
+        }
+    }
+
+    var discoveryPorts: [Int] {
+        switch self {
+        case .quick:
+            [22, 80, 443, 445, 5000, 7000, 8080, 8443]
+        case .balanced:
+            [22, 53, 80, 139, 443, 445, 548, 554, 631, 1883, 3389, 5000, 5900, 7000,
+             8008, 8009, 8080, 8443, 9100, 62078]
+        case .deep:
+            PortCatalog.topPorts(64)
+        }
+    }
+
+    var connectTimeout: TimeInterval {
+        switch self {
+        case .quick: 0.22
+        case .balanced: 0.32
+        case .deep: 0.40
+        }
+    }
+
+    var pingTimeout: TimeInterval {
+        switch self {
+        case .quick: 0.55
+        case .balanced: 0.85
+        case .deep: 1.05
+        }
+    }
+
+    var bonjourDuration: TimeInterval {
+        switch self {
+        case .quick: 1.1
+        case .balanced: 1.8
+        case .deep: 2.6
+        }
+    }
+
+    var concurrency: Int {
+        switch self {
+        case .quick: 320
+        case .balanced: 448
+        case .deep: 576
+        }
+    }
+}

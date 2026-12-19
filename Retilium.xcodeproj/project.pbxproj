@@ -1,0 +1,690 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		140173FC1A81C8AF2108DFC3 /* CoreBluetooth.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A63E3D8ED422F5C690F24F6B /* CoreBluetooth.framework */; };
+		145FF07BFC5ECE961ACAD503 /* SignalViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B45010A198DA6A833A008A9B /* SignalViews.swift */; };
+		2549AE878C88407C93F27B05 /* QuickLook.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B72C1D5A3F9C0FCEC1D32BED /* QuickLook.framework */; };
+		283839F1E4A0BDB1B28F18EC /* CoreLocation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DCC1D8403BE307C47759CA5F /* CoreLocation.framework */; };
+		2A3E31E33C0201900941F28C /* WiFiService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F9AB32CB2C4F8D32EC22FA6 /* WiFiService.swift */; };
+		3574B52CF81095315ED7BDC5 /* BluetoothScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E6B4D1CFBF6DE0796561CD9 /* BluetoothScanner.swift */; };
+		407AF866DD9474D3D68EE2DC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ADD2088A7EC3D5429893DDA5 /* Assets.xcassets */; };
+		485077F9B73FA7F4DA63D56B /* WiFiViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 604934D8E41DAA6AAB53D7E7 /* WiFiViewModel.swift */; };
+		4B5CE10B54C537C39954A833 /* PortScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5F63771BDF69285C7E0BBA2 /* PortScanner.swift */; };
+		4DB0C779E937E6BAE52152A0 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E99135234E9BBD5E7E30AD0 /* RootView.swift */; };
+		501D7C7DFC185AD471A93428 /* ProcessRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DF0E2C1039EBE9652259DD7 /* ProcessRunner.swift */; };
+		524E37D5B1A64CB7A492C736 /* ARPService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231940478FEA37E2F8336B03 /* ARPService.swift */; };
+		5BAFAF0FE8BF26BA9E097C2B /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27EA7F3061DD1A3AAFEBB704 /* SidebarView.swift */; };
+		615EB802B82F3C3A998C4915 /* SystemInfoViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 265876A4CBB90944D535C196 /* SystemInfoViewModel.swift */; };
+		68C4E11566ADCFC2F65FE2D6 /* oui.json in Resources */ = {isa = PBXBuildFile; fileRef = 96BA72939A365FC546A3241B /* oui.json */; };
+		6F5E640EA5CBC1098300501F /* RetiliumApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92A910332DED83E3F3999B3C /* RetiliumApp.swift */; };
+		71F3F76433FBEA95F4E517FD /* RetiliumCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BB6BFC5412E427DF7A08A33 /* RetiliumCoreTests.swift */; };
+		77C2E48C44606BEF9D5A0E5E /* ReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EF57A98839534EE4823F73A /* ReportBuilder.swift */; };
+		852E4C56B99B90C1CDEF87AD /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E428B22F378A863C0CA5BF5 /* DashboardView.swift */; };
+		8993B6A462408127E8A42EE3 /* SystemInfoService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3902C3C82C7C9C368F3EB9FD /* SystemInfoService.swift */; };
+		8DF0F5F9BC040F1C49232F40 /* DeviceInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 416A6B8EE675BFC5ECE5277D /* DeviceInspectorView.swift */; };
+		8E159D72EE51830D67FE6CF6 /* NetworkInfoService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC8E4BEDFB7EA7064F05F195 /* NetworkInfoService.swift */; };
+		8FF0A3955A62C8447C979251 /* LANScannerViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35BBEF5E9364F3A24F0A441A /* LANScannerViewModel.swift */; };
+		916FDD868669D023CBB95E68 /* SystemInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F448668DA94A18A356F4956 /* SystemInfoView.swift */; };
+		99A469C03E2AF58AD783081D /* WirelessModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AB0D2A53E4FC9BA4DC54AEC /* WirelessModels.swift */; };
+		9BE3A69C8A86C2984D064DA1 /* OUIStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C6F1D85F23180AD48BFE317 /* OUIStore.swift */; };
+		9EA6CDDD0BF156025B939ED4 /* LocalPortsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6445B6EA1EF331DBB8A1C51 /* LocalPortsView.swift */; };
+		A28267140D0DDA9108A1A85C /* LocalPortService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9376CF6061FE408FF333EE44 /* LocalPortService.swift */; };
+		A5ED41594C3B691937659337 /* ICMPPinger.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFFE491BB51BE0830DBE80DD /* ICMPPinger.swift */; };
+		AAA5EC0BB253CE7D6BDB3DA0 /* LocalPortsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 207099A9A7F386D3B320FE4C /* LocalPortsViewModel.swift */; };
+		B7877C6DC9BA9D601763B357 /* BluetoothView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B71103376715F88169FF99AA /* BluetoothView.swift */; };
+		BC4486F0099865861FF5A230 /* CoreWLAN.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 01A83EA2952822249779AE28 /* CoreWLAN.framework */; };
+		C1BA23849CA976AE69E0109B /* AppSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 358E9975FD11B4DC32DC8095 /* AppSection.swift */; };
+		C225062BA37FA5B9B431EDBA /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A9D28B4C9F5C468F99E1E30 /* Theme.swift */; };
+		C3B164D0AD90AD3562B77153 /* BonjourDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8F73D9391D2B33C0AAA0DCC /* BonjourDiscovery.swift */; };
+		C55112125FF1696E6C079911 /* WiFiView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 629D7272C4D5BDCC371E5C9C /* WiFiView.swift */; };
+		C77D3DAAD4F54AED3229D781 /* RetiliumIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A28A7EE63186225A0EE5C4 /* RetiliumIntegrationTests.swift */; };
+		CE9ABC50671786E31813BC43 /* NetworkModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 896C2EC78A4B750ABEE74A5B /* NetworkModels.swift */; };
+		D24FEC6D3C2B449E535DF58A /* PortModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32729BB9DC4A0CCF1B799E00 /* PortModels.swift */; };
+		DE418213D36244BB05E3E13F /* LANScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECDA43E82400704B9F8B793A /* LANScannerView.swift */; };
+		E49632525FA7AA556EEE0C27 /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0FF71BD94349E6EBD3AED5F7 /* SystemConfiguration.framework */; };
+		EF298CFC1D570E28871F4A7A /* LANScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE6743FA79C512E95D502F5 /* LANScanner.swift */; };
+		FA651FDF8B80747E775C8E17 /* SystemModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 647AE7DC79AAD5C639D7813E /* SystemModels.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A5D85D85F971D8DE60707322 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 08EFEBE4155FD62407506F25 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 48A6417224D570A4EF3D3F11;
+			remoteInfo = Retilium;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		004473D83BCE866B7BBE432E /* Retilium.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Retilium.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		01A83EA2952822249779AE28 /* CoreWLAN.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreWLAN.framework; path = System/Library/Frameworks/CoreWLAN.framework; sourceTree = SDKROOT; };
+		0E6B4D1CFBF6DE0796561CD9 /* BluetoothScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothScanner.swift; sourceTree = "<group>"; };
+		0F448668DA94A18A356F4956 /* SystemInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemInfoView.swift; sourceTree = "<group>"; };
+		0FF71BD94349E6EBD3AED5F7 /* SystemConfiguration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SystemConfiguration.framework; path = System/Library/Frameworks/SystemConfiguration.framework; sourceTree = SDKROOT; };
+		1A9D28B4C9F5C468F99E1E30 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		1BB6BFC5412E427DF7A08A33 /* RetiliumCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetiliumCoreTests.swift; sourceTree = "<group>"; };
+		1EE6743FA79C512E95D502F5 /* LANScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANScanner.swift; sourceTree = "<group>"; };
+		207099A9A7F386D3B320FE4C /* LocalPortsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalPortsViewModel.swift; sourceTree = "<group>"; };
+		231940478FEA37E2F8336B03 /* ARPService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARPService.swift; sourceTree = "<group>"; };
+		265876A4CBB90944D535C196 /* SystemInfoViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemInfoViewModel.swift; sourceTree = "<group>"; };
+		27EA7F3061DD1A3AAFEBB704 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
+		32729BB9DC4A0CCF1B799E00 /* PortModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortModels.swift; sourceTree = "<group>"; };
+		358E9975FD11B4DC32DC8095 /* AppSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSection.swift; sourceTree = "<group>"; };
+		35BBEF5E9364F3A24F0A441A /* LANScannerViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANScannerViewModel.swift; sourceTree = "<group>"; };
+		3902C3C82C7C9C368F3EB9FD /* SystemInfoService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemInfoService.swift; sourceTree = "<group>"; };
+		416A6B8EE675BFC5ECE5277D /* DeviceInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceInspectorView.swift; sourceTree = "<group>"; };
+		4B9E95D223C7A849E75DA58F /* RetiliumTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RetiliumTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4DF0E2C1039EBE9652259DD7 /* ProcessRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessRunner.swift; sourceTree = "<group>"; };
+		4EF57A98839534EE4823F73A /* ReportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportBuilder.swift; sourceTree = "<group>"; };
+		604934D8E41DAA6AAB53D7E7 /* WiFiViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiViewModel.swift; sourceTree = "<group>"; };
+		629D7272C4D5BDCC371E5C9C /* WiFiView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiView.swift; sourceTree = "<group>"; };
+		647AE7DC79AAD5C639D7813E /* SystemModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemModels.swift; sourceTree = "<group>"; };
+		7E99135234E9BBD5E7E30AD0 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		896C2EC78A4B750ABEE74A5B /* NetworkModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkModels.swift; sourceTree = "<group>"; };
+		8AB0D2A53E4FC9BA4DC54AEC /* WirelessModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WirelessModels.swift; sourceTree = "<group>"; };
+		92A910332DED83E3F3999B3C /* RetiliumApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetiliumApp.swift; sourceTree = "<group>"; };
+		9376CF6061FE408FF333EE44 /* LocalPortService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalPortService.swift; sourceTree = "<group>"; };
+		96A28A7EE63186225A0EE5C4 /* RetiliumIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetiliumIntegrationTests.swift; sourceTree = "<group>"; };
+		96BA72939A365FC546A3241B /* oui.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = oui.json; sourceTree = "<group>"; };
+		9C6F1D85F23180AD48BFE317 /* OUIStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OUIStore.swift; sourceTree = "<group>"; };
+		9E428B22F378A863C0CA5BF5 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		9F9AB32CB2C4F8D32EC22FA6 /* WiFiService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiService.swift; sourceTree = "<group>"; };
+		A5F63771BDF69285C7E0BBA2 /* PortScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortScanner.swift; sourceTree = "<group>"; };
+		A63E3D8ED422F5C690F24F6B /* CoreBluetooth.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreBluetooth.framework; path = System/Library/Frameworks/CoreBluetooth.framework; sourceTree = SDKROOT; };
+		A6445B6EA1EF331DBB8A1C51 /* LocalPortsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalPortsView.swift; sourceTree = "<group>"; };
+		A8F73D9391D2B33C0AAA0DCC /* BonjourDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BonjourDiscovery.swift; sourceTree = "<group>"; };
+		ADD2088A7EC3D5429893DDA5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B45010A198DA6A833A008A9B /* SignalViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignalViews.swift; sourceTree = "<group>"; };
+		B71103376715F88169FF99AA /* BluetoothView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothView.swift; sourceTree = "<group>"; };
+		B72C1D5A3F9C0FCEC1D32BED /* QuickLook.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuickLook.framework; path = System/Library/Frameworks/QuickLook.framework; sourceTree = SDKROOT; };
+		CC8E4BEDFB7EA7064F05F195 /* NetworkInfoService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkInfoService.swift; sourceTree = "<group>"; };
+		DCC1D8403BE307C47759CA5F /* CoreLocation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreLocation.framework; path = System/Library/Frameworks/CoreLocation.framework; sourceTree = SDKROOT; };
+		DFFE491BB51BE0830DBE80DD /* ICMPPinger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICMPPinger.swift; sourceTree = "<group>"; };
+		ECDA43E82400704B9F8B793A /* LANScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANScannerView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		9E69BFA4A0E8F0604159596A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BC4486F0099865861FF5A230 /* CoreWLAN.framework in Frameworks */,
+				283839F1E4A0BDB1B28F18EC /* CoreLocation.framework in Frameworks */,
+				140173FC1A81C8AF2108DFC3 /* CoreBluetooth.framework in Frameworks */,
+				E49632525FA7AA556EEE0C27 /* SystemConfiguration.framework in Frameworks */,
+				2549AE878C88407C93F27B05 /* QuickLook.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		231B8794B38A747DC56BADEB /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				ADD2088A7EC3D5429893DDA5 /* Assets.xcassets */,
+				96BA72939A365FC546A3241B /* oui.json */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		47F1424631F30BBF9A9D2B9F /* App */ = {
+			isa = PBXGroup;
+			children = (
+				358E9975FD11B4DC32DC8095 /* AppSection.swift */,
+				92A910332DED83E3F3999B3C /* RetiliumApp.swift */,
+				7E99135234E9BBD5E7E30AD0 /* RootView.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		531B66DEDC22CB43F74AAD2C /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				35BBEF5E9364F3A24F0A441A /* LANScannerViewModel.swift */,
+				207099A9A7F386D3B320FE4C /* LocalPortsViewModel.swift */,
+				265876A4CBB90944D535C196 /* SystemInfoViewModel.swift */,
+				604934D8E41DAA6AAB53D7E7 /* WiFiViewModel.swift */,
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		82159AE64076B582DD294F09 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				A63E3D8ED422F5C690F24F6B /* CoreBluetooth.framework */,
+				DCC1D8403BE307C47759CA5F /* CoreLocation.framework */,
+				01A83EA2952822249779AE28 /* CoreWLAN.framework */,
+				B72C1D5A3F9C0FCEC1D32BED /* QuickLook.framework */,
+				0FF71BD94349E6EBD3AED5F7 /* SystemConfiguration.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		87A602ED121FD2970AB25315 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				BFF1AFD7A1720A763E528FFA /* Components */,
+				B71103376715F88169FF99AA /* BluetoothView.swift */,
+				9E428B22F378A863C0CA5BF5 /* DashboardView.swift */,
+				416A6B8EE675BFC5ECE5277D /* DeviceInspectorView.swift */,
+				ECDA43E82400704B9F8B793A /* LANScannerView.swift */,
+				A6445B6EA1EF331DBB8A1C51 /* LocalPortsView.swift */,
+				27EA7F3061DD1A3AAFEBB704 /* SidebarView.swift */,
+				0F448668DA94A18A356F4956 /* SystemInfoView.swift */,
+				629D7272C4D5BDCC371E5C9C /* WiFiView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		9C7B80992EDC69455B067FFF /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				231940478FEA37E2F8336B03 /* ARPService.swift */,
+				0E6B4D1CFBF6DE0796561CD9 /* BluetoothScanner.swift */,
+				A8F73D9391D2B33C0AAA0DCC /* BonjourDiscovery.swift */,
+				DFFE491BB51BE0830DBE80DD /* ICMPPinger.swift */,
+				1EE6743FA79C512E95D502F5 /* LANScanner.swift */,
+				9376CF6061FE408FF333EE44 /* LocalPortService.swift */,
+				CC8E4BEDFB7EA7064F05F195 /* NetworkInfoService.swift */,
+				9C6F1D85F23180AD48BFE317 /* OUIStore.swift */,
+				A5F63771BDF69285C7E0BBA2 /* PortScanner.swift */,
+				4DF0E2C1039EBE9652259DD7 /* ProcessRunner.swift */,
+				4EF57A98839534EE4823F73A /* ReportBuilder.swift */,
+				3902C3C82C7C9C368F3EB9FD /* SystemInfoService.swift */,
+				9F9AB32CB2C4F8D32EC22FA6 /* WiFiService.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		A2EF0E506911638E26F54FDF /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				004473D83BCE866B7BBE432E /* Retilium.app */,
+				4B9E95D223C7A849E75DA58F /* RetiliumTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B2D65B085E3EF3188191321A /* RetiliumTests */ = {
+			isa = PBXGroup;
+			children = (
+				1BB6BFC5412E427DF7A08A33 /* RetiliumCoreTests.swift */,
+				96A28A7EE63186225A0EE5C4 /* RetiliumIntegrationTests.swift */,
+			);
+			path = RetiliumTests;
+			sourceTree = "<group>";
+		};
+		BFF1AFD7A1720A763E528FFA /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				B45010A198DA6A833A008A9B /* SignalViews.swift */,
+				1A9D28B4C9F5C468F99E1E30 /* Theme.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		C46B56B6FAC87862C33085FE = {
+			isa = PBXGroup;
+			children = (
+				D0F22BC8BF9B66A89F16E1BE /* Retilium */,
+				B2D65B085E3EF3188191321A /* RetiliumTests */,
+				82159AE64076B582DD294F09 /* Frameworks */,
+				A2EF0E506911638E26F54FDF /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D0F22BC8BF9B66A89F16E1BE /* Retilium */ = {
+			isa = PBXGroup;
+			children = (
+				47F1424631F30BBF9A9D2B9F /* App */,
+				F9F51EF439F9D87F5E8A56E0 /* Models */,
+				231B8794B38A747DC56BADEB /* Resources */,
+				9C7B80992EDC69455B067FFF /* Services */,
+				531B66DEDC22CB43F74AAD2C /* ViewModels */,
+				87A602ED121FD2970AB25315 /* Views */,
+			);
+			path = Retilium;
+			sourceTree = "<group>";
+		};
+		F9F51EF439F9D87F5E8A56E0 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				896C2EC78A4B750ABEE74A5B /* NetworkModels.swift */,
+				32729BB9DC4A0CCF1B799E00 /* PortModels.swift */,
+				647AE7DC79AAD5C639D7813E /* SystemModels.swift */,
+				8AB0D2A53E4FC9BA4DC54AEC /* WirelessModels.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		48A6417224D570A4EF3D3F11 /* Retilium */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5581857C95C5C56DCAF7F597 /* Build configuration list for PBXNativeTarget "Retilium" */;
+			buildPhases = (
+				1F607FE3DFDBE7713B1E810A /* Sources */,
+				DFCC6E4EAD463EAD51EE61CA /* Resources */,
+				9E69BFA4A0E8F0604159596A /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Retilium;
+			packageProductDependencies = (
+			);
+			productName = Retilium;
+			productReference = 004473D83BCE866B7BBE432E /* Retilium.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A7D95C07C3BB9935BE3AE570 /* RetiliumTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A86EB1F2A9EF0534DE146C4C /* Build configuration list for PBXNativeTarget "RetiliumTests" */;
+			buildPhases = (
+				21A052D2B40BCCE11BB684C9 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				EA24C461936D3A5DAEA485EE /* PBXTargetDependency */,
+			);
+			name = RetiliumTests;
+			packageProductDependencies = (
+			);
+			productName = RetiliumTests;
+			productReference = 4B9E95D223C7A849E75DA58F /* RetiliumTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		08EFEBE4155FD62407506F25 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					48A6417224D570A4EF3D3F11 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+					A7D95C07C3BB9935BE3AE570 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = D421A867329F68DC9ABA609B /* Build configuration list for PBXProject "Retilium" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = C46B56B6FAC87862C33085FE;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A2EF0E506911638E26F54FDF /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				48A6417224D570A4EF3D3F11 /* Retilium */,
+				A7D95C07C3BB9935BE3AE570 /* RetiliumTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		DFCC6E4EAD463EAD51EE61CA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				407AF866DD9474D3D68EE2DC /* Assets.xcassets in Resources */,
+				68C4E11566ADCFC2F65FE2D6 /* oui.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1F607FE3DFDBE7713B1E810A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				524E37D5B1A64CB7A492C736 /* ARPService.swift in Sources */,
+				C1BA23849CA976AE69E0109B /* AppSection.swift in Sources */,
+				3574B52CF81095315ED7BDC5 /* BluetoothScanner.swift in Sources */,
+				B7877C6DC9BA9D601763B357 /* BluetoothView.swift in Sources */,
+				C3B164D0AD90AD3562B77153 /* BonjourDiscovery.swift in Sources */,
+				852E4C56B99B90C1CDEF87AD /* DashboardView.swift in Sources */,
+				8DF0F5F9BC040F1C49232F40 /* DeviceInspectorView.swift in Sources */,
+				A5ED41594C3B691937659337 /* ICMPPinger.swift in Sources */,
+				EF298CFC1D570E28871F4A7A /* LANScanner.swift in Sources */,
+				DE418213D36244BB05E3E13F /* LANScannerView.swift in Sources */,
+				8FF0A3955A62C8447C979251 /* LANScannerViewModel.swift in Sources */,
+				A28267140D0DDA9108A1A85C /* LocalPortService.swift in Sources */,
+				9EA6CDDD0BF156025B939ED4 /* LocalPortsView.swift in Sources */,
+				AAA5EC0BB253CE7D6BDB3DA0 /* LocalPortsViewModel.swift in Sources */,
+				8E159D72EE51830D67FE6CF6 /* NetworkInfoService.swift in Sources */,
+				CE9ABC50671786E31813BC43 /* NetworkModels.swift in Sources */,
+				9BE3A69C8A86C2984D064DA1 /* OUIStore.swift in Sources */,
+				D24FEC6D3C2B449E535DF58A /* PortModels.swift in Sources */,
+				4B5CE10B54C537C39954A833 /* PortScanner.swift in Sources */,
+				501D7C7DFC185AD471A93428 /* ProcessRunner.swift in Sources */,
+				77C2E48C44606BEF9D5A0E5E /* ReportBuilder.swift in Sources */,
+				6F5E640EA5CBC1098300501F /* RetiliumApp.swift in Sources */,
+				4DB0C779E937E6BAE52152A0 /* RootView.swift in Sources */,
+				5BAFAF0FE8BF26BA9E097C2B /* SidebarView.swift in Sources */,
+				145FF07BFC5ECE961ACAD503 /* SignalViews.swift in Sources */,
+				8993B6A462408127E8A42EE3 /* SystemInfoService.swift in Sources */,
+				916FDD868669D023CBB95E68 /* SystemInfoView.swift in Sources */,
+				615EB802B82F3C3A998C4915 /* SystemInfoViewModel.swift in Sources */,
+				FA651FDF8B80747E775C8E17 /* SystemModels.swift in Sources */,
+				C225062BA37FA5B9B431EDBA /* Theme.swift in Sources */,
+				2A3E31E33C0201900941F28C /* WiFiService.swift in Sources */,
+				C55112125FF1696E6C079911 /* WiFiView.swift in Sources */,
+				485077F9B73FA7F4DA63D56B /* WiFiViewModel.swift in Sources */,
+				99A469C03E2AF58AD783081D /* WirelessModels.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		21A052D2B40BCCE11BB684C9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				71F3F76433FBEA95F4E517FD /* RetiliumCoreTests.swift in Sources */,
+				C77D3DAAD4F54AED3229D781 /* RetiliumIntegrationTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		EA24C461936D3A5DAEA485EE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 48A6417224D570A4EF3D3F11 /* Retilium */;
+			targetProxy = A5D85D85F971D8DE60707322 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		146D2AD28F91AEA3B0992D62 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.RetiliumTests;
+				PRODUCT_MODULE_NAME = RetiliumTests;
+				PRODUCT_NAME = RetiliumTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Retilium.app/Contents/MacOS/Retilium";
+			};
+			name = Release;
+		};
+		5EC2806F4E860334C22353D4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Retilium/Resources/Info.plist;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.Retilium;
+				PRODUCT_NAME = Retilium;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		8DD33BA2D479D3505E750580 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Retilium/Resources/Info.plist;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.Retilium;
+				PRODUCT_NAME = Retilium;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		9BD75C63468FC22081AB4512 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.RetiliumTests;
+				PRODUCT_MODULE_NAME = RetiliumTests;
+				PRODUCT_NAME = RetiliumTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Retilium.app/Contents/MacOS/Retilium";
+			};
+			name = Debug;
+		};
+		E1DD577BE4F587B64935C196 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = Retilium/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.Retilium;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		F86424605638ECC04A45BA59 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = Retilium/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.Retilium;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5581857C95C5C56DCAF7F597 /* Build configuration list for PBXNativeTarget "Retilium" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E1DD577BE4F587B64935C196 /* Debug */,
+				F86424605638ECC04A45BA59 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A86EB1F2A9EF0534DE146C4C /* Build configuration list for PBXNativeTarget "RetiliumTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9BD75C63468FC22081AB4512 /* Debug */,
+				146D2AD28F91AEA3B0992D62 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D421A867329F68DC9ABA609B /* Build configuration list for PBXProject "Retilium" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5EC2806F4E860334C22353D4 /* Debug */,
+				8DD33BA2D479D3505E750580 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 08EFEBE4155FD62407506F25 /* Project object */;
+}

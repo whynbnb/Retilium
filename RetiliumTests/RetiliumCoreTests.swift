@@ -1,0 +1,258 @@
+import XCTest
+@testable import Retilium
+
+final class RetiliumCoreTests: XCTestCase {
+    // MARK: IPv4
+
+    func testIPv4NetworkMath() {
+        let ip = IPv4.parse("192.168.31.83")!
+        XCTAssertEqual(IPv4.string(ip), "192.168.31.83")
+        XCTAssertNotNil(IPv4.parse("192.168.31.83"))
+        XCTAssertNil(IPv4.parse("999.1.1.1"))
+        XCTAssertEqual(IPv4.prefix(forMask: IPv4.mask(forPrefix: 24)), 24)
+        let net = IPv4.network(ip: ip, prefix: 24)
+        XCTAssertEqual(IPv4.string(net), "192.168.31.0")
+        XCTAssertEqual(IPv4.string(IPv4.broadcast(ip: ip, prefix: 24)), "192.168.31.255")
+        let range = IPv4.hostRange(ip: ip, prefix: 24)!
+        XCTAssertEqual(IPv4.string(range.lowerBound), "192.168.31.1")
+        XCTAssertEqual(IPv4.string(range.upperBound), "192.168.31.254")
+        XCTAssertEqual(range.count, 254)
+        XCTAssertEqual(IPv4.hostCount(prefix: 24), 254)
+        XCTAssertEqual(IPv4.hostCount(prefix: 20), 4094)
+        XCTAssertTrue(IPv4.contains(ip: ip, network: net, prefix: 24))
+        XCTAssertFalse(IPv4.contains(ip: IPv4.parse("192.168.32.1")!, network: net, prefix: 24))
+        XCTAssertTrue(IPv4.isPrivate(ip))
+    }
+
+    func testIPv4EdgePrefixes() {
+        XCTAssertEqual(IPv4.mask(forPrefix: 0), 0)
+        XCTAssertEqual(IPv4.mask(forPrefix: 32), UInt32.max)
+        XCTAssertNil(IPv4.hostRange(ip: IPv4.parse("10.0.0.1")!, prefix: 31))
+        XCTAssertNil(IPv4.hostRange(ip: IPv4.parse("10.0.0.1")!, prefix: 32))
+        XCTAssertEqual(IPv4.hostCount(prefix: 30), 2)
+    }
+
+    // MARK: Port list parser
+
+    func testPortListParserAcceptsListsAndRanges() throws {
+        XCTAssertEqual(try PortListParser.parse("80,443, 8000-8003"), [80, 443, 8000, 8001, 8002, 8003])
+        XCTAssertEqual(try PortListParser.parse("443，80；80"), [80, 443])
+        XCTAssertEqual(try PortListParser.parse("1-3 5"), [1, 2, 3, 5])
+    }
+
+    func testPortListParserRejectsBadInput() {
+        XCTAssertThrowsError(try PortListParser.parse("   "))
+        XCTAssertThrowsError(try PortListParser.parse("abc"))
+        XCTAssertThrowsError(try PortListParser.parse("0"))
+        XCTAssertThrowsError(try PortListParser.parse("70000"))
+        XCTAssertThrowsError(try PortListParser.parse("90-80"))
+        XCTAssertThrowsError(try PortListParser.parse("80-90-100"))
+    }
+
+    func testPresetPortCounts() throws {
+        XCTAssertEqual(try PortScanPreset.common.ports(customText: "").count, 64)
+        XCTAssertEqual(try PortScanPreset.wellKnown.ports(customText: "").count, 1024)
+        XCTAssertEqual(try PortScanPreset.extended.ports(customText: "").count, 10_000)
+        XCTAssertEqual(try PortScanPreset.full.ports(customText: "").count, 65_535)
+        XCTAssertEqual(try PortScanPreset.custom.ports(customText: "22,80").count, 2)
+    }
+
+    // MARK: lsof parsing
+
+    func testLsofParsingKeepsListenersAndBoundUDP() {
+        let sample = """
+        p974
+        R1
+        crapportd
+        Ltom
+        f13
+        PTCP
+        n*:55564
+        TST=LISTEN
+        TQR=0
+        f15
+        PTCP
+        n*:55564
+        TST=LISTEN
+        p1199
+        R1
+        cStocksWidget
+        Ltom
+        f17
+        PTCP
+        n192.168.31.83:57122->119.188.12.94:443
+        TST=ESTABLISHED
+        p2000
+        R1
+        cBetterDisplay
+        Ltom
+        f3
+        PTCP
+        n127.0.0.1:8080
+        TST=LISTEN
+        f4
+        PTCP
+        n[::1]:8080
+        TST=LISTEN
+        f5
+        PTCP
+        n*:8080
+        TST=CLOSED
+        p2001
+        R1
+        cmDNSResponder
+        Lroot
+        f9
+        PUDP
+        n*:5353
+        f10
+        PUDP
+        n*:*
+        f11
+        PUDP
+        n192.168.31.83:5353->224.0.0.251:5353
+        """
+        let entries = LocalPortService.parseLsof(sample, privileged: true)
+        // TCP 55564 merged across two fds; 8080 binds two addresses; CLOSED and connected sockets dropped.
+        XCTAssertEqual(entries.map(\.port), [5353, 8080, 55564])
+        let tcp8080 = entries.first { $0.port == 8080 }!
+        XCTAssertEqual(tcp8080.transport, .tcp)
+        XCTAssertEqual(tcp8080.addresses, ["127.0.0.1", "::1"])
+        XCTAssertEqual(tcp8080.processName, "BetterDisplay")
+        XCTAssertEqual(tcp8080.pid, 2000)
+        let udp5353 = entries.first { $0.port == 5353 }!
+        XCTAssertEqual(udp5353.transport, .udp)
+        XCTAssertEqual(udp5353.user, "root")
+        XCTAssertEqual(udp5353.addresses, ["*"])
+        XCTAssertTrue(udp5353.isPrivilegedScan)
+    }
+
+    func testLocalEndpointParsing() {
+        XCTAssertEqual(LocalPortService.parseLocalEndpoint("*:8080")?.host, "*")
+        XCTAssertEqual(LocalPortService.parseLocalEndpoint("*:8080")?.port, 8080)
+        XCTAssertEqual(LocalPortService.parseLocalEndpoint("127.0.0.1:3000")?.host, "127.0.0.1")
+        XCTAssertEqual(LocalPortService.parseLocalEndpoint("[fe80::1]:5353")?.host, "fe80::1")
+        XCTAssertEqual(LocalPortService.parseLocalEndpoint("[fe80::1]:5353")?.port, 5353)
+        XCTAssertNil(LocalPortService.parseLocalEndpoint("*:*"))
+    }
+
+    // MARK: ARP parsing
+
+    func testClassicARPOutputParsing() {
+        let output = """
+        ? (192.168.31.1) at 5c:2:1a:2b:3c:4d on en0 ifscope [ethernet]
+        ? (192.168.31.83) at 0:11:22:33:44:55 on en0 ifscope permanent [ethernet]
+        ? (192.168.31.200) at (incomplete) on en0 ifscope [ethernet]
+        ? (224.0.0.251) at 1:0:5e:0:0:fb on en0 ifscope permanent [ethernet]
+        """
+        let entries = ARPService.parseARPOutput(output)
+        XCTAssertEqual(entries.count, 2)
+        XCTAssertEqual(entries[0].ip, "192.168.31.1")
+        XCTAssertEqual(entries[0].mac, "5C:02:1A:2B:3C:4D")
+        XCTAssertEqual(entries[0].interfaceName, "en0")
+        XCTAssertEqual(entries[1].mac, "00:11:22:33:44:55")
+    }
+
+    func testTabularARPOutputParsingAndNormalization() {
+        let output = """
+        Neighbor                Linklayer Address Expire(O) Expire(I)          Netif Refs Prbs
+        192.168.31.1            5c:2:1a:2b:3c:4d 1199s      0s                en0   3    0
+        not-an-ip               aa:bb:cc:dd:ee:ff 0s        0s                en0   1    0
+        """
+        let entries = ARPService.parseARPOutput(output)
+        XCTAssertEqual(entries.count, 1)
+        XCTAssertEqual(entries[0].mac, "5C:02:1A:2B:3C:4D")
+        XCTAssertEqual(ARPService.normalizeMAC("0:1:2:3:4:5"), "00:01:02:03:04:05")
+        XCTAssertNil(ARPService.normalizeMAC("zz:11:22:33:44:55"))
+        XCTAssertFalse(ARPService.isValidUnicastMAC("01:00:5E:00:00:FB"))
+    }
+
+    // MARK: OUI / Bonjour / Report
+
+    func testOUILookup() {
+        XCTAssertEqual(OUIStore.vendor(forMAC: "D0:11:E5:79:F0:7D"), "Apple")
+        XCTAssertEqual(OUIStore.vendor(forMAC: "d0-11-e5-79-f0-7d"), "Apple")
+        XCTAssertNil(OUIStore.vendor(forMAC: "not a mac"))
+        XCTAssertGreaterThan(OUIStore.prefixCount, 1000)
+    }
+
+    func testBonjourTypeNormalization() {
+        XCTAssertEqual(BonjourDiscovery.normalizeType("_airplay._tcp.local."), "_airplay._tcp")
+        XCTAssertEqual(BonjourDiscovery.normalizeType("_ssh._tcp."), "_ssh._tcp")
+        XCTAssertEqual(PortCatalog.bonjourTypeLabel("_airplay._tcp"), "AirPlay 投屏")
+        XCTAssertEqual(PortCatalog.bonjourTypeLabel("_custom._tcp"), "custom")
+    }
+
+    func testTXTRecordParsing() {
+        // "model=Macmini9,1" + "md=Mac mini"
+        let first = Array("model=Macmini9,1".utf8)
+        let second = Array("md=Mac mini".utf8)
+        let parts: [UInt8] = [UInt8(first.count)] + first + [UInt8(second.count)] + second
+        let parsed = parts.withUnsafeBufferPointer { buffer in
+            BonjourDiscovery.parseTXT(buffer.baseAddress, length: buffer.count)
+        }
+        XCTAssertEqual(parsed["model"], "Macmini9,1")
+        XCTAssertEqual(parsed["md"], "Mac mini")
+    }
+
+    func testDeviceNameAndKindInference() {
+        let device = DiscoveredDevice(
+            ip: "192.168.31.250",
+            macAddress: nil,
+            vendor: nil,
+            hostname: "hakuakiratekiiPad.local",
+            bonjourName: "白彬的iPad",
+            openPorts: [],
+            bonjourServices: [BonjourService(name: "白彬的iPad", type: "_companion-link._tcp", port: 49155, hostname: "hakuakiratekiiPad.local", txt: [:])],
+            latencyMS: nil,
+            discoveryMethods: [.bonjour],
+            lastSeen: Date(),
+            isGateway: false
+        )
+        XCTAssertEqual(device.displayName, "白彬的iPad")
+        XCTAssertEqual(device.kind, .tablet)
+    }
+
+    func testRAOPNameCleaning() {
+        let service = BonjourService(name: "CEBA71278377@Mac mini", type: "_raop._tcp", port: 7000, hostname: "Mac-mini.local", txt: [:])
+        XCTAssertEqual(service.cleanedName, "Mac mini")
+        XCTAssertEqual(PortCatalog.bonjourTypeLabel(service.type), "AirPlay 音频")
+    }
+
+    func testReportEscapingAndGeneration() {
+        XCTAssertEqual(ReportBuilder.escape("<b>&\"x\"</b>"), "&lt;b&gt;&amp;&quot;x&quot;&lt;/b&gt;")
+        var input = ReportInput(
+            system: nil, lanInterfaceTitle: nil, lanSubnet: nil, lanDevices: [], lanScannedAt: nil,
+            lanDuration: nil, localPorts: [], portsPrivileged: false, portsScannedAt: nil,
+            wifiCurrent: nil, wifiNetworks: [], wifiScannedAt: nil, bleDevices: []
+        )
+        input.lanDevices = [DiscoveredDevice(
+            ip: "192.168.31.10", macAddress: "D0:11:E5:00:00:01", vendor: "Apple", hostname: nil,
+            bonjourName: "<script>alert(1)</script>", openPorts: [OpenPort(port: 445, service: "SMB", latencyMS: 1.2)],
+            bonjourServices: [], latencyMS: 2.0, discoveryMethods: [.arp, .tcp], lastSeen: Date(), isGateway: false
+        )]
+        let html = ReportBuilder.buildHTML(input)
+        XCTAssertTrue(html.contains("Retilium 网络诊断报告"))
+        XCTAssertFalse(html.contains("<script>alert(1)</script>"))
+        XCTAssertTrue(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"))
+        XCTAssertTrue(html.contains("445 SMB"))
+    }
+
+    func testScanProfilePortListsAreUniqueAndValid() {
+        for profile in ScanProfile.allCases {
+            let ports = profile.discoveryPorts
+            XCTAssertEqual(ports.count, Set(ports).count, "duplicate discovery ports in \(profile)")
+            XCTAssertTrue(ports.allSatisfy { (1...65535).contains($0) })
+        }
+        XCTAssertLessThan(ScanProfile.quick.discoveryPorts.count, ScanProfile.balanced.discoveryPorts.count)
+        XCTAssertLessThan(ScanProfile.balanced.discoveryPorts.count, ScanProfile.deep.discoveryPorts.count)
+    }
+
+    func testSignalQualityBuckets() {
+        XCTAssertEqual(SignalQuality.label(forRSSI: -42), "极佳")
+        XCTAssertEqual(SignalQuality.label(forRSSI: -65), "良好")
+        XCTAssertEqual(SignalQuality.label(forRSSI: -95), "很弱")
+        XCTAssertEqual(SignalQuality.bars(forRSSI: -50), 4)
+        XCTAssertEqual(SignalQuality.bars(forRSSI: -95), 0)
+    }
+}

@@ -1,0 +1,351 @@
+import Foundation
+import Observation
+
+enum DeviceSort: String, CaseIterable, Identifiable {
+    case ip
+    case name
+    case ports
+    case latency
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .ip: "按 IP 地址"
+        case .name: "按名称"
+        case .ports: "按开放端口数"
+        case .latency: "按延迟"
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class LANScannerViewModel {
+    // Interface selection
+    var interfaces: [LANInterface] = []
+    var allInterfaces: [NetworkInterfaceInfo] = []
+    var localIPs: Set<String> = []
+    var selectedInterfaceID: String?
+    var profile: ScanProfile = .balanced
+
+    // Scan state
+    var devices: [DiscoveredDevice] = []
+    var isScanning = false
+    var progress: Double = 0
+    var progressMessage = ""
+    var lastScan: LANScanResult?
+    var errorMessage: String?
+    var hasAutoScanned = false
+
+    // List controls
+    var selectedDeviceID: String?
+    var searchText = ""
+    var onlyWithOpenPorts = false
+    var sortMode: DeviceSort = .ip
+
+    // Per-device deep port scan
+    var detailPreset: PortScanPreset = .common
+    var detailCustomText = "80, 443, 8000-8100"
+    var detailIsScanning = false
+    var detailProgress: Double = 0
+    var detailMessage = ""
+    var detailDeviceIP: String?
+    var detailError: String?
+    var detailResultCount = 0
+    var detailScannedPortCount = 0
+
+    @ObservationIgnored private var scanTask: Task<Void, Never>?
+    @ObservationIgnored private var cancellation: ScanCancellation?
+    @ObservationIgnored private var detailTask: Task<Void, Never>?
+    @ObservationIgnored private var detailCancellation: ScanCancellation?
+
+    var selectedInterface: LANInterface? {
+        interfaces.first { $0.id == selectedInterfaceID }
+    }
+
+    var selectedDevice: DiscoveredDevice? {
+        guard let selectedDeviceID else { return nil }
+        return devices.first { $0.ip == selectedDeviceID }
+    }
+
+    var supportedInterfaces: [LANInterface] {
+        interfaces.filter(\.isSupported)
+    }
+
+    var filteredDevices: [DiscoveredDevice] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        var list = devices.filter { device in
+            if onlyWithOpenPorts, device.openPorts.isEmpty { return false }
+            guard !query.isEmpty else { return true }
+            if device.displayName.lowercased().contains(query) { return true }
+            if device.ip.contains(query) { return true }
+            if (device.hostname ?? "").lowercased().contains(query) { return true }
+            if (device.vendor ?? "").lowercased().contains(query) { return true }
+            if (device.macAddress ?? "").lowercased().contains(query) { return true }
+            if device.openPorts.contains(where: { String($0.port).contains(query) || $0.displayService.lowercased().contains(query) }) { return true }
+            if device.bonjourServices.contains(where: { $0.cleanedName.lowercased().contains(query) || $0.friendlyType.lowercased().contains(query) }) { return true }
+            return false
+        }
+        switch sortMode {
+        case .ip:
+            list.sort { (IPv4.parse($0.ip) ?? 0) < (IPv4.parse($1.ip) ?? 0) }
+        case .name:
+            list.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        case .ports:
+            list.sort { lhs, rhs in
+                if lhs.openPorts.count != rhs.openPorts.count { return lhs.openPorts.count > rhs.openPorts.count }
+                return (IPv4.parse(lhs.ip) ?? 0) < (IPv4.parse(rhs.ip) ?? 0)
+            }
+        case .latency:
+            list.sort { lhs, rhs in
+                switch (lhs.latencyMS, rhs.latencyMS) {
+                case let (l?, r?): return l < r
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default: return (IPv4.parse(lhs.ip) ?? 0) < (IPv4.parse(rhs.ip) ?? 0)
+                }
+            }
+        }
+        return list
+    }
+
+    var totalOpenPorts: Int {
+        devices.reduce(0) { $0 + $1.openPorts.count }
+    }
+
+    var gatewayDevice: DiscoveredDevice? {
+        devices.first(where: \.isGateway)
+    }
+
+    // MARK: Lifecycle
+
+    func onAppear() async {
+        await reloadInterfaces()
+        if !hasAutoScanned {
+            hasAutoScanned = true
+            if selectedInterface?.isSupported == true {
+                startScan()
+            }
+        }
+    }
+
+    func reloadInterfaces() async {
+        let snapshot = await NetworkInfoService.load()
+        allInterfaces = snapshot.interfaces
+        localIPs = snapshot.localIPv4Addresses
+        let previous = selectedInterfaceID
+        interfaces = snapshot.lanInterfaces()
+        if let previous, interfaces.contains(where: { $0.id == previous }) {
+            selectedInterfaceID = previous
+        } else {
+            selectedInterfaceID = interfaces.first(where: \.isSupported)?.id ?? interfaces.first?.id
+        }
+        if let selected = selectedInterface, !selected.isSupported {
+            errorMessage = "子网 \(selected.network.cidr) 包含 \(selected.network.hostCount) 台主机，超出单次快速扫描上限（4094）。请选择 /20 或更小的子网。"
+        } else if errorMessage?.contains("超出单次快速扫描上限") == true {
+            errorMessage = nil
+        }
+    }
+
+    func selectInterface(_ id: String) {
+        guard id != selectedInterfaceID else { return }
+        cancelScan(silent: true)
+        cancelDetailScan()
+        selectedInterfaceID = id
+        selectedDeviceID = nil
+        devices = []
+        lastScan = nil
+        progress = 0
+        progressMessage = ""
+        errorMessage = nil
+        if selectedInterface?.isSupported == true {
+            startScan()
+        } else if let selected = selectedInterface {
+            errorMessage = "子网 \(selected.network.cidr) 包含 \(selected.network.hostCount) 台主机，超出单次快速扫描上限（4094）。"
+        }
+    }
+
+    // MARK: Main LAN scan
+
+    func startScan() {
+        guard let interface = selectedInterface else {
+            errorMessage = "没有可用的网络接口"
+            return
+        }
+        guard interface.isSupported else {
+            errorMessage = "子网 \(interface.network.cidr) 过大（\(interface.network.hostCount) 台主机），请选择 /20 或更小的子网。"
+            return
+        }
+        cancelScan(silent: true)
+        cancelDetailScan()
+        errorMessage = nil
+        isScanning = true
+        progress = 0
+        progressMessage = "正在准备扫描 \(interface.hostCount) 台主机…"
+        let token = ScanCancellation()
+        cancellation = token
+        let profile = self.profile
+        let localIPs = self.localIPs
+
+        scanTask = Task { [weak self] in
+            let result = await LANScanner.scan(
+                interface: interface,
+                profile: profile,
+                localIPs: localIPs,
+                cancellation: token,
+                onProgress: { [weak self] update in
+                    await self?.applyProgress(update, token: token)
+                }
+            )
+            guard !Task.isCancelled, let self, self.cancellation === token else { return }
+            self.finishScan(result)
+        }
+    }
+
+    private func applyProgress(_ update: LANScanProgress, token: ScanCancellation) {
+        guard cancellation === token, isScanning else { return }
+        progress = max(progress, min(update.fraction, 1))
+        progressMessage = update.message
+    }
+
+    private func finishScan(_ result: LANScanResult) {
+        let current = selectedInterface
+        guard current?.id == result.interface.id else { return }
+        cancellation = nil
+        scanTask = nil
+        devices = result.devices
+        lastScan = result
+        isScanning = false
+        progress = 1
+        progressMessage = "扫描完成"
+        if let selectedDeviceID, !devices.contains(where: { $0.ip == selectedDeviceID }) {
+            self.selectedDeviceID = nil
+            cancelDetailScan()
+        }
+        if selectedDeviceID == nil,
+           let wanted = ProcessInfo.processInfo.environment["RETILIUM_OPEN_DEVICE"],
+           devices.contains(where: { $0.ip == wanted }) {
+            self.selectedDeviceID = wanted
+        }
+    }
+
+    func cancelScan(silent: Bool = false) {
+        cancellation?.cancel()
+        cancellation = nil
+        scanTask?.cancel()
+        scanTask = nil
+        if isScanning {
+            isScanning = false
+            if !silent {
+                progressMessage = "已取消扫描"
+                progress = 0
+            }
+        }
+    }
+
+    // MARK: Device selection and deep port scan
+
+    func selectDevice(_ ip: String?) {
+        guard ip != selectedDeviceID else { return }
+        cancelDetailScan()
+        selectedDeviceID = ip
+        detailProgress = 0
+        detailMessage = ""
+        detailError = nil
+        detailResultCount = 0
+        detailScannedPortCount = 0
+        detailDeviceIP = nil
+        detailPreset = .common
+    }
+
+    func startDetailScan() {
+        guard let device = selectedDevice else { return }
+        let ports: [Int]
+        do {
+            ports = try detailPreset.ports(customText: detailCustomText)
+        } catch {
+            detailError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            detailMessage = ""
+            return
+        }
+        guard let ipValue = IPv4.parse(device.ip), !ports.isEmpty else {
+            detailError = "设备 IP 地址无效"
+            return
+        }
+        cancelDetailScan()
+        detailError = nil
+        detailIsScanning = true
+        detailProgress = 0
+        detailMessage = "正在扫描 \(ports.count) 个 TCP 端口…"
+        detailDeviceIP = device.ip
+        detailResultCount = 0
+        detailScannedPortCount = 0
+        let token = ScanCancellation()
+        detailCancellation = token
+        let ip = device.ip
+        let targets = ports.map { PortTarget(ip: ip, ipValue: ipValue, port: $0) }
+        let timeout = profile.connectTimeout
+        let started = Date()
+
+        detailTask = Task { [weak self] in
+            let results = await PortScanner.scan(
+                targets: targets,
+                timeout: timeout,
+                concurrency: 448,
+                cancellation: token,
+                progress: { [weak self] done, total in
+                    Task { @MainActor [weak self] in
+                        self?.updateDetailProgress(done: done, total: total, token: token)
+                    }
+                }
+            )
+            guard !Task.isCancelled, let self, self.detailCancellation === token else { return }
+            self.finishDetailScan(ip: ip, results: results, scannedPorts: ports.count, started: started)
+        }
+    }
+
+    private func updateDetailProgress(done: Int, total: Int, token: ScanCancellation) {
+        guard detailCancellation === token, detailIsScanning, detailDeviceIP == selectedDeviceID else { return }
+        detailProgress = total > 0 ? Double(done) / Double(total) : 0
+        detailScannedPortCount = done
+        detailMessage = "正在扫描 TCP 端口 · \(done)/\(total)"
+    }
+
+    private func finishDetailScan(ip: String, results: [OpenPortResult], scannedPorts: Int, started: Date) {
+        detailCancellation = nil
+        detailTask = nil
+        detailIsScanning = false
+        detailProgress = 1
+        detailScannedPortCount = scannedPorts
+        detailResultCount = results.count
+        detailMessage = "扫描完成 · 发现 \(results.count) 个开放端口 · 用时 \(DurationFormatter.short(Date().timeIntervalSince(started)))"
+
+        guard let index = devices.firstIndex(where: { $0.ip == ip }) else { return }
+        var portMap: [Int: OpenPort] = [:]
+        for existing in devices[index].openPorts { portMap[existing.port] = existing }
+        for result in results { portMap[result.port] = result.asOpenPort }
+        devices[index].openPorts = portMap.values.sorted { $0.port < $1.port }
+        if !results.isEmpty { devices[index].discoveryMethods.insert(.tcp) }
+        devices[index].lastSeen = Date()
+        if let scan = lastScan {
+            // Keep the summary's device list in sync when the user closes and reopens the inspector.
+            lastScan = LANScanResult(
+                devices: devices, duration: scan.duration, totalHosts: scan.totalHosts,
+                arpDeviceCount: scan.arpDeviceCount, bonjourRecordCount: scan.bonjourRecordCount,
+                scannedAt: scan.scannedAt, interface: scan.interface
+            )
+        }
+    }
+
+    func cancelDetailScan() {
+        detailCancellation?.cancel()
+        detailCancellation = nil
+        detailTask?.cancel()
+        detailTask = nil
+        if detailIsScanning {
+            detailIsScanning = false
+            detailMessage = "已取消端口扫描"
+        }
+    }
+}

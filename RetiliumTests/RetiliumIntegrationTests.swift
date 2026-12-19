@@ -1,0 +1,309 @@
+import XCTest
+import Darwin
+@testable import Retilium
+
+// MARK: - Local socket helpers
+
+private final class TestListener {
+    let fd: Int32
+    let port: Int
+
+    init() throws {
+        let socketFD = socket(AF_INET, SOCK_STREAM, 0)
+        guard socketFD >= 0 else { throw POSIXError(.ENFILE) }
+        var reuse: Int32 = 1
+        setsockopt(socketFD, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
+
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = 0
+        address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+
+        let bound = withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(socketFD, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        guard bound == 0, listen(socketFD, 8) == 0 else {
+            Darwin.close(socketFD)
+            throw POSIXError(.EADDRINUSE)
+        }
+
+        var actual = sockaddr_in()
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &actual) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                getsockname(socketFD, $0, &length)
+            }
+        }
+        fd = socketFD
+        port = Int(UInt16(bigEndian: actual.sin_port))
+    }
+
+    func close() {
+        Darwin.close(fd)
+    }
+}
+
+private func closedLoopbackPort() -> Int {
+    let fd = socket(AF_INET, SOCK_STREAM, 0)
+    guard fd >= 0 else { return 1 }
+    defer { Darwin.close(fd) }
+    var address = sockaddr_in()
+    address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+    address.sin_family = sa_family_t(AF_INET)
+    address.sin_port = 0
+    address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+    _ = withUnsafePointer(to: &address) { pointer in
+        pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+        }
+    }
+    var actual = sockaddr_in()
+    var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+    _ = withUnsafeMutablePointer(to: &actual) { pointer in
+        pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            getsockname(fd, $0, &length)
+        }
+    }
+    return Int(UInt16(bigEndian: actual.sin_port))
+}
+
+// MARK: - Live service tests
+
+final class RetiliumIntegrationTests: XCTestCase {
+    func testLivePortScannerFindsListenerAndSkipsClosedPort() async throws {
+        let listener = try TestListener()
+        defer { listener.close() }
+        let closedPort = closedLoopbackPort()
+        let ip = "127.0.0.1"
+        let ipValue = IPv4.parse(ip)!
+        let targets = [
+            PortTarget(ip: ip, ipValue: ipValue, port: listener.port),
+            PortTarget(ip: ip, ipValue: ipValue, port: closedPort)
+        ]
+        let started = Date()
+        let results = await PortScanner.scan(targets: targets, timeout: 0.4, concurrency: 32)
+        let elapsed = Date().timeIntervalSince(started)
+
+        XCTAssertTrue(results.contains { $0.port == listener.port }, "The scanner must find the listening socket")
+        XCTAssertFalse(results.contains { $0.port == closedPort }, "The closed loopback port must not be reported as open")
+        XCTAssertLessThan(elapsed, 2.0, "Loopback probes should complete quickly")
+    }
+
+    func testLivePortScannerLargeRangeOnLoopbackIsFast() async throws {
+        let listener = try TestListener()
+        defer { listener.close() }
+        let ip = "127.0.0.1"
+        let ipValue = IPv4.parse(ip)!
+        let ports = Array(1...4096) + [listener.port]
+        let targets = ports.map { PortTarget(ip: ip, ipValue: ipValue, port: $0) }
+        let started = Date()
+        let results = await PortScanner.scan(targets: targets, timeout: 0.25, concurrency: 448)
+        let elapsed = Date().timeIntervalSince(started)
+
+        XCTAssertTrue(results.contains { $0.port == listener.port })
+        XCTAssertLessThan(elapsed, 3.0, "4096 loopback ports should scan in well under three seconds, took \(elapsed)s")
+    }
+
+    func testLivePortScannerHonoursCancellation() async throws {
+        let ip = "127.0.0.1"
+        let ipValue = IPv4.parse(ip)!
+        // A non-routable TEST-NET address makes each connection wait for its timeout, so cancellation is observable.
+        let targets = (1...2000).map { PortTarget(ip: "192.0.2.1", ipValue: IPv4.parse("192.0.2.1")!, port: $0) }
+        let cancellation = ScanCancellation()
+        let task = Task {
+            await PortScanner.scan(targets: targets, timeout: 0.5, concurrency: 64, cancellation: cancellation)
+        }
+        try await Task.sleep(for: .milliseconds(120))
+        cancellation.cancel()
+        let started = Date()
+        let results = await task.value
+        let elapsed = Date().timeIntervalSince(started)
+        XCTAssertTrue(results.isEmpty)
+        XCTAssertLessThan(elapsed, 1.5, "Cancellation should stop the event loop promptly")
+        _ = ipValue
+    }
+
+    func testLiveICMPPingLoopback() async {
+        let rtt = await ICMPPinger.ping(ip: "127.0.0.1", timeout: 0.8)
+        XCTAssertNotNil(rtt, "The unprivileged ICMP datagram socket should receive echo replies from loopback")
+        if let rtt { XCTAssertGreaterThanOrEqual(rtt, 0) }
+    }
+
+    func testLiveLocalPortScanFindsOwnListener() async throws {
+        let listener = try TestListener()
+        defer { listener.close() }
+        let result = try await LocalPortService.scan(includeSystemProcesses: false)
+        let match = result.entries.first { $0.port == listener.port && $0.transport == .tcp }
+        XCTAssertNotNil(match, "lsof should report the TCP listener opened by this test")
+        XCTAssertEqual(match?.pid, getpid())
+        XCTAssertEqual(match?.addresses, ["127.0.0.1"])
+        XCTAssertFalse(result.isPrivileged)
+    }
+
+    func testLiveNetworkInterfaceDiscovery() async {
+        let snapshot = await NetworkInfoService.load()
+        XCTAssertFalse(snapshot.interfaces.isEmpty, "At least one non-loopback interface should exist")
+        XCTAssertNotNil(snapshot.primaryInterface?.primaryIPv4)
+        XCTAssertFalse(snapshot.localIPv4Addresses.isEmpty)
+        // DNS servers should be ordered with IPv4 resolvers first.
+        if let firstIPv6 = snapshot.dnsServers.firstIndex(where: { $0.contains(":") }),
+           let lastIPv4 = snapshot.dnsServers.lastIndex(where: { IPv4.parse($0) != nil }) {
+            XCTAssertLessThan(lastIPv4, firstIPv6)
+        }
+    }
+
+    func testLiveSystemSnapshot() async {
+        let snapshot = await SystemInfoService.load()
+        XCTAssertFalse(snapshot.hardware.chip.isEmpty)
+        XCTAssertGreaterThan(snapshot.hardware.totalCores, 0)
+        XCTAssertGreaterThan(snapshot.hardware.memoryBytes, 0)
+        XCTAssertEqual(snapshot.hardware.architecture, "arm64")
+        XCTAssertGreaterThan(snapshot.hardware.storageTotalBytes, 0)
+        XCTAssertFalse(snapshot.software.osVersion.isEmpty)
+        XCTAssertTrue(snapshot.software.osName.hasPrefix("macOS"))
+    }
+
+    func testOUIDatabaseHasExpectedEntries() {
+        XCTAssertEqual(OUIStore.vendor(prefix: "D011E5"), "Apple")
+        XCTAssertEqual(OUIStore.vendor(forMAC: "50:4F:3B:13:EE:18"), OUIStore.vendor(prefix: "504F3B"))
+        XCTAssertGreaterThan(OUIStore.prefixCount, 40_000)
+    }
+
+    func testBonjourDiscoveryRunsCleanly() async {
+        let discovery = BonjourDiscovery()
+        let records = await discovery.run(duration: 0.5)
+        // Depending on local-network permissions and the current network the result may be empty,
+        // but every returned record must be well-formed.
+        for record in records {
+            XCTAssertFalse(record.serviceName.isEmpty)
+            XCTAssertTrue(record.type.hasPrefix("_"))
+            XCTAssertFalse(record.type.hasSuffix("."))
+            XCTAssertGreaterThanOrEqual(record.port, 0)
+            if let ip = record.ip { XCTAssertNotNil(IPv4.parse(ip)) }
+        }
+    }
+}
+
+// MARK: - Pure merge logic tests
+
+final class LANMergeTests: XCTestCase {
+    private func makeInterface(gateway: String?) -> LANInterface {
+        let network = IPv4Network(address: IPv4.parse("192.168.50.10")!, netmask: IPv4.mask(forPrefix: 24), prefixLength: 24)
+        return LANInterface(name: "en0", displayName: "以太网", network: network, macAddress: "AA:BB:CC:DD:EE:FF", index: 7, isPrimary: true, gateway: gateway)
+    }
+
+    func testMergeCombinesAllDiscoveryChannels() {
+        let interface = makeInterface(gateway: "192.168.50.1")
+        let ping: [UInt32: Double] = [
+            IPv4.parse("192.168.50.1")!: 1.5,
+            IPv4.parse("192.168.50.20")!: 2.4,
+            IPv4.parse("192.168.50.10")!: 0.1 // local host, must be excluded
+        ]
+        let tcp = [
+            OpenPortResult(ip: "192.168.50.20", port: 445, latencyMS: 1.2, service: "SMB"),
+            OpenPortResult(ip: "192.168.50.20", port: 80, latencyMS: 0.8, service: "HTTP"),
+            OpenPortResult(ip: "192.168.50.30", port: 22, latencyMS: 0.5, service: "SSH")
+        ]
+        let arp = [
+            ARPEntry(ip: "192.168.50.1", mac: "D0:11:E5:AA:BB:CC", interfaceName: "en0"),
+            ARPEntry(ip: "192.168.50.20", mac: "D0:11:E5:00:00:01", interfaceName: "en0"),
+            ARPEntry(ip: "192.168.50.99", mac: "D0:11:E5:00:00:02", interfaceName: "en1"), // wrong interface
+            ARPEntry(ip: "192.168.51.5", mac: "D0:11:E5:00:00:03", interfaceName: "en0")   // wrong subnet
+        ]
+        let bonjour = [
+            BonjourRecord(ip: "192.168.50.40", serviceName: "客厅电视", type: "_airplay._tcp", port: 7000, hostname: "LivingRoom.local", txt: ["model": "AppleTV6,2"]),
+            BonjourRecord(ip: "192.168.50.60", serviceName: "办公室打印机", type: "_ipp._tcp", port: 631, hostname: "Printer.local", txt: [:]),
+            BonjourRecord(ip: "192.168.50.10", serviceName: "本机服务", type: "_ssh._tcp", port: 22, hostname: "mac.local", txt: [:])
+        ]
+
+        let devices = LANScanner.merge(
+            interface: interface, localIPs: ["192.168.50.10"], ping: ping, tcpResults: tcp, arpEntries: arp, bonjourRecords: bonjour
+        )
+        XCTAssertEqual(devices.map(\.ip), ["192.168.50.1", "192.168.50.20", "192.168.50.30", "192.168.50.40", "192.168.50.60"])
+
+        let gateway = devices[0]
+        XCTAssertTrue(gateway.isGateway)
+        XCTAssertEqual(gateway.displayName, "网关设备")
+        XCTAssertEqual(gateway.discoveryMethods, [.icmp, .arp])
+        XCTAssertEqual(gateway.vendor, "Apple")
+
+        let workstation = devices[1]
+        XCTAssertEqual(workstation.discoveryMethods, [.icmp, .arp, .tcp])
+        XCTAssertEqual(workstation.sortedPorts.map(\.port), [80, 445])
+        XCTAssertEqual(workstation.macAddress, "D0:11:E5:00:00:01")
+        XCTAssertEqual(workstation.latencyMS, 2.4)
+        XCTAssertEqual(workstation.displayName, "Apple")
+
+        let sshHost = devices[2]
+        XCTAssertEqual(sshHost.discoveryMethods, [.tcp])
+        XCTAssertEqual(sshHost.sortedPorts.map(\.port), [22])
+        XCTAssertEqual(sshHost.kind, .computer)
+
+        let tv = devices[3]
+        XCTAssertEqual(tv.displayName, "客厅电视")
+        XCTAssertEqual(tv.hostname, "LivingRoom.local")
+        XCTAssertEqual(tv.bonjourServices.first?.txt["model"], "AppleTV6,2")
+        XCTAssertEqual(tv.kind, .tv)
+        XCTAssertEqual(tv.discoveryMethods, [.bonjour])
+
+        let printer = devices[4]
+        XCTAssertEqual(printer.kind, .printer)
+        XCTAssertEqual(printer.displayName, "办公室打印机")
+    }
+
+    func testGatewayInferenceWithoutExplicitGateway() {
+        let interface = makeInterface(gateway: nil)
+        XCTAssertEqual(LANScanner.inferredGatewayIP(for: interface), "192.168.50.1")
+        let devices = LANScanner.merge(
+            interface: interface, localIPs: ["192.168.50.10"],
+            ping: [IPv4.parse("192.168.50.1")!: 1.0], tcpResults: [], arpEntries: [], bonjourRecords: []
+        )
+        XCTAssertEqual(devices.first?.isGateway, true)
+    }
+
+    func testTargetConstruction() {
+        let targets = LANScanner.makeTargets(hosts: [IPv4.parse("192.168.1.1")!, IPv4.parse("192.168.1.2")!], ports: [80, 443])
+        XCTAssertEqual(targets.count, 4)
+        XCTAssertEqual(targets.first?.ip, "192.168.1.1")
+        XCTAssertEqual(targets.first?.port, 80)
+        XCTAssertEqual(targets.last?.ip, "192.168.1.2")
+        XCTAssertEqual(targets.last?.port, 443)
+    }
+
+    func testDisplayNameFallsBackToUnknownForLongVendor() {
+        let device = DiscoveredDevice(
+            ip: "192.168.1.50", macAddress: "00:00:00:00:00:01",
+            vendor: "Shenzhen Very Long Intelligent Technology Company Limited",
+            hostname: nil, bonjourName: nil, openPorts: [], bonjourServices: [], latencyMS: nil,
+            discoveryMethods: [.arp], lastSeen: Date(), isGateway: false
+        )
+        XCTAssertEqual(device.displayName, "未知设备")
+    }
+
+    func testDeviceKindHeuristics() {
+        func kind(ports: [Int] = [], services: [String] = [], name: String = "", vendor: String? = nil, gateway: Bool = false) -> DeviceKind {
+            let open = ports.map { OpenPort(port: $0, service: "", latencyMS: nil) }
+            let bonjour = services.map { BonjourService(name: name, type: $0, port: 0, hostname: nil, txt: [:]) }
+            let device = DiscoveredDevice(
+                ip: "10.0.0.5", macAddress: nil, vendor: vendor, hostname: nil,
+                bonjourName: name.isEmpty ? nil : name, openPorts: open, bonjourServices: bonjour,
+                latencyMS: nil, discoveryMethods: [], lastSeen: Date(), isGateway: gateway
+            )
+            return device.kind
+        }
+        XCTAssertEqual(kind(gateway: true), .router)
+        XCTAssertEqual(kind(ports: [9100]), .printer)
+        XCTAssertEqual(kind(services: ["_ipp._tcp"], name: "Printer"), .printer)
+        XCTAssertEqual(kind(services: ["_companion-link._tcp"], name: "我的 iPad"), .tablet)
+        XCTAssertEqual(kind(services: ["_companion-link._tcp"], name: "iPhone 16"), .phone)
+        XCTAssertEqual(kind(services: ["_googlecast._tcp"], name: "客厅电视"), .tv)
+        XCTAssertEqual(kind(services: ["_raop._tcp"], name: "Living Room Speaker"), .speaker)
+        XCTAssertEqual(kind(services: ["_smb._tcp"], name: "Homelab"), .nas)
+        XCTAssertEqual(kind(ports: [3389]), .computer)
+        XCTAssertEqual(kind(ports: [1883], name: "HomeBridge"), .iot)
+        XCTAssertEqual(kind(ports: [12345], name: "Mystery"), .unknown)
+    }
+}

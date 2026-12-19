@@ -1,0 +1,97 @@
+name: Retilium
+options:
+  bundleIdPrefix: me.whynbnb
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  xcodeVersion: "16.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: YES
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    INFOPLIST_FILE: Retilium/Resources/Info.plist
+    GENERATE_INFOPLIST_FILE: NO
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    PRODUCT_BUNDLE_IDENTIFIER: me.whynbnb.Retilium
+    PRODUCT_NAME: Retilium
+    COMBINE_HIDPI_IMAGES: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+
+targets:
+  Retilium:
+    type: application
+    platform: macOS
+    sources:
+      - path: Retilium
+        excludes:
+          - Resources/Info.plist
+          - Resources/Retilium.entitlements
+    dependencies:
+      - sdk: CoreWLAN.framework
+      - sdk: CoreLocation.framework
+      - sdk: CoreBluetooth.framework
+      - sdk: SystemConfiguration.framework
+      - sdk: QuickLook.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.whynbnb.Retilium
+        INFOPLIST_FILE: Retilium/Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO
+        CODE_SIGN_ENTITLEMENTS: ""
+    postCompileScripts: []
+
+  RetiliumTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: RetiliumTests
+    dependencies:
+      - target: Retilium
+    settings:
+      base:
+        PRODUCT_NAME: RetiliumTests
+        PRODUCT_MODULE_NAME: RetiliumTests
+        PRODUCT_BUNDLE_IDENTIFIER: me.whynbnb.RetiliumTests
+        INFOPLIST_FILE: ""
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Retilium.app/Contents/MacOS/Retilium"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+
+schemes:
+  Retilium:
+    build:
+      targets:
+        Retilium: all
+        RetiliumTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - RetiliumTests
+      gatherCoverageData: false
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

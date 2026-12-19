@@ -1,0 +1,10 @@
+# Build artifacts
+build/
+DerivedData/
+*.xcarchive
+*.dSYM
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+.DS_Store
+.swiftpm/

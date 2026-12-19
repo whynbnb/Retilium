@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0DCBCA278342DBDD1501EC83 /* ViewModeToggle.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB05345B6A50E062C75107B5 /* ViewModeToggle.swift */; };
 		140173FC1A81C8AF2108DFC3 /* CoreBluetooth.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A63E3D8ED422F5C690F24F6B /* CoreBluetooth.framework */; };
 		145FF07BFC5ECE961ACAD503 /* SignalViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B45010A198DA6A833A008A9B /* SignalViews.swift */; };
 		19535D77A867342D1C3B7860 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13592E299BDD548C9DD40135 /* AppSettings.swift */; };
@@ -120,6 +121,7 @@
 		DCC1D8403BE307C47759CA5F /* CoreLocation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreLocation.framework; path = System/Library/Frameworks/CoreLocation.framework; sourceTree = SDKROOT; };
 		DFFE491BB51BE0830DBE80DD /* ICMPPinger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICMPPinger.swift; sourceTree = "<group>"; };
 		E8D8DD00567B6550EB309589 /* InspectorSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorSidebar.swift; sourceTree = "<group>"; };
+		EB05345B6A50E062C75107B5 /* ViewModeToggle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModeToggle.swift; sourceTree = "<group>"; };
 		ECDA43E82400704B9F8B793A /* LANScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANScannerView.swift; sourceTree = "<group>"; };
 		F63EA6512AC78504D90D97FC /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -248,6 +250,7 @@
 				E8D8DD00567B6550EB309589 /* InspectorSidebar.swift */,
 				B45010A198DA6A833A008A9B /* SignalViews.swift */,
 				1A9D28B4C9F5C468F99E1E30 /* Theme.swift */,
+				EB05345B6A50E062C75107B5 /* ViewModeToggle.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -418,6 +421,7 @@
 				615EB802B82F3C3A998C4915 /* SystemInfoViewModel.swift in Sources */,
 				FA651FDF8B80747E775C8E17 /* SystemModels.swift in Sources */,
 				C225062BA37FA5B9B431EDBA /* Theme.swift in Sources */,
+				0DCBCA278342DBDD1501EC83 /* ViewModeToggle.swift in Sources */,
 				71FE9CC9C0C9D38F22A0EA26 /* WiFiInspectorView.swift in Sources */,
 				2A3E31E33C0201900941F28C /* WiFiService.swift in Sources */,
 				C55112125FF1696E6C079911 /* WiFiView.swift in Sources */,

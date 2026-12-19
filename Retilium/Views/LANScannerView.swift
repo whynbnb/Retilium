@@ -3,6 +3,14 @@ import SwiftUI
 struct LANScannerView: View {
     @Environment(LANScannerViewModel.self) private var model
     @State private var isInspectorPresented = false
+    @AppStorage("settings.viewMode.lan") private var viewModeRaw = CollectionViewMode.card.rawValue
+
+    private var viewModeBinding: Binding<CollectionViewMode> {
+        Binding(
+            get: { CollectionViewMode(rawValue: viewModeRaw) ?? .card },
+            set: { viewModeRaw = $0.rawValue }
+        )
+    }
 
     /// Outer width of the floating device-details sidebar (including its 8 pt outer margin).
     private let inspectorWidth: CGFloat = 396
@@ -90,6 +98,7 @@ struct LANScannerView: View {
         @Bindable var model = model
         return PageHeader(title: L("局域网扫描", "LAN Scan"), subtitle: headerSubtitle, symbol: AppSection.lan.symbol) {
                 HStack(spacing: 9) {
+                    ViewModeToggle(mode: viewModeBinding, tint: Theme.accent)
                     if model.isScanning {
                         HStack(spacing: 6) {
                             LiveWaveIndicator(tint: Theme.accent)
@@ -465,6 +474,14 @@ struct LANScannerView: View {
                     }
                 )
             }
+        } else if viewModeBinding.wrappedValue == .list {
+            LazyVStack(spacing: 8) {
+                ForEach(model.filteredDevices) { device in
+                    LANDeviceListRow(device: device, isSelected: model.selectedDeviceID == device.ip) {
+                        model.selectDevice(device.ip)
+                    }
+                }
+            }
         } else {
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: 292, maximum: 520), spacing: 14)],
@@ -634,6 +651,152 @@ struct LANDeviceCard: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .hoverScale(hovering, amount: 1.008)
+    }
+}
+
+// MARK: - Device list row
+
+private struct LANDeviceListRow: View {
+    let device: DiscoveredDevice
+    let isSelected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    private var tint: Color {
+        switch device.kind {
+        case .router: Theme.amber
+        case .computer: Theme.blue
+        case .phone, .tablet: Theme.accent
+        case .printer: Theme.violet
+        case .tv, .speaker: Theme.rose
+        case .nas: Theme.green
+        case .iot: Theme.amber
+        case .unknown: Color.secondary
+        }
+    }
+
+    var body: some View {
+        Button(action: action) {
+            GlassCard(padding: 12, radius: 12) {
+                HStack(spacing: 12) {
+                    IconBubble(symbol: device.kind.symbolName, tint: tint, size: 36)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(device.displayName)
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            if device.isGateway {
+                                TagView(text: L("网关", "Gateway"), color: Theme.amber, icon: "arrow.triangle.branch")
+                            }
+                        }
+                        HStack(spacing: 5) {
+                            Text(device.ip)
+                                .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(Theme.accent)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                            Text(device.kind.label)
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            if let vendor = device.vendor {
+                                Text("· \(vendor)")
+                                    .font(.system(size: 10.5, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            if let hostname = device.hostname, hostname.lowercased() != device.displayName.lowercased() {
+                                Text("· \(hostname)")
+                                    .font(.system(size: 10.5, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    HStack(spacing: 5) {
+                        if device.bonjourServices.isEmpty {
+                            Color.clear.frame(width: 1, height: 12)
+                        } else {
+                            Image(systemName: "bonjour")
+                                .font(.system(size: 10.5, weight: .bold))
+                                .foregroundStyle(Theme.blue)
+                            Text(device.bonjourServices.map(\.friendlyType).uniqued().prefix(2).joined(separator: " · "))
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            if device.bonjourServices.count > 2 {
+                                Text("+\(device.bonjourServices.count - 2)")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(width: 150, alignment: .leading)
+
+                    HStack(spacing: 5) {
+                        if device.openPorts.isEmpty {
+                            Text("—")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ForEach(device.sortedPorts.prefix(4)) { port in
+                                Text(verbatim: "\(port.port)")
+                                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(Theme.accent)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2.5)
+                                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.accent.opacity(0.11)))
+                                    .help("\(port.port) · \(port.displayService)")
+                            }
+                            if device.openPorts.count > 4 {
+                                Text("+\(device.openPorts.count - 4)")
+                                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2.5)
+                                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.06)))
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(width: 176, alignment: .leading)
+
+                    Group {
+                        if let latency = device.latencyMS {
+                            HStack(spacing: 3) {
+                                Image(systemName: "bolt.fill").font(.system(size: 8.5, weight: .bold))
+                                Text(String(format: "%.1f ms", latency))
+                                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            }
+                            .foregroundStyle(latency < 10 ? Theme.green : Theme.amber)
+                        } else {
+                            Text("—")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(width: 68, alignment: .trailing)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.secondary.opacity(hovering || isSelected ? 0.9 : 0.35))
+                        .frame(width: 10)
+                }
+                .frame(minHeight: 34)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(isSelected ? Theme.accent.opacity(0.85) : Theme.accent.opacity(hovering ? 0.28 : 0), lineWidth: isSelected ? 1.5 : 1)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
     }
 }
 

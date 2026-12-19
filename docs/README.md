@@ -38,6 +38,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - **Three profiles:** Quick (~1–2 s), Balanced (recommended) and Deep (more probe ports).
 - **Device cards:** inferred device kind (router, computer, phone, tablet, printer, TV, speaker, NAS, smart-home, unknown), name, IP, vendor/MAC, latency, open ports, Bonjour services and discovery methods.
 - Search, “only with open ports” filter, and sorting by IP, name, port count or latency.
+- **Card / list view toggle** in the header; the preference is remembered per screen (`settings.viewMode.lan`).
 - **Device inspector:** identity, Bonjour services and TXT records, open ports, and **deep TCP port scans**. It opens as a fast floating overlay sidebar on the right, toggled from the native toolbar button (with the standard circular glass appearance) or by selecting a device card, so showing or hiding it never resizes the device grid or operation panel:
   - Common 64 ports, `1–1024`, `1–10000`, all `1–65535`, or custom input such as `80,443,8000-8100`.
   - Cancellable at any time; newly discovered ports are merged into the device list.
@@ -49,6 +50,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - Displays port, protocol, process name and icon, executable path, PID, user, bound addresses (aggregated IPv4/IPv6) and a common service label.
 - Search, TCP/UDP filter, and a context menu for copying the port / PID / full row, revealing the executable in Finder, or opening Activity Monitor.
 - **Port details sidebar:** click any row (or the toolbar sidebar button) to open a floating right sidebar with the process, executable path, user, PID, service, scan scope and every bound address, plus copy and Finder / Activity Monitor actions. The table keeps its full width while the sidebar is open.
+- **Card / list view toggle** in the header (default list; card mode shows a grid of port cards); the preference is stored in `settings.viewMode.ports`.
 - **Two scopes:**
   - Current user: no authorization needed; covers processes visible to the current user.
   - All processes: runs a single `lsof` pass as root through the standard macOS authorization dialog and exits immediately; no helper tool or background daemon is installed.
@@ -58,6 +60,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - Refreshes every second; keeps the last 48 samples for a live RSSI trend curve.
 - **Nearby network scan:** SSID, BSSID, RSSI, channel/band/width, PHY and security; sorted by signal strength, filterable by band, and marks the currently connected network.
 - **Network details sidebar:** click any nearby network card (or the toolbar sidebar button) to open a floating right sidebar with SSID, BSSID, channel, band, width, PHY mode, security, connection status plus RSSI, noise, SNR and a relative signal meter.
+- **Card / list view toggle** in the header for nearby networks; the preference is stored in `settings.viewMode.wifi`.
 - Location-permission guidance: clear explanation and a System Settings shortcut when undetermined or denied. RSSI, channel and link rate still work without Location access.
 
 ### 5. Bluetooth LE Scanner
@@ -65,6 +68,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - Shows name (or “Unnamed device”), manufacturer (Company Identifier), manufacturer data, service UUIDs (common 16-bit services mapped to readable names), RSSI, signal-quality bars, connectable flag, advertisement count, last-seen time and a rough distance estimate from TX power.
 - Toggle to hide unnamed devices or show only connectable devices; UI updates are coalesced to roughly every 0.5 seconds to avoid constant re-rendering in busy radio environments.
 - **Device details sidebar:** click any BLE card (or the toolbar sidebar button) to open a floating right sidebar with the live identifier, vendor / company ID, RSSI, TX power, estimated distance, first / last seen times, advertisement count, advertised service UUIDs and manufacturer hex data.
+- **Card / list view toggle** in the header; the preference is stored in `settings.viewMode.bluetooth`.
 - Dedicated status screens for Bluetooth off, unauthorized, unsupported and resetting states.
 - **Lazy initialization:** `CBCentralManager` is created only when the Bluetooth page is opened, so launch never triggers the Bluetooth permission prompt early.
 - macOS public frameworks expose BLE advertisements only; classic Bluetooth signal strength cannot be read, and the UI states this explicitly.

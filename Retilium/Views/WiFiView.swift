@@ -6,6 +6,14 @@ struct WiFiView: View {
     @State private var bandFilter = ""
     @State private var selectedNetworkID: String?
     @State private var isInspectorPresented = false
+    @AppStorage("settings.viewMode.wifi") private var viewModeRaw = CollectionViewMode.card.rawValue
+
+    private var viewModeBinding: Binding<CollectionViewMode> {
+        Binding(
+            get: { CollectionViewMode(rawValue: viewModeRaw) ?? .card },
+            set: { viewModeRaw = $0.rawValue }
+        )
+    }
 
     private var selectedNearby: WiFiNetwork? {
         guard let selectedNetworkID else { return nil }
@@ -17,6 +25,7 @@ struct WiFiView: View {
             // Fixed operation panel.
             PageHeader(title: L("Wi-Fi 信号", "Wi-Fi Signals"), subtitle: L("实时监测当前无线连接信号，并扫描附近网络的信道、频段与安全类型。", "Monitor the current connection in real time and scan nearby networks for channel, band and security details."), symbol: AppSection.wifi.symbol) {
                 HStack(spacing: 9) {
+                    ViewModeToggle(mode: viewModeBinding, tint: Theme.blue)
                     Button {
                         Task { await model.refreshCurrent() }
                     } label: {
@@ -367,6 +376,14 @@ struct WiFiView: View {
                 GlassCard {
                     EmptyStateView(symbol: "wifi", title: L("该频段没有网络", "No Networks in This Band"), message: L("切换到“全部”或其它频段查看。", "Switch to “All” or another band to see more networks."))
                 }
+            } else if viewModeBinding.wrappedValue == .list {
+                LazyVStack(spacing: 8) {
+                    ForEach(filteredNearby) { network in
+                        WiFiNetworkListRow(network: network, isSelected: selectedNetworkID == network.id) {
+                            selectedNetworkID = network.id
+                        }
+                    }
+                }
             } else {
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: 300, maximum: 520), spacing: 14)],
@@ -616,6 +633,89 @@ private struct WiFiNetworkCard: View {
         .onHover { hovering = $0 }
         .onTapGesture(perform: onSelect)
         .hoverScale(hovering, amount: 1.008)
+    }
+}
+
+// MARK: - Nearby network list row
+
+private struct WiFiNetworkListRow: View {
+    let network: WiFiNetwork
+    let isSelected: Bool
+    let onSelect: () -> Void
+    @State private var hovering = false
+
+    private var color: Color { Theme.signalColor(forRSSI: network.rssi) }
+
+    var body: some View {
+        Button(action: onSelect) {
+            GlassCard(padding: 12, radius: 12) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        Circle().fill(color.opacity(0.14)).frame(width: 36, height: 36)
+                        Image(systemName: network.isOpen ? "wifi" : "lock.fill")
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(color)
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(network.ssid.isEmpty ? L("隐藏的网络", "Hidden Network") : network.ssid)
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .lineLimit(1)
+                            if network.isConnected {
+                                TagView(text: L("已连接", "Connected"), color: Theme.accent, icon: "checkmark")
+                            }
+                        }
+                        HStack(spacing: 5) {
+                            Text(network.channelLabel + (network.channelWidth.map { " · \($0)" } ?? ""))
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            TagView(text: network.security, color: network.isOpen ? Theme.amber : Color.secondaryLabel, icon: network.isOpen ? "lock.open.fill" : "lock.fill")
+                            if let phy = network.phyMode {
+                                TagView(text: phy, color: Theme.blue)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if let bssid = network.bssid {
+                        Text(bssid.uppercased())
+                            .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                            .foregroundStyle(.secondary.opacity(0.8))
+                            .lineLimit(1)
+                            .frame(width: 124, alignment: .trailing)
+                    }
+
+                    VStack(alignment: .trailing, spacing: 2) {
+                        HStack(spacing: 5) {
+                            SignalBarsView(rssi: network.rssi)
+                            Text("\(network.rssi)")
+                                .font(.system(size: 14, weight: .bold, design: .monospaced))
+                                .foregroundStyle(color)
+                            Text("dBm")
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        Text(SignalQuality.label(forRSSI: network.rssi))
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(color)
+                    }
+                    .frame(width: 126, alignment: .trailing)
+                }
+                .frame(minHeight: 36)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? Theme.blue.opacity(0.85) : color.opacity(hovering ? 0.35 : 0),
+                        lineWidth: isSelected ? 1.5 : 1
+                    )
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
     }
 }
 

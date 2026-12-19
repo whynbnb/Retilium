@@ -7,6 +7,14 @@ struct BluetoothView: View {
     @State private var onlyConnectable = false
     @State private var selectedDeviceID: UUID?
     @State private var isInspectorPresented = false
+    @AppStorage("settings.viewMode.bluetooth") private var viewModeRaw = CollectionViewMode.card.rawValue
+
+    private var viewModeBinding: Binding<CollectionViewMode> {
+        Binding(
+            get: { CollectionViewMode(rawValue: viewModeRaw) ?? .card },
+            set: { viewModeRaw = $0.rawValue }
+        )
+    }
 
     private var selectedDevice: BLEDevice? {
         guard let selectedDeviceID else { return nil }
@@ -30,6 +38,7 @@ struct BluetoothView: View {
                 symbol: AppSection.bluetooth.symbol
             ) {
                 HStack(spacing: 9) {
+                    ViewModeToggle(mode: viewModeBinding, tint: Theme.violet)
                     Button {
                         bluetooth.restart()
                     } label: {
@@ -316,6 +325,14 @@ struct BluetoothView: View {
                         }
                     )
                 }
+            } else if viewModeBinding.wrappedValue == .list {
+                LazyVStack(spacing: 8) {
+                    ForEach(filteredDevices) { device in
+                        BLEDeviceListRow(device: device, isSelected: selectedDeviceID == device.id) {
+                            selectedDeviceID = device.id
+                        }
+                    }
+                }
             } else {
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: 310, maximum: 520), spacing: 14)],
@@ -353,6 +370,120 @@ struct BluetoothView: View {
     private func formatElapsed(_ interval: TimeInterval) -> String {
         let seconds = Int(max(0, interval))
         return String(format: "%02d:%02d", seconds / 60, seconds % 60)
+    }
+}
+
+// MARK: - BLE device list row
+
+private struct BLEDeviceListRow: View {
+    let device: BLEDevice
+    let isSelected: Bool
+    let onSelect: () -> Void
+    @State private var hovering = false
+
+    private var color: Color { Theme.signalColor(forRSSI: device.rssi) }
+
+    var body: some View {
+        Button(action: onSelect) {
+            GlassCard(padding: 12, radius: 12) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(Theme.violet.opacity(0.12))
+                            .frame(width: 36, height: 36)
+                        Image(systemName: device.symbolName)
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundStyle(Theme.violet)
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(device.displayName)
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(device.isUnnamed ? Color.secondary : Color.primary)
+                                .lineLimit(1)
+                            if device.isConnectable {
+                                Image(systemName: "link")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(Theme.accent)
+                                    .frame(width: 17, height: 17)
+                                    .background(Circle().fill(Theme.accent.opacity(0.13)))
+                                    .help(L("可连接（Connectable）", "Connectable"))
+                            }
+                        }
+                        HStack(spacing: 5) {
+                            Text(device.companyLabel)
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            Text("· \(device.shortIdentifier)")
+                                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                            if let distance = device.estimatedDistanceMeters {
+                                Text(distance > 20 ? "> 20 m" : L(String(format: "约 %.1f m", distance), String(format: "~%.1f m", distance)))
+                                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        if device.serviceNames.isEmpty {
+                            Text(L("无广播服务 UUID", "No Service UUIDs Advertised"))
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        } else {
+                            HStack(spacing: 4) {
+                                ForEach(Array(device.serviceNames.prefix(2).enumerated()), id: \.offset) { _, name in
+                                    Text(name)
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(Theme.violet)
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Capsule().fill(Theme.violet.opacity(0.11)))
+                                }
+                                if device.serviceNames.count > 2 {
+                                    Text("+\(device.serviceNames.count - 2)")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    VStack(alignment: .trailing, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text("\(device.rssi)")
+                                .font(.display(16, .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(color)
+                            Text("dBm")
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        HStack(spacing: 5) {
+                            SignalBarsView(rssi: device.rssi, bluetooth: true)
+                            Text(SignalQuality.label(forRSSI: device.rssi))
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(color)
+                        }
+                    }
+                    .frame(width: 112, alignment: .trailing)
+                }
+                .frame(minHeight: 52)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? Theme.violet.opacity(0.85) : Theme.violet.opacity(hovering ? 0.32 : 0),
+                        lineWidth: isSelected ? 1.5 : 1
+                    )
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(device.manufacturerDataHex.isEmpty ? L("未广播厂商自定义数据", "No manufacturer-specific data advertised") : L("厂商数据：\(device.manufacturerDataHex)", "Manufacturer data: \(device.manufacturerDataHex)"))
     }
 }
 

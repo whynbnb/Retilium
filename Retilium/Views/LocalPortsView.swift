@@ -4,6 +4,14 @@ import AppKit
 struct LocalPortsView: View {
     @Environment(LocalPortsViewModel.self) private var model
     @State private var isInspectorPresented = false
+    @AppStorage("settings.viewMode.ports") private var viewModeRaw = CollectionViewMode.list.rawValue
+
+    private var viewModeBinding: Binding<CollectionViewMode> {
+        Binding(
+            get: { CollectionViewMode(rawValue: viewModeRaw) ?? .list },
+            set: { viewModeRaw = $0.rawValue }
+        )
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -76,6 +84,7 @@ struct LocalPortsView: View {
     private var header: some View {
         PageHeader(title: L("本机端口", "Local Ports"), subtitle: headerSubtitle, symbol: AppSection.ports.symbol) {
             HStack(spacing: 9) {
+                ViewModeToggle(mode: viewModeBinding, tint: Theme.accent)
                 scopeSelector
                 if model.isScanning {
                     Button {
@@ -204,7 +213,43 @@ struct LocalPortsView: View {
 
     // MARK: Table
 
+    @ViewBuilder
     private var tableCard: some View {
+        if viewModeBinding.wrappedValue == .card {
+            portCards
+        } else {
+            listTableCard
+        }
+    }
+
+    private var portCards: some View {
+        Group {
+            if model.visibleEntries.isEmpty {
+                GlassCard(padding: 0, radius: 12) {
+                    emptyTable
+                }
+                .frame(maxHeight: .infinity)
+            } else {
+                ScrollView(.vertical) {
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: 300, maximum: 520), spacing: 14)],
+                        spacing: 14
+                    ) {
+                        ForEach(model.visibleEntries) { entry in
+                            PortCardView(entry: entry, isSelected: model.selectedEntryID == entry.id) {
+                                model.selectEntry(entry.id)
+                            }
+                        }
+                    }
+                    .padding(.bottom, 8)
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+            }
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private var listTableCard: some View {
         GlassCard(padding: 0, radius: 12) {
             VStack(spacing: 0) {
                 tableHeader
@@ -294,6 +339,95 @@ struct LocalPortsView: View {
                 action: { Task { await model.refresh() } }
             )
             .frame(maxHeight: .infinity)
+        }
+    }
+}
+
+private struct PortCardView: View {
+    let entry: LocalPortEntry
+    let isSelected: Bool
+    let onSelect: () -> Void
+    @State private var hovering = false
+
+    private var tint: Color {
+        entry.transport == .tcp ? Theme.accent : Theme.amber
+    }
+
+    var body: some View {
+        Button(action: onSelect) {
+            GlassCard(padding: 14, radius: 12) {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(alignment: .center, spacing: 10) {
+                        processIcon
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.processName)
+                                .font(.system(size: 14, weight: .semibold))
+                                .lineLimit(1)
+                            Text(entry.executablePath ?? L("无可执行文件路径", "No executable path"))
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(.secondary.opacity(0.85))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                        Spacer(minLength: 6)
+                        VStack(alignment: .trailing, spacing: 3) {
+                            Text(verbatim: "\(entry.port)")
+                                .font(.system(size: 16, weight: .bold, design: .monospaced))
+                                .foregroundStyle(tint)
+                            TagView(text: entry.transport.rawValue, color: tint, filled: hovering)
+                        }
+                    }
+
+                    Divider().opacity(0.55)
+
+                    HStack(spacing: 6) {
+                        if !entry.service.isEmpty {
+                            TagView(text: entry.service, color: .secondary)
+                        }
+                        Spacer(minLength: 4)
+                        Text("PID \(entry.pid)")
+                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                        Text("· \(entry.user)")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+
+                    HStack(spacing: 5) {
+                        Image(systemName: "network")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Theme.blue)
+                        Text(entry.addressSummary)
+                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer(minLength: 0)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 100, maxHeight: .infinity, alignment: .topLeading)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(isSelected ? tint.opacity(0.85) : Theme.accent.opacity(hovering ? 0.28 : 0), lineWidth: isSelected ? 1.5 : 1)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(entry.executablePath ?? entry.processName)
+    }
+
+    @ViewBuilder
+    private var processIcon: some View {
+        if let icon = ProcessIconCache.icon(for: entry.pid) {
+            Image(nsImage: icon)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 36, height: 36)
+        } else {
+            IconBubble(symbol: entry.pid < 500 ? "gearshape.2.fill" : "terminal.fill", tint: tint, size: 36)
         }
     }
 }

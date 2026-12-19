@@ -1,6 +1,6 @@
 # Retilium — Detailed Guide
 
-**English** · [简体中文](README.zh-CN.md) · [Back to root README](../README.md)
+**English** · [简体中文](README.zh-CN.md) · [Back to README](../README.md)
 
 <p align="center">
   <img src="icon.png" width="130" alt="Retilium app icon">
@@ -223,6 +223,15 @@ macOS 15+ validates DNS-SD browse requests against `NSBonjourServices` in `Info.
 If you encounter a private service type outside the list, add it to the `NSBonjourServices` array in `../Retilium/Resources/Info.plist` and rebuild. Types not on the allowlist are rejected by the system and skipped silently; ICMP/ARP/TCP discovery is unaffected.
 
 > **Developer note:** macOS `mDNSResponder` caches `NSBonjourServices` trust information per app path/signature. If Bonjour still appears blocked after editing `Info.plist`, copy the app to a new path or change the Bundle ID for testing. Normal installations in `/Applications` are not affected.
+
+---
+
+## Privacy
+
+- **Local only:** no analytics, telemetry, crash reporting or cloud services. Retilium never looks up your public IP address and has no online speed test; live throughput is calculated solely from local interface byte counters.
+- **Offline databases:** the OUI vendor registry (`oui.json`) and Apple model identifier table (`apple-models.json`) are bundled with the app.
+- **Network activity is user-initiated:** traffic only happens when you run a diagnostic — LAN probes (ICMP, TCP, Bonjour, reverse DNS, NetBIOS, IPv6), ping/traceroute/DNS/TCP checks, an iperf3 test you start, or opening the repository/license links from the About window.
+- **No background privilege:** the optional Administrator port scan runs a single `lsof` request through the system authorization dialog. No helper tool, launch agent or daemon is installed, and Retilium does not keep anything running after you quit.
 
 ---
 

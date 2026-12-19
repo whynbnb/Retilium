@@ -1,6 +1,6 @@
 # Retilium 详细文档
 
-[English](README.md) · **简体中文** · [返回根 README](../README.md)
+[English](README.md) · **简体中文** · [返回 README](../README.zh-CN.md)
 
 <p align="center">
   <img src="icon.png" width="130" alt="Retilium 应用图标">
@@ -223,6 +223,15 @@ macOS 15+ 会按 `Info.plist` 中的 `NSBonjourServices` 校验 DNS-SD 浏览请
 如果遇到白名单之外的私有服务类型，可将其加入 `../Retilium/Resources/Info.plist` 的 `NSBonjourServices` 数组后重新构建。未在白名单中的类型会被系统拒绝，应用会安静跳过，不影响 ICMP / ARP / TCP 等其它发现通道。
 
 > **开发提示**：macOS 的 `mDNSResponder` 会按应用路径/签名缓存 `NSBonjourServices` 信任信息。修改 `Info.plist` 后若 Bonjour 仍未生效，请把应用复制到新的路径或更换 Bundle ID 再测试；正常运行安装到 `/Applications` 后不会遇到此问题。
+
+---
+
+## 隐私
+
+- **纯本地**：没有统计、遥测、崩溃上报或云服务。Retilium 不会联网查询你的公网 IP，也不提供在线测速；实时流量完全根据本机网卡字节计数计算。
+- **离线数据库**：OUI 厂商库（`oui.json`）与 Apple 型号标识表（`apple-models.json`）都随应用内置。
+- **网络活动均由你触发**：只有在你主动发起诊断时才会产生网络流量——局域网探测（ICMP、TCP、Bonjour、反向 DNS、NetBIOS、IPv6）、Ping / 路由追踪 / DNS / TCP 检测、手动启动的 iperf3 测试，或在关于窗口中打开仓库 / 许可证链接。
+- **无后台特权组件**：可选的“全部进程”端口扫描通过系统授权框执行一次性 `lsof` 请求，不安装任何助手工具、启动代理或守护进程；退出 Retilium 后不会继续运行任何后台任务。
 
 ---
 

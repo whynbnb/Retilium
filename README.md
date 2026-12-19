@@ -29,6 +29,7 @@ Retilium is a native, Apple Silicon-only macOS network toolkit for inspecting lo
 - **Wi-Fi** — Live RSSI, noise, SNR, channel, band, width, PHY mode, link rate, RSSI history, nearby network scan with band filters, channel-occupancy analysis with per-band recommendations and a BSSID-roaming history.
 - **Bluetooth LE** — Live advertisement scan with RSSI, per-device RSSI trend curve, company ID, service UUIDs, connectable flag, estimated distance, vendor/service filters and remembered custom device names.
 - **System info** — Chip, CPU/GPU cores, unified memory, storage, displays, macOS build, kernel, uptime and network interfaces.
+- **Menu bar extra** — live download/upload rates in the macOS menu bar; click for a throughput chart, local IP, gateway, Wi-Fi state and Open/Quit actions. Closing the main window keeps Retilium running in the menu bar.
 - **Settings** — Standard Settings window (`⌘,`) for language (System / 简体中文 / English) and appearance (System / Light / Dark); changes apply immediately.
 - **Privacy-first** — No analytics, no cloud calls; the offline OUI vendor database is bundled in the app.
 

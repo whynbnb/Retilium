@@ -109,6 +109,11 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - **Appearance:** System, Light or Dark. Applies immediately to every window and is persisted across launches.
 - Stored in `UserDefaults` (`settings.language`, `settings.theme`). Also reachable from the gear button in the sidebar footer.
 
+### 9. Menu bar extra
+- The macOS menu bar shows live download and upload rates (sampled once per second from non-loopback interface counters) even while the main window is closed.
+- Clicking the item opens a compact popover with rate tiles, a rolling throughput sparkline, local IP, default gateway and Wi-Fi state (SSID and RSSI when Location access is available), plus **Open Retilium** and **Quit** actions.
+- Closing the last window keeps the app alive in the menu bar; use **Quit** from the popover to exit.
+
 ---
 
 ## Quick Start
@@ -205,6 +210,7 @@ Retilium/
 │   ├── AppSection.swift           # Sidebar navigation definition
 │   ├── AppSettings.swift          # Language / appearance preferences and AppKit appearance
 │   ├── Localization.swift         # Runtime `L(zh, en)` helper and language resolution
+│   ├── MenuBarStatus.swift        # Menu bar extra: live rates, network summary, open/quit actions
 │   └── RootView.swift             # NavigationSplitView, shared models, Quick Look preview
 ├── Models/
 │   ├── NetworkModels.swift        # IPv4 helpers, interfaces/subnets, devices, Bonjour, kind inference

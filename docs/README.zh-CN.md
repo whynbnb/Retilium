@@ -109,6 +109,11 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - **外观**：跟随系统、浅色或深色。立即应用到所有窗口，并在下次启动时保留。
 - 保存在 `UserDefaults`（`settings.language`、`settings.theme`），也可以点击侧边栏底部的齿轮按钮打开。
 
+### 9. 菜单栏实时状态
+- macOS 菜单栏直接显示实时下行 / 上行速率（每秒从非回环网卡计数采样一次），关闭主窗口后仍持续运行。
+- 点击菜单栏项弹出紧凑面板：下行 / 上行速率、滚动流量曲线、本机 IP、默认网关与 Wi-Fi 状态（有位置权限时显示 SSID 与 RSSI），以及 **打开 Retilium** 和 **退出** 操作。
+- 关闭最后一个窗口后应用会继续驻留在菜单栏；需要退出时请点击面板中的 **退出**。
+
 ---
 
 ## 快速开始
@@ -205,6 +210,7 @@ Retilium/
 │   ├── AppSection.swift           # 侧边栏导航定义
 │   ├── AppSettings.swift          # 语言 / 外观偏好与 AppKit 外观应用
 │   ├── Localization.swift         # 运行时 L(zh, en) 与语言解析
+│   ├── MenuBarStatus.swift        # 菜单栏实时流量、网络摘要与打开 / 退出操作
 │   └── RootView.swift             # NavigationSplitView、全局模型、Quick Look 报告
 ├── Models/
 │   ├── NetworkModels.swift        # IPv4 工具、接口/子网、设备、Bonjour 服务、设备类型推断

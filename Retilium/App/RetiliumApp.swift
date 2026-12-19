@@ -5,6 +5,7 @@ import AppKit
 struct RetiliumApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var settings = AppSettings.shared
+    @State private var menuStatus = MenuBarStatusModel.shared
 
     init() {
         ResourceLimits.raiseOpenFileLimit()
@@ -12,7 +13,7 @@ struct RetiliumApp: App {
 
     var body: some Scene {
         let _ = settings.language
-        WindowGroup {
+        WindowGroup(id: "main") {
             RootView()
                 .frame(minWidth: 1080, minHeight: 700)
                 .environment(settings)
@@ -46,6 +47,13 @@ struct RetiliumApp: App {
             SettingsView()
                 .environment(settings)
         }
+
+        MenuBarExtra {
+            MenuBarStatusView(model: menuStatus)
+        } label: {
+            MenuBarLabel(model: menuStatus)
+        }
+        .menuBarExtraStyle(.window)
     }
 }
 
@@ -54,10 +62,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         AppSettings.applyAppearance(AppSettings.shared.theme)
+        Task { @MainActor in
+            MenuBarStatusModel.shared.start()
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+        // Keep running in the menu bar so live throughput stays visible and the main window
+        // can be reopened from the menu bar item. Quit is available from the item.
+        false
     }
 }
 

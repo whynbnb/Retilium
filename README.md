@@ -27,7 +27,7 @@ Retilium is a native, Apple Silicon-only macOS network toolkit for inspecting lo
 - **Local ports** — TCP listeners and bound UDP sockets via `lsof`, with process name/icon, PID, user and addresses; optional one-shot admin scan for system daemons.
 - **Card / list views** — LAN, Local Ports, Wi-Fi and Bluetooth each switch between card and list layouts, and each screen remembers its own choice.
 - **Wi-Fi** — Live RSSI, noise, SNR, channel, band, width, PHY mode, link rate, RSSI history, nearby network scan with band filters, channel-occupancy analysis with per-band recommendations and a BSSID-roaming history.
-- **Bluetooth LE** — Live advertisement scan with RSSI, company ID, service UUIDs, connectable flag and estimated distance.
+- **Bluetooth LE** — Live advertisement scan with RSSI, per-device RSSI trend curve, company ID, service UUIDs, connectable flag, estimated distance, vendor/service filters and remembered custom device names.
 - **System info** — Chip, CPU/GPU cores, unified memory, storage, displays, macOS build, kernel, uptime and network interfaces.
 - **Settings** — Standard Settings window (`⌘,`) for language (System / 简体中文 / English) and appearance (System / Light / Dark); changes apply immediately.
 - **Privacy-first** — No analytics, no cloud calls; the offline OUI vendor database is bundled in the app.
@@ -49,7 +49,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData build
 ```
 
-Run the test suite (76 tests):
+Run the test suite (79 tests):
 
 ```bash
 xcodebuild -project Retilium.xcodeproj -scheme Retilium \

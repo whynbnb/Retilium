@@ -26,6 +26,7 @@
 		4056C80074F8E1230769427D /* IPv6Discovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 527F342F71414F68844B3798 /* IPv6Discovery.swift */; };
 		407AF866DD9474D3D68EE2DC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ADD2088A7EC3D5429893DDA5 /* Assets.xcassets */; };
 		485077F9B73FA7F4DA63D56B /* WiFiViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 604934D8E41DAA6AAB53D7E7 /* WiFiViewModel.swift */; };
+		496E722CA463AEDE21DD2C51 /* BluetoothEnhancementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 467D2287E011D5F23208A827 /* BluetoothEnhancementTests.swift */; };
 		4B5CE10B54C537C39954A833 /* PortScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5F63771BDF69285C7E0BBA2 /* PortScanner.swift */; };
 		4DB0C779E937E6BAE52152A0 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E99135234E9BBD5E7E30AD0 /* RootView.swift */; };
 		501D7C7DFC185AD471A93428 /* ProcessRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DF0E2C1039EBE9652259DD7 /* ProcessRunner.swift */; };
@@ -115,6 +116,7 @@
 		3902C3C82C7C9C368F3EB9FD /* SystemInfoService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemInfoService.swift; sourceTree = "<group>"; };
 		3B81C6DA441D4EAB7772A727 /* NetworkToolsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkToolsService.swift; sourceTree = "<group>"; };
 		416A6B8EE675BFC5ECE5277D /* DeviceInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceInspectorView.swift; sourceTree = "<group>"; };
+		467D2287E011D5F23208A827 /* BluetoothEnhancementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothEnhancementTests.swift; sourceTree = "<group>"; };
 		4B9E95D223C7A849E75DA58F /* RetiliumTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RetiliumTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4DF0E2C1039EBE9652259DD7 /* ProcessRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessRunner.swift; sourceTree = "<group>"; };
 		4EF57A98839534EE4823F73A /* ReportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportBuilder.swift; sourceTree = "<group>"; };
@@ -296,6 +298,7 @@
 		B2D65B085E3EF3188191321A /* RetiliumTests */ = {
 			isa = PBXGroup;
 			children = (
+				467D2287E011D5F23208A827 /* BluetoothEnhancementTests.swift */,
 				A5531890964B940C0BF1E95C /* NetworkToolsTests.swift */,
 				1BB6BFC5412E427DF7A08A33 /* RetiliumCoreTests.swift */,
 				96A28A7EE63186225A0EE5C4 /* RetiliumIntegrationTests.swift */,
@@ -513,6 +516,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				496E722CA463AEDE21DD2C51 /* BluetoothEnhancementTests.swift in Sources */,
 				652028A8F5F0EF2A739B8789 /* NetworkToolsTests.swift in Sources */,
 				71F3F76433FBEA95F4E517FD /* RetiliumCoreTests.swift in Sources */,
 				C77D3DAAD4F54AED3229D781 /* RetiliumIntegrationTests.swift in Sources */,

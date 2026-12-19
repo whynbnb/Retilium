@@ -4,8 +4,7 @@ import AppKit
 struct BluetoothView: View {
     @Environment(BluetoothScanner.self) private var bluetooth
     @Environment(\.colorScheme) private var colorScheme
-    @State private var hideUnnamed = false
-    @State private var onlyConnectable = false
+    @State private var filter = BLEDeviceFilter()
     @State private var selectedDeviceID: UUID?
     @State private var isInspectorPresented = false
     @AppStorage("settings.viewMode.bluetooth") private var viewModeRaw = CollectionViewMode.card.rawValue
@@ -25,10 +24,16 @@ struct BluetoothView: View {
     }
 
     private var filteredDevices: [BLEDevice] {
-        bluetooth.devices.filter { device in
-            if hideUnnamed, device.isUnnamed { return false }
-            if onlyConnectable, !device.isConnectable { return false }
-            return true
+        bluetooth.devices.filter { filter.matches($0) }
+    }
+
+    private var vendorOptions: [String] {
+        Array(Set(bluetooth.devices.compactMap(\.manufacturerName))).sorted()
+    }
+
+    private var serviceOptions: [String] {
+        Array(Set(bluetooth.devices.flatMap(\.serviceUUIDs))).sorted {
+            BluetoothCatalog.serviceName(uuid: $0).localizedStandardCompare(BluetoothCatalog.serviceName(uuid: $1)) == .orderedAscending
         }
     }
 
@@ -268,11 +273,12 @@ struct BluetoothView: View {
     // MARK: Devices
 
     private var devicesHeader: some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {
                         Text(L("附近设备", "Nearby Devices")).font(.display(18, .bold))
-                        Text("\(filteredDevices.count)")
+                        Text(filter.isActive ? "\(filteredDevices.count) / \(bluetooth.devices.count)" : "\(filteredDevices.count)")
                             .font(.system(size: 11, weight: .bold, design: .rounded))
                             .foregroundStyle(Theme.violet)
                             .padding(.horizontal, 6)
@@ -284,14 +290,6 @@ struct BluetoothView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
-                Toggle(L("隐藏未命名", "Hide Unnamed"), isOn: $hideUnnamed)
-                    .toggleStyle(.checkbox)
-                    .font(.system(size: 12, weight: .medium))
-                    .fixedSize()
-                Toggle(L("仅可连接", "Connectable Only"), isOn: $onlyConnectable)
-                    .toggleStyle(.checkbox)
-                    .font(.system(size: 12, weight: .medium))
-                    .fixedSize()
                 Button {
                     bluetooth.clear()
                 } label: {
@@ -299,8 +297,55 @@ struct BluetoothView: View {
                 }
                 .buttonStyle(PlainIconButtonStyle(tint: .secondary, size: 28))
                 .disabled(bluetooth.devices.isEmpty)
-                .help(L("清空设备列表", "Clear device list"))
+                .help(L("清空设备列表（保留自定义名称）", "Clear device list (custom names are kept)"))
             }
+            HStack(spacing: 12) {
+                Toggle(L("隐藏未命名", "Hide Unnamed"), isOn: $filter.hideUnnamed)
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 12, weight: .medium))
+                    .fixedSize()
+                Toggle(L("仅可连接", "Connectable Only"), isOn: $filter.onlyConnectable)
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 12, weight: .medium))
+                    .fixedSize()
+                if !vendorOptions.isEmpty {
+                    Picker(L("厂商", "Vendor"), selection: $filter.vendor) {
+                        Text(L("全部厂商", "All Vendors")).tag("")
+                        ForEach(vendorOptions, id: \.self) { vendor in
+                            Text(vendor).tag(vendor)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(maxWidth: 150)
+                    .help(L("按厂商筛选", "Filter by vendor"))
+                }
+                if !serviceOptions.isEmpty {
+                    Picker(L("服务", "Service"), selection: $filter.serviceUUID) {
+                        Text(L("全部服务", "All Services")).tag("")
+                        ForEach(serviceOptions, id: \.self) { uuid in
+                            Text(BluetoothCatalog.serviceName(uuid: uuid)).tag(uuid)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(maxWidth: 180)
+                    .help(L("按广播服务筛选", "Filter by advertised service"))
+                }
+                if filter.isActive {
+                    Button {
+                        filter = BLEDeviceFilter()
+                    } label: {
+                        Label(L("清除筛选", "Clear Filters"), systemImage: "xmark.circle")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(Theme.violet)
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                }
+                Spacer(minLength: 0)
+            }
+        }
     }
 
     @ViewBuilder
@@ -322,11 +367,10 @@ struct BluetoothView: View {
                     EmptyStateView(
                         symbol: "line.3.horizontal.decrease",
                         title: L("筛选后没有设备", "No Devices Match the Filters"),
-                        message: L("当前“隐藏未命名”或“仅可连接”条件过滤了所有设备。", "All devices are currently filtered out by “Hide Unnamed” or “Connectable Only”."),
+                        message: L("当前筛选条件（未命名、可连接、厂商或服务）过滤了所有设备。", "All devices are currently filtered out by the unnamed, connectable, vendor or service filters."),
                         actionTitle: L("清除筛选", "Clear Filters"),
                         action: {
-                            hideUnnamed = false
-                            onlyConnectable = false
+                            filter = BLEDeviceFilter()
                         }
                     )
                 }

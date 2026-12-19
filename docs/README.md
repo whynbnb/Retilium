@@ -81,7 +81,9 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 ### 5. Bluetooth LE Scanner
 - CoreBluetooth scans nearby **Bluetooth Low Energy** advertisements continuously (`AllowDuplicates` for live RSSI updates).
 - Shows name (or “Unnamed device”), manufacturer (Company Identifier), manufacturer data, service UUIDs (common 16-bit services mapped to readable names), RSSI, signal-quality bars, connectable flag, advertisement count, last-seen time and a rough distance estimate from TX power.
-- Toggle to hide unnamed devices or show only connectable devices; UI updates are coalesced to roughly every 0.5 seconds to avoid constant re-rendering in busy radio environments.
+- Filters to hide unnamed devices, show only connectable devices, or narrow the list by manufacturer and advertised service; UI updates are coalesced to roughly every 0.5 seconds to avoid constant re-rendering in busy radio environments.
+- **Per-device RSSI trend:** the scanner keeps a rolling signal history per device (about one sample per second, latest 60 kept) shown as a sparkline with min–max range in the details sidebar.
+- **Custom device names:** the pencil button in the details header assigns a remembered name (persisted in `settings.bluetooth.names`, keyed by device UUID) that overrides the broadcast name across cards, lists and the inspector and can be reset to the broadcast name; renamed devices count as named for filtering.
 - **Device details sidebar:** click any BLE card (or the toolbar sidebar button) to open a floating right sidebar with the live identifier, advertised local name, vendor / company ID, current / average / min / max RSSI, signal quality, TX power, estimated distance, first / last seen times, advertisement count, average advertisement rate and interval, advertised and solicited service UUIDs, service data and manufacturer data (raw hex plus payload after the Company ID).
 - **Card / list view toggle** in the header; the preference is stored in `settings.viewMode.bluetooth`.
 - Dedicated status screens for Bluetooth off, unauthorized, unsupported and resetting states; authorization is re-synced with the system on app activation and a previously unauthorized manager is recreated after access is granted in System Settings.
@@ -144,7 +146,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **76 tests**, all passing:
+There are currently **79 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
@@ -153,6 +155,7 @@ There are currently **76 tests**, all passing:
 - Enrichment parsers and helpers: captured NBSTAT response fixtures (SMB name and workgroup), EUI-64 link-local derivation, IPv6 classification, IPv6 attribution by EUI-64 / NDP MAC / interface / hostname AAAA, and the bundled Apple model identifier table with Bonjour TXT extraction.
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
 - **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme; WiFi authorization-status mapping and Local Network `PolicyDenied` error classification.
+- **Bluetooth enhancements:** custom BLE names overriding broadcast names (including unnamed devices), filter matching (unnamed, connectable, vendor, service UUID), alias persistence/clearing, and RSSI history throttling, sentinel rejection and 60-sample cap.
 - **Wireless analysis:** channel width parsing, occupancy grouping, 2.4 GHz frequency-overlap and 5/6 GHz channel-block overlap, recommendation selection (including current-channel marking), 6 GHz handling, nil-channel filtering and roaming event summaries.
 - **Service fingerprints:** HTTP status/Server/title parsing with entity decoding, passive banner sanitization (SSH/FTP/VNC, binary rejection), summary and TLS expiry-day math, and live loopback HTTP and passive-banner probes.
 - **Network tools:** host/server validation, ping statistics parsing (success, duplicates, total loss), ping/traceroute arguments, DNS arguments and answer deduplication, subnet calculations (`/0`, `/24`, `/31`, `/32`, dotted masks and invalid input) and a live loopback TCP probe.
@@ -265,7 +268,8 @@ RetiliumTests/
 ├── RetiliumIntegrationTests.swift # Live socket/system probes + merge logic
 ├── NetworkToolsTests.swift        # Tool parsers, subnet calculator, live TCP probe
 ├── ServiceFingerprintTests.swift  # Fingerprint parsers + live HTTP/banner probes
-└── WirelessAnalysisTests.swift    # Channel analysis + roaming event tests
+├── WirelessAnalysisTests.swift    # Channel analysis + roaming event tests
+└── BluetoothEnhancementTests.swift # BLE aliases, filters, RSSI history
 Scripts/
 ├── make_icon.swift                # CoreGraphics-rendered 1024px app icon
 └── package_release.sh             # Release build, signature check and dist packaging

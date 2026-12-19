@@ -23,6 +23,9 @@ struct BluetoothInspectorView: View {
 
 private struct BluetoothInspectorContent: View {
     let device: BLEDevice
+    @Environment(BluetoothScanner.self) private var bluetooth
+    @State private var isEditingName = false
+    @State private var draftName = ""
 
     private var signalColor: Color { Theme.signalColor(forRSSI: device.rssi) }
 
@@ -31,6 +34,7 @@ private struct BluetoothInspectorContent: View {
             VStack(alignment: .leading, spacing: 14) {
                 header
                 factsRow
+                rssiTrendSection
                 infoSection
                 servicesSection
                 if !device.serviceDataHex.isEmpty {
@@ -54,12 +58,65 @@ private struct BluetoothInspectorContent: View {
         HStack(alignment: .top, spacing: 12) {
             IconBubble(symbol: device.symbolName, tint: Theme.violet, size: 46)
             VStack(alignment: .leading, spacing: 4) {
-                Text(device.displayName)
-                    .font(.display(19, .bold))
-                    .foregroundStyle(device.isUnnamed ? Color.secondary : Color.primary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+                if isEditingName {
+                    HStack(spacing: 5) {
+                        TextField(L("自定义名称", "Custom name"), text: $draftName)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.06)))
+                            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.violet.opacity(0.55), lineWidth: 1))
+                            .onSubmit { commitNameEdit() }
+                        Button {
+                            commitNameEdit()
+                        } label: {
+                            Image(systemName: "checkmark").font(.system(size: 10.5, weight: .bold))
+                        }
+                        .buttonStyle(PlainIconButtonStyle(tint: Theme.violet, size: 26))
+                        .help(L("保存名称", "Save name"))
+                        if bluetooth.alias(for: device.id) != nil {
+                            Button {
+                                bluetooth.renameDevice(device.id, to: "")
+                                isEditingName = false
+                            } label: {
+                                Image(systemName: "arrow.uturn.backward").font(.system(size: 10.5, weight: .bold))
+                            }
+                            .buttonStyle(PlainIconButtonStyle(size: 26))
+                            .help(L("恢复广播名称", "Restore broadcast name"))
+                        }
+                        Button {
+                            isEditingName = false
+                        } label: {
+                            Image(systemName: "xmark").font(.system(size: 10.5, weight: .bold))
+                        }
+                        .buttonStyle(PlainIconButtonStyle(size: 26))
+                        .help(L("取消", "Cancel"))
+                    }
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(device.displayName)
+                            .font(.display(19, .bold))
+                            .foregroundStyle(device.isUnnamed ? Color.secondary : Color.primary)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button {
+                            draftName = bluetooth.alias(for: device.id) ?? ""
+                            isEditingName = true
+                        } label: {
+                            Image(systemName: "pencil").font(.system(size: 10.5, weight: .semibold))
+                                .frame(width: 22, height: 22)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .help(L("编辑显示名称（会记住）", "Edit display name (remembered)"))
+                    }
+                }
                 HStack(spacing: 6) {
+                    if bluetooth.alias(for: device.id) != nil {
+                        TagView(text: L("自定义名称", "Custom Name"), color: Theme.violet, icon: "pencil")
+                    }
                     if device.isConnectable {
                         TagView(text: L("可连接", "Connectable"), color: Theme.accent, icon: "link")
                     }
@@ -79,6 +136,37 @@ private struct BluetoothInspectorContent: View {
                 .help(L("复制设备标识符", "Copy device identifier"))
             }
             Spacer(minLength: 0)
+        }
+    }
+
+    private func commitNameEdit() {
+        bluetooth.renameDevice(device.id, to: draftName)
+        isEditingName = false
+    }
+
+    private var rssiTrendSection: some View {
+        let samples = bluetooth.rssiHistory(for: device.id)
+        return InspectorCard(
+            title: L("信号趋势", "Signal Trend"),
+            symbol: "waveform.path.ecg",
+            tint: Theme.violet,
+            trailing: samples.isEmpty ? nil : "\(samples.count)"
+        ) {
+            VStack(alignment: .leading, spacing: 6) {
+                RSSISparkline(samples: samples, tint: Theme.violet, onDark: false)
+                    .frame(height: 78)
+                HStack(spacing: 8) {
+                    Text(L("约每秒采集 1 个样本，最多保留最近 60 个", "About one sample per second, latest 60 kept"))
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    if let low = samples.map(\.rssi).min(), let high = samples.map(\.rssi).max() {
+                        Text("\(low) ~ \(high) dBm")
+                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
         }
     }
 

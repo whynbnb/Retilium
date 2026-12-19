@@ -162,14 +162,20 @@ struct BLEDevice: Identifiable, Hashable, Sendable {
     var rssiSum: Int = 0
     var rssiMin: Int? = nil
     var rssiMax: Int? = nil
+    /// User-assigned alias persisted in `UserDefaults` (`settings.bluetooth.names`), keyed by UUID.
+    var customName: String? = nil
 
     var displayName: String {
+        if let customName, !customName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return customName
+        }
         if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return name }
         return L("未命名设备", "Unnamed Device")
     }
 
     var isUnnamed: Bool {
-        (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if let customName, !customName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return false }
+        return (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var manufacturerName: String? {
@@ -249,6 +255,27 @@ struct BLEDevice: Identifiable, Hashable, Sendable {
 
     var serviceDataRows: [(uuid: String, hex: String)] {
         serviceDataHex.keys.sorted().map { ($0, serviceDataHex[$0] ?? "") }
+    }
+}
+
+/// Filter state for the Bluetooth device list: unnamed devices, connectable devices, vendor and
+/// advertised service UUID.
+struct BLEDeviceFilter: Equatable, Sendable {
+    var hideUnnamed = false
+    var onlyConnectable = false
+    var vendor = ""
+    var serviceUUID = ""
+
+    var isActive: Bool {
+        hideUnnamed || onlyConnectable || !vendor.isEmpty || !serviceUUID.isEmpty
+    }
+
+    func matches(_ device: BLEDevice) -> Bool {
+        if hideUnnamed, device.isUnnamed { return false }
+        if onlyConnectable, !device.isConnectable { return false }
+        if !vendor.isEmpty, device.manufacturerName != vendor { return false }
+        if !serviceUUID.isEmpty, !device.serviceUUIDs.contains(serviceUUID) { return false }
+        return true
     }
 }
 

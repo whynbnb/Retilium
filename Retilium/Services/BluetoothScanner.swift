@@ -27,6 +27,17 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
     @ObservationIgnored private var authorizationSyncTask: Task<Void, Never>?
     @ObservationIgnored private var authorizationSyncGeneration = 0
     @ObservationIgnored private var staleRecoveryAttempts = 0
+    /// Rolling RSSI samples per device (about one per second, up to 60 per device).
+    @ObservationIgnored private var rssiHistoryByDevice: [UUID: [RSSISample]] = [:]
+    @ObservationIgnored private var lastRSSISampleAt: [UUID: Date] = [:]
+    /// Persisted custom device names keyed by UUID string.
+    @ObservationIgnored private var customNames: [String: String] = BluetoothScanner.storedCustomNames()
+
+    static let customNamesKey = "settings.bluetooth.names"
+
+    private static func storedCustomNames() -> [String: String] {
+        (UserDefaults.standard.dictionary(forKey: customNamesKey) as? [String: String]) ?? [:]
+    }
 
     override init() {
         super.init()
@@ -133,6 +144,8 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
         flushTask = nil
         store.removeAll()
         devices.removeAll()
+        rssiHistoryByDevice.removeAll()
+        lastRSSISampleAt.removeAll()
         advertisementCounter = 0
         totalAdvertisements = 0
         lastFlush = nil
@@ -157,9 +170,49 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
         flushTask = nil
         store.removeAll()
         devices.removeAll()
+        rssiHistoryByDevice.removeAll()
+        lastRSSISampleAt.removeAll()
         advertisementCounter = 0
         totalAdvertisements = 0
         lastFlush = nil
+    }
+
+    // MARK: Custom names & RSSI history
+
+    func alias(for id: UUID) -> String? {
+        customNames[id.uuidString]
+    }
+
+    /// Renames a BLE device (persisted). Empty / whitespace-only names restore the broadcast name.
+    func renameDevice(_ id: UUID, to rawName: String) {
+        let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            customNames.removeValue(forKey: id.uuidString)
+        } else {
+            customNames[id.uuidString] = trimmed
+        }
+        UserDefaults.standard.set(customNames, forKey: Self.customNamesKey)
+        if var existing = store[id] {
+            existing.customName = trimmed.isEmpty ? nil : trimmed
+            store[id] = existing
+        }
+        flushNow()
+    }
+
+    /// Returns the rolling RSSI samples collected for a device (oldest first).
+    func rssiHistory(for id: UUID) -> [RSSISample] {
+        rssiHistoryByDevice[id] ?? []
+    }
+
+    /// Records at most one RSSI sample per second per device, keeping the latest 60 samples.
+    func recordRSSISample(id: UUID, rssi: Int, at now: Date) {
+        guard rssi < 0 else { return }
+        if let last = lastRSSISampleAt[id], now.timeIntervalSince(last) < 1.0 { return }
+        lastRSSISampleAt[id] = now
+        var samples = rssiHistoryByDevice[id] ?? []
+        samples.append(RSSISample(date: now, rssi: rssi))
+        if samples.count > 60 { samples.removeFirst(samples.count - 60) }
+        rssiHistoryByDevice[id] = samples
     }
 
     private func beginScanIfPossible() {
@@ -268,6 +321,7 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
         let connectable = (advertisementData[CBAdvertisementDataIsConnectable] as? NSNumber)?.boolValue ?? false
 
         advertisementCounter += 1
+        recordRSSISample(id: peripheral.identifier, rssi: rssi, at: now)
 
         if var existing = store[peripheral.identifier] {
             if let resolvedName, !resolvedName.isEmpty { existing.name = resolvedName }
@@ -335,7 +389,11 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate {
             totalAdvertisements = advertisementCounter
         }
         guard !store.isEmpty || !devices.isEmpty else { return }
-        devices = store.values.sorted { lhs, rhs in
+        devices = store.values.map { value in
+            var device = value
+            device.customName = customNames[device.id.uuidString]
+            return device
+        }.sorted { lhs, rhs in
             if lhs.rssi != rhs.rssi { return lhs.rssi > rhs.rssi }
             if lhs.lastSeen != rhs.lastSeen { return lhs.lastSeen > rhs.lastSeen }
             return lhs.id.uuidString < rhs.id.uuidString

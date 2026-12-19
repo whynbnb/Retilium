@@ -81,7 +81,9 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 ### 5. 蓝牙信号扫描
 - CoreBluetooth 持续监听附近 **低功耗蓝牙（BLE）** 广播（`AllowDuplicates` 实时刷新 RSSI）。
 - 显示名称（或“未命名设备”）、厂商（Company Identifier）、厂商数据、服务 UUID（常见 16-bit 服务映射为中文名）、RSSI、信号质量条、可连接标记、广播次数、最近出现时间，以及根据 TX Power 估算的粗略距离。
-- 可隐藏未命名设备、仅看可连接设备；约每 0.5 秒合并刷新一次 UI，避免密集广播造成频繁重绘。
+- 支持隐藏未命名设备、仅看可连接设备，以及按厂商与广播服务筛选；约每 0.5 秒合并刷新一次 UI，避免密集广播造成频繁重绘。
+- **单设备 RSSI 趋势**：扫描器为每台设备保留滚动信号历史（约每秒 1 个样本，最多保留最近 60 个），在详情侧边栏以曲线与最小–最大范围展示。
+- **自定义设备名称**：详情标题旁的铅笔按钮可设置并记住设备名称（持久化在 `settings.bluetooth.names`，按设备 UUID 索引），在卡片、列表与侧边栏中优先于广播名称显示，也可恢复为广播名称；重命名后的设备视为已命名，不再被“隐藏未命名”过滤。
 - **设备详情侧边栏**：点击任意 BLE 卡片（或工具栏侧栏按钮）打开右侧浮动侧边栏，查看实时标识符、广播本地名、厂商 / 厂商 ID、当前 / 平均 / 最低 / 最高 RSSI、信号质量、TX Power、估算距离、首次 / 最近发现时间、广播次数、平均广播速率与间隔、广播与请求服务 UUID、服务数据以及厂商数据（完整十六进制与去掉厂商 ID 后的负载数据）。
 - 顶部提供 **卡片 / 列表模式切换**，选择保存在 `settings.viewMode.bluetooth`。
 - 蓝牙关闭 / 未授权 / 不支持 / 正在重置等状态有独立引导页；应用回到前台时会重新同步授权状态，若已在系统设置中开启蓝牙但控制器仍停留在未授权状态，会自动重建控制器并继续扫描。
@@ -144,7 +146,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **76 个测试**，全部通过，覆盖：
+当前共 **79 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
@@ -153,6 +155,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
 - 信息补全解析与辅助函数：真实抓取的 NBSTAT 应答样本（SMB 名称与工作组）、EUI-64 链路本地地址推导、IPv6 分类、按 EUI-64 / NDP MAC / 接口 / 主机名 AAAA 归属 IPv6、内置 Apple 型号标识表与 Bonjour TXT 提取。
 - **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
 - **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化；Wi-Fi 位置授权状态映射与本地网络 `PolicyDenied` 错误识别。
+- **蓝牙增强**：自定义 BLE 名称覆盖广播名（包括未命名设备）、筛选匹配（未命名 / 可连接 / 厂商 / 服务 UUID）、别名持久化与清除，以及 RSSI 历史节流、无效值过滤与 60 样本上限。
 - **无线分析**：信道宽度解析、占用分组、2.4 GHz 频率重叠与 5 / 6 GHz 信道块重叠、推荐信道选择（含当前信道标记）、6 GHz 处理、空信道过滤与漫游事件摘要。
 - **服务指纹**：HTTP 状态行 / Server / 标题解析与实体解码、被动横幅清洗（SSH / FTP / VNC、拒绝二进制握手）、摘要与 TLS 到期天数计算，以及本机回环 HTTP 与被动横幅实时探测。
 - **网络工具**：主机 / 服务器校验、Ping 统计解析（成功、重复包、全部丢包）、Ping / 路由追踪参数、DNS 参数与应答去重、子网计算（`/0`、`/24`、`/31`、`/32`、点分掩码与非法输入）以及本机回环 TCP 实时探测。
@@ -265,7 +268,8 @@ RetiliumTests/
 ├── RetiliumIntegrationTests.swift # 真实套接字/系统探测 + 合并逻辑测试
 ├── NetworkToolsTests.swift        # 工具解析器、子网计算、实时 TCP 探测
 ├── ServiceFingerprintTests.swift  # 指纹解析器 + 实时 HTTP / 横幅探测
-└── WirelessAnalysisTests.swift    # 信道分析与漫游事件测试
+├── WirelessAnalysisTests.swift    # 信道分析与漫游事件测试
+└── BluetoothEnhancementTests.swift # BLE 别名、筛选与 RSSI 历史
 Scripts/
 ├── make_icon.swift                # 以 CoreGraphics 渲染 1024px 应用图标
 └── package_release.sh             # Release 构建、签名校验与 dist 打包

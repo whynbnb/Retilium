@@ -4,6 +4,13 @@ import AppKit
 struct WiFiView: View {
     @Environment(WiFiViewModel.self) private var model
     @State private var bandFilter = ""
+    @State private var selectedNetworkID: String?
+    @State private var isInspectorPresented = false
+
+    private var selectedNearby: WiFiNetwork? {
+        guard let selectedNetworkID else { return nil }
+        return model.nearby.first { $0.id == selectedNetworkID }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -61,11 +68,27 @@ struct WiFiView: View {
             }
             .defaultScrollAnchor(.top)
         }
-        .pinnedToAvailableSize()
+        .inspectorSidebar(isPresented: isInspectorPresented) {
+            WiFiInspectorView(network: selectedNearby)
+        }
+        .detailsSidebarToolbar(isPresented: isInspectorPresented) {
+            toggleInspector()
+        }
         .task {
             model.requestLocationPermission()
             if ProcessInfo.processInfo.environment["RETILIUM_SCAN_NEARBY"] == "1", !model.hasScannedNearby, !model.isScanningNearby {
                 model.scanNearby()
+            }
+            if ProcessInfo.processInfo.environment["RETILIUM_OPEN_FIRST_WIFI"] == "1" {
+                Task { @MainActor in
+                    for _ in 0..<48 {
+                        if selectedNetworkID == nil, let first = model.nearby.first {
+                            selectedNetworkID = first.id
+                            break
+                        }
+                        try? await Task.sleep(for: .milliseconds(250))
+                    }
+                }
             }
             while !Task.isCancelled {
                 await model.refreshCurrent()
@@ -76,6 +99,36 @@ struct WiFiView: View {
                 }
             }
         }
+        .onChange(of: selectedNetworkID) { _, newValue in
+            updateInspector(presented: newValue != nil)
+        }
+        .onChange(of: model.nearby) { _, nearby in
+            if let id = selectedNetworkID, !nearby.contains(where: { $0.id == id }) {
+                selectedNetworkID = nil
+            }
+        }
+    }
+
+    // MARK: Inspector sidebar
+
+    private func updateInspector(presented: Bool) {
+        guard presented != isInspectorPresented else { return }
+        withAnimation(.easeOut(duration: 0.16)) {
+            isInspectorPresented = presented
+        }
+    }
+
+    private func toggleInspector() {
+        if isInspectorPresented {
+            closeInspector()
+        } else {
+            updateInspector(presented: true)
+        }
+    }
+
+    private func closeInspector() {
+        updateInspector(presented: false)
+        selectedNetworkID = nil
     }
 
     // MARK: Permission banner
@@ -320,7 +373,9 @@ struct WiFiView: View {
                     spacing: 14
                 ) {
                     ForEach(filteredNearby) { network in
-                        WiFiNetworkCard(network: network)
+                        WiFiNetworkCard(network: network, isSelected: selectedNetworkID == network.id) {
+                            selectedNetworkID = network.id
+                        }
                     }
                 }
             }
@@ -477,6 +532,8 @@ private extension String {
 
 private struct WiFiNetworkCard: View {
     let network: WiFiNetwork
+    let isSelected: Bool
+    let onSelect: () -> Void
     @State private var hovering = false
 
     private var color: Color { Theme.signalColor(forRSSI: network.rssi) }
@@ -550,9 +607,14 @@ private struct WiFiNetworkCard: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(color.opacity(hovering ? 0.35 : 0), lineWidth: 1)
+                .strokeBorder(
+                    isSelected ? Theme.blue.opacity(0.85) : color.opacity(hovering ? 0.35 : 0),
+                    lineWidth: isSelected ? 1.5 : 1
+                )
         }
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onHover { hovering = $0 }
+        .onTapGesture(perform: onSelect)
         .hoverScale(hovering, amount: 1.008)
     }
 }

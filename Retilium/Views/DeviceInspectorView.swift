@@ -4,46 +4,19 @@ import AppKit
 struct DeviceInspectorView: View {
     @Environment(LANScannerViewModel.self) private var model
 
-    private let cornerRadius: CGFloat = 14
-
     var body: some View {
-        Group {
+        InspectorSidebarPanel {
             if let device = model.selectedDevice {
                 DeviceInspectorContent(device: device)
                     .id(device.ip)
             } else {
-                emptyState
+                InspectorEmptyState(
+                    symbol: "sidebar.right",
+                    title: L("选择一台设备", "Select a Device"),
+                    message: L("点击设备卡片，在这里查看详细信息、开放端口与深度扫描。", "Click a device card to inspect its details, open ports and deep port scan here.")
+                )
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
-        }
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 10) {
-            Spacer()
-            ZStack {
-                Circle().fill(Theme.accent.opacity(0.10)).frame(width: 54, height: 54)
-                Image(systemName: "sidebar.right")
-                    .font(.system(size: 21, weight: .medium))
-                    .foregroundStyle(Theme.accent)
-            }
-            Text(L("选择一台设备", "Select a Device"))
-                .font(.system(size: 14, weight: .semibold))
-            Text(L("点击设备卡片，在这里查看详细信息、开放端口与深度扫描。", "Click a device card to inspect its details, open ports and deep port scan here."))
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer()
-        }
-        .padding(.horizontal, 30)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

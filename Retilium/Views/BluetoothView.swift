@@ -5,6 +5,13 @@ struct BluetoothView: View {
     @Environment(BluetoothScanner.self) private var bluetooth
     @State private var hideUnnamed = false
     @State private var onlyConnectable = false
+    @State private var selectedDeviceID: UUID?
+    @State private var isInspectorPresented = false
+
+    private var selectedDevice: BLEDevice? {
+        guard let selectedDeviceID else { return nil }
+        return bluetooth.devices.first { $0.id == selectedDeviceID }
+    }
 
     private var filteredDevices: [BLEDevice] {
         bluetooth.devices.filter { device in
@@ -77,13 +84,53 @@ struct BluetoothView: View {
             }
             .defaultScrollAnchor(.top)
         }
-        .pinnedToAvailableSize()
+        .inspectorSidebar(isPresented: isInspectorPresented) {
+            BluetoothInspectorView(device: selectedDevice)
+        }
+        .detailsSidebarToolbar(isPresented: isInspectorPresented) {
+            toggleInspector()
+        }
         .task {
             bluetooth.startScanning()
         }
         .onDisappear {
             bluetooth.stopScanning()
         }
+        .onChange(of: selectedDeviceID) { _, newValue in
+            updateInspector(presented: newValue != nil)
+        }
+        .onChange(of: bluetooth.devices) { _, devices in
+            if let id = selectedDeviceID, !devices.contains(where: { $0.id == id }) {
+                selectedDeviceID = nil
+            }
+            if ProcessInfo.processInfo.environment["RETILIUM_OPEN_FIRST_BLE"] == "1",
+               selectedDeviceID == nil,
+               let first = devices.first {
+                selectedDeviceID = first.id
+            }
+        }
+    }
+
+    // MARK: Inspector sidebar
+
+    private func updateInspector(presented: Bool) {
+        guard presented != isInspectorPresented else { return }
+        withAnimation(.easeOut(duration: 0.16)) {
+            isInspectorPresented = presented
+        }
+    }
+
+    private func toggleInspector() {
+        if isInspectorPresented {
+            closeInspector()
+        } else {
+            updateInspector(presented: true)
+        }
+    }
+
+    private func closeInspector() {
+        updateInspector(presented: false)
+        selectedDeviceID = nil
     }
 
     // MARK: Hero
@@ -275,7 +322,9 @@ struct BluetoothView: View {
                     spacing: 14
                 ) {
                     ForEach(filteredDevices) { device in
-                        BLEDeviceCard(device: device)
+                        BLEDeviceCard(device: device, isSelected: selectedDeviceID == device.id) {
+                            selectedDeviceID = device.id
+                        }
                     }
                 }
             }
@@ -311,21 +360,12 @@ struct BluetoothView: View {
 
 private struct BLEDeviceCard: View {
     let device: BLEDevice
+    let isSelected: Bool
+    let onSelect: () -> Void
     @State private var hovering = false
 
     private var color: Color { Theme.signalColor(forRSSI: device.rssi) }
     private var score: Double { min(max(SignalQuality.score(forRSSI: device.rssi), 0.03), 1) }
-
-    private var symbolName: String {
-        let name = device.displayName.lowercased()
-        if name.contains("airpods") { return "airpods" }
-        if name.contains("watch") { return "applewatch" }
-        if name.contains("iphone") { return "iphone" }
-        if name.contains("ipad") { return "ipad" }
-        if name.contains("macbook") || name.contains("mac ") || name.contains("laptop") { return "laptopcomputer" }
-        if name.contains("tv") { return "tv" }
-        return "dot.radiowaves.left.and.right"
-    }
 
     var body: some View {
         GlassCard(padding: 14, radius: 12) {
@@ -335,7 +375,7 @@ private struct BLEDeviceCard: View {
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
                             .fill(Theme.violet.opacity(0.12))
                             .frame(width: 38, height: 38)
-                        Image(systemName: symbolName)
+                        Image(systemName: device.symbolName)
                             .font(.system(size: 15.5, weight: .semibold))
                             .foregroundStyle(Theme.violet)
                     }
@@ -431,9 +471,14 @@ private struct BLEDeviceCard: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Theme.violet.opacity(hovering ? 0.32 : 0), lineWidth: 1)
+                .strokeBorder(
+                    isSelected ? Theme.violet.opacity(0.85) : Theme.violet.opacity(hovering ? 0.32 : 0),
+                    lineWidth: isSelected ? 1.5 : 1
+                )
         }
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onHover { hovering = $0 }
+        .onTapGesture(perform: onSelect)
         .hoverScale(hovering, amount: 1.008)
         .help(device.manufacturerDataHex.isEmpty ? L("未广播厂商自定义数据", "No manufacturer-specific data advertised") : L("厂商数据：\(device.manufacturerDataHex)", "Manufacturer data: \(device.manufacturerDataHex)"))
     }

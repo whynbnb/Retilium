@@ -146,6 +146,17 @@ struct BLEDevice: Identifiable, Hashable, Sendable {
         id.uuidString.prefix(8).description
     }
 
+    var symbolName: String {
+        let lowered = displayName.lowercased()
+        if lowered.contains("airpods") { return "airpods" }
+        if lowered.contains("watch") { return "applewatch" }
+        if lowered.contains("iphone") { return "iphone" }
+        if lowered.contains("ipad") { return "ipad" }
+        if lowered.contains("macbook") || lowered.contains("mac ") || lowered.contains("laptop") { return "laptopcomputer" }
+        if lowered.contains("tv") { return "tv" }
+        return "dot.radiowaves.left.and.right"
+    }
+
     /// Rough, RSSI-only estimate based on the advertised TX power at 1 m.
     /// Walls and antenna orientation make this indicative at best.
     var estimatedDistanceMeters: Double? {

@@ -3,41 +3,72 @@ import AppKit
 
 struct LocalPortsView: View {
     @Environment(LocalPortsViewModel.self) private var model
+    @State private var isInspectorPresented = false
 
     var body: some View {
         @Bindable var model = model
-        // The table fills the remaining height instead of participating in an outer ScrollView.
-        // GeometryReader pins this screen to the exact available size so its minimum height can
-        // never push the window's split-view layout taller than the visible window (which would
-        // otherwise shift the sidebar footer below the window edge).
-        return GeometryReader { proxy in
-            VStack(spacing: 0) {
-                header
-                    .padding(.horizontal, 28)
-                    .padding(.top, 22)
-                    .padding(.bottom, 14)
-
-                VStack(alignment: .leading, spacing: 14) {
-                    if let error = model.errorMessage {
-                        ErrorBanner(
-                            message: error,
-                            onDismiss: { model.errorMessage = nil },
-                            tint: model.entries.isEmpty ? Theme.rose : Theme.amber
-                        )
-                    }
-                    filterBar
-                    tableCard
-                }
+        return VStack(spacing: 0) {
+            header
                 .padding(.horizontal, 28)
-                .padding(.bottom, 26)
-                .frame(maxWidth: 1360, maxHeight: .infinity, alignment: .topLeading)
+                .padding(.top, 22)
+                .padding(.bottom, 14)
+
+            VStack(alignment: .leading, spacing: 14) {
+                if let error = model.errorMessage {
+                    ErrorBanner(
+                        message: error,
+                        onDismiss: { model.errorMessage = nil },
+                        tint: model.entries.isEmpty ? Theme.rose : Theme.amber
+                    )
+                }
+                filterBar
+                tableCard
             }
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
-            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.horizontal, 28)
+            .padding(.bottom, 26)
+            .frame(maxWidth: 1360, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .inspectorSidebar(isPresented: isInspectorPresented) {
+            PortInspectorView()
+                .environment(model)
+        }
+        .detailsSidebarToolbar(isPresented: isInspectorPresented) {
+            toggleInspector()
         }
         .task {
             await model.loadIfNeeded()
+            if ProcessInfo.processInfo.environment["RETILIUM_OPEN_FIRST_PORT"] == "1",
+               model.selectedEntryID == nil,
+               let first = model.visibleEntries.first {
+                model.selectEntry(first.id)
+            }
         }
+        .onChange(of: model.selectedEntryID) { _, newValue in
+            updateInspector(presented: newValue != nil)
+        }
+    }
+
+    // MARK: Inspector sidebar
+
+    private func updateInspector(presented: Bool) {
+        guard presented != isInspectorPresented else { return }
+        withAnimation(.easeOut(duration: 0.16)) {
+            isInspectorPresented = presented
+        }
+    }
+
+    private func toggleInspector() {
+        if isInspectorPresented {
+            closeInspector()
+        } else {
+            updateInspector(presented: true)
+        }
+    }
+
+    private func closeInspector() {
+        updateInspector(presented: false)
+        model.selectEntry(nil)
     }
 
     // MARK: Header
@@ -184,7 +215,13 @@ struct LocalPortsView: View {
                     ScrollView(.vertical) {
                         LazyVStack(spacing: 0) {
                             ForEach(Array(model.visibleEntries.enumerated()), id: \.element.id) { index, entry in
-                                PortRowView(entry: entry, isAlternate: index % 2 == 1)
+                                PortRowView(
+                                    entry: entry,
+                                    isAlternate: index % 2 == 1,
+                                    isSelected: model.selectedEntryID == entry.id
+                                ) {
+                                    model.selectEntry(entry.id)
+                                }
                                 if index < model.visibleEntries.count - 1 {
                                     Divider().opacity(0.42).padding(.leading, 14)
                                 }
@@ -264,6 +301,8 @@ struct LocalPortsView: View {
 private struct PortRowView: View {
     let entry: LocalPortEntry
     let isAlternate: Bool
+    let isSelected: Bool
+    let onSelect: () -> Void
     @State private var hovering = false
 
     private var tint: Color {
@@ -325,9 +364,25 @@ private struct PortRowView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(hovering ? Theme.accent.opacity(0.065) : (isAlternate ? Color.primary.opacity(0.018) : Color.clear))
+        .background {
+            if isSelected {
+                tint.opacity(0.12)
+            } else if hovering {
+                Theme.accent.opacity(0.065)
+            } else if isAlternate {
+                Color.primary.opacity(0.018)
+            } else {
+                Color.clear
+            }
+        }
+        .overlay(alignment: .leading) {
+            if isSelected {
+                Rectangle().fill(tint).frame(width: 2.5)
+            }
+        }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+        .onTapGesture(perform: onSelect)
         .contextMenu {
             Button(L("复制端口 \(entry.port)", "Copy Port \(entry.port)")) { copyToPasteboard("\(entry.port)") }
             Button(L("复制 PID \(entry.pid)", "Copy PID \(entry.pid)")) { copyToPasteboard("\(entry.pid)") }
@@ -367,7 +422,7 @@ private struct PortRowView: View {
 /// Caches `NSRunningApplication` icon lookups per PID. Looking the application up on every
 /// body evaluation made scrolling the port table noticeably slow.
 @MainActor
-private enum ProcessIconCache {
+enum ProcessIconCache {
     private static var icons: [Int32: NSImage] = [:]
     private static var missing: Set<Int32> = []
 

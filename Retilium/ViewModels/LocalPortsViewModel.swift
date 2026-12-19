@@ -30,6 +30,7 @@ final class LocalPortsViewModel {
 
     var searchText = ""
     var transportFilter: PortTransportFilter = .all
+    var selectedEntryID: String?
 
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
@@ -52,6 +53,11 @@ final class LocalPortsViewModel {
             if (entry.executablePath ?? "").lowercased().contains(query) { return true }
             return false
         }
+    }
+
+    var selectedEntry: LocalPortEntry? {
+        guard let selectedEntryID else { return nil }
+        return entries.first { $0.id == selectedEntryID }
     }
 
     var tcpCount: Int { entries.filter { $0.transport == .tcp }.count }
@@ -83,6 +89,10 @@ final class LocalPortsViewModel {
                 self.hasScanned = true
                 self.isScanning = false
                 self.errorMessage = nil
+                if let selectedEntryID = self.selectedEntryID,
+                   !result.entries.contains(where: { $0.id == selectedEntryID }) {
+                    self.selectedEntryID = nil
+                }
             } catch {
                 guard let self, self.generation == currentGeneration else { return }
                 self.isScanning = false
@@ -103,6 +113,11 @@ final class LocalPortsViewModel {
         if includeSystem == includeSystemProcesses, hasScanned, !isScanning { return }
         if includeSystem, isPrivileged { return }
         Task { await refresh(includeSystem: includeSystem) }
+    }
+
+    func selectEntry(_ id: String?) {
+        guard id != selectedEntryID else { return }
+        selectedEntryID = id
     }
 
     func cancel() {

@@ -48,6 +48,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - Uses the built-in `lsof -nP -iTCP -iUDP -FpRcLPfnT` to list **TCP LISTEN** sockets and bound **UDP** sockets; connected (`local->remote`) sockets are excluded.
 - Displays port, protocol, process name and icon, executable path, PID, user, bound addresses (aggregated IPv4/IPv6) and a common service label.
 - Search, TCP/UDP filter, and a context menu for copying the port / PID / full row, revealing the executable in Finder, or opening Activity Monitor.
+- **Port details sidebar:** click any row (or the toolbar sidebar button) to open a floating right sidebar with the process, executable path, user, PID, service, scan scope and every bound address, plus copy and Finder / Activity Monitor actions. The table keeps its full width while the sidebar is open.
 - **Two scopes:**
   - Current user: no authorization needed; covers processes visible to the current user.
   - All processes: runs a single `lsof` pass as root through the standard macOS authorization dialog and exits immediately; no helper tool or background daemon is installed.
@@ -56,12 +57,14 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - CoreWLAN live values: SSID, BSSID, RSSI, noise, SNR, channel, band (2.4 / 5 / 6 GHz), width (20–160 MHz), PHY mode (Wi-Fi 4/5/6/7), link rate, security and country code.
 - Refreshes every second; keeps the last 48 samples for a live RSSI trend curve.
 - **Nearby network scan:** SSID, BSSID, RSSI, channel/band/width, PHY and security; sorted by signal strength, filterable by band, and marks the currently connected network.
+- **Network details sidebar:** click any nearby network card (or the toolbar sidebar button) to open a floating right sidebar with SSID, BSSID, channel, band, width, PHY mode, security, connection status plus RSSI, noise, SNR and a relative signal meter.
 - Location-permission guidance: clear explanation and a System Settings shortcut when undetermined or denied. RSSI, channel and link rate still work without Location access.
 
 ### 5. Bluetooth LE Scanner
 - CoreBluetooth scans nearby **Bluetooth Low Energy** advertisements continuously (`AllowDuplicates` for live RSSI updates).
 - Shows name (or “Unnamed device”), manufacturer (Company Identifier), manufacturer data, service UUIDs (common 16-bit services mapped to readable names), RSSI, signal-quality bars, connectable flag, advertisement count, last-seen time and a rough distance estimate from TX power.
 - Toggle to hide unnamed devices or show only connectable devices; UI updates are coalesced to roughly every 0.5 seconds to avoid constant re-rendering in busy radio environments.
+- **Device details sidebar:** click any BLE card (or the toolbar sidebar button) to open a floating right sidebar with the live identifier, vendor / company ID, RSSI, TX power, estimated distance, first / last seen times, advertisement count, advertised service UUIDs and manufacturer hex data.
 - Dedicated status screens for Bluetooth off, unauthorized, unsupported and resetting states.
 - **Lazy initialization:** `CBCentralManager` is created only when the Bluetooth page is opened, so launch never triggers the Bluetooth permission prompt early.
 - macOS public frameworks expose BLE advertisements only; classic Bluetooth signal strength cannot be read, and the UI states this explicitly.
@@ -215,7 +218,7 @@ Scripts/
 ## Design Notes
 
 - Calm, native surfaces: opaque card backgrounds with hairline borders, no backdrop materials, shadows or background gradients; the dark status panel is a solid colour. This keeps scrolling smooth and avoids a flashy look.
-- Layout: every screen keeps a fixed operation panel at the top (title, primary actions, filters; the LAN page also folds its summary counts into the control row) with the content scrolling beneath it. List filters (LAN/Local Ports search bars, Wi-Fi band filter, Bluetooth toggles) stay pinned while the list scrolls. The LAN device inspector is a floating overlay sidebar over the trailing edge of the LAN screen (fast 0.16 s slide, toggled from the window toolbar or device cards) that leaves the main column width untouched.
+- Layout: every screen keeps a fixed operation panel at the top (title, primary actions, filters; the LAN page also folds its summary counts into the control row) with the content scrolling beneath it. List filters (LAN/Local Ports search bars, Wi-Fi band filter, Bluetooth toggles) stay pinned while the list scrolls. The LAN, Local Ports, Wi-Fi and Bluetooth screens share a floating overlay details sidebar over the trailing edge (fast 0.16 s slide, toggled from the native toolbar sidebar button or by selecting an item) that leaves the main column width untouched.
 - Periodic polling and BLE flushes are deduplicated: unchanged readings are not published, the raw advertisement counter is only published on flush, and per-row lookups such as process icons are cached.
 - Signal, port and PID values use monospaced digits to avoid layout jitter; port numbers and PIDs are rendered with `Text(verbatim:)` to avoid thousands separators.
 - Scanning shows a lightweight radar sweep and phased progress (ICMP / ARP / TCP / Bonjour); the radar is rendered only while a scan is actually running. Completed scans show an interactive device grid, with clear empty states and next actions when no data is available.

@@ -17,7 +17,7 @@ Retilium is a native, Apple Silicon-only macOS network toolkit for inspecting lo
 - **Dashboard** — Local IP, gateway, DNS, subnet, Wi-Fi state, live download/upload throughput with a 40-second trend sparkline, LAN devices, listening ports, BLE devices and Apple Silicon specs at a glance.
 - **Quick Look report** — Generates a self-contained HTML diagnostics report and previews it with the system Quick Look panel (`⇧⌘P`).
 - **LAN scanner** — ARP priming, kernel neighbour table, ICMP/ICMPv6 sweeps, non-blocking TCP probes, Bonjour/mDNS, reverse DNS, NetBIOS/SMB names and device-model identification in parallel; typically finishes a `/24` scan in about 4–5 seconds. An **Include This Mac** checkbox (on by default, remembered) shows or hides this Mac's own addresses on the subnet, badged “This Mac” with their interface.
-- **Network tools** — Ping (loss and min/avg/max/stddev latency), traceroute, DNS lookups (A/AAAA/PTR/MX/TXT/CNAME/NS/SRV/SOA with an optional custom server), remote TCP port checks, an IPv4 subnet calculator, and **iperf3** throughput tests (client and server modes, TCP/UDP, forward/reverse/bidirectional, parallel streams, file transfer, RSA-key authentication and advanced options with live output and parsed summaries). Retilium never bundles or downloads iperf3: install it yourself and point Retilium at it through the configurable `IPERF3` environment variable or a custom executable path in Settings.
+- **Network tools** — Ping (loss and min/avg/max/stddev latency), traceroute, DNS lookups (A/AAAA/PTR/MX/TXT/CNAME/NS/SRV/SOA with an optional custom server), remote TCP port checks, an IPv4 subnet calculator, and **iperf3** throughput tests (client and server modes, one-click typical scenario presets, TCP/UDP, forward/reverse/bidirectional, parallel streams, file transfer, RSA-key authentication and compact advanced options with live output and parsed summaries). Retilium never bundles or downloads iperf3: install it yourself and point Retilium at it through the configurable `IPERF3` environment variable or a custom executable path in Settings.
 - **Device actions** — right-click any device (or open its inspector) to copy its IP, MAC or a plain-text summary, open a detected web interface or file share, copy an `ssh` command, or send a **Wake-on-LAN** magic packet to its MAC address.
 - **Device inspector** — Bonjour services and TXT records, open ports, plus deep TCP port scans (common 64, `1–1024`, `1–10000`, all `1–65535`, or custom ranges).
 - **Precise details** — latency breakdown (ICMP/TCP), IP/MAC classification, OUI, IPv6 link-local/global addresses, DNS/mDNS/SMB names, SMB domain, device model (Apple identifiers mapped offline), editable custom names (remembered) and Clear Results; port socket state, bind scope, address family, file descriptors, parent process, start time and bundle ID; Wi-Fi center frequency, AP vendor, country code, beacon interval and adapter TX power; BLE average/min/max RSSI, advertisement rate/interval, service data and manufacturer payload; and on-demand service fingerprints (SSH/FTP/SMTP/VNC banners, HTTP status/Server/title, TLS certificate subject/issuer/expiry with expiry warnings).
@@ -51,7 +51,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData build
 ```
 
-Run the test suite (104 tests):
+Run the test suite (107 tests):
 
 ```bash
 xcodebuild -project Retilium.xcodeproj -scheme Retilium \

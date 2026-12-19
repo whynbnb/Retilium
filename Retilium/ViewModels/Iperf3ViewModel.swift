@@ -17,6 +17,8 @@ final class Iperf3ViewModel {
     var mode: Iperf3Mode = .client
     var client = Iperf3ClientOptions()
     var server = Iperf3ServerOptions()
+    var selectedClientPreset: Iperf3ClientPreset?
+    var selectedServerPreset: Iperf3ServerPreset?
 
     var binary: Iperf3BinaryInfo?
     var isRunning = false
@@ -82,6 +84,46 @@ final class Iperf3ViewModel {
             return nil
         }
         return path
+    }
+
+    // MARK: Presets
+
+    /// Fills the client form with a typical scenario and checks the matching advanced options.
+    func applyClientPreset(_ preset: Iperf3ClientPreset) {
+        guard !isRunning else { return }
+        client = preset.apply(to: client)
+        selectedClientPreset = preset
+    }
+
+    /// Fills the server form with a typical scenario (keeps port, bind and auth settings).
+    func applyServerPreset(_ preset: Iperf3ServerPreset) {
+        guard !isRunning else { return }
+        server = preset.apply(to: server)
+        selectedServerPreset = preset
+    }
+
+    /// Clears the selected preset once the user edits a scenario-defining field; connection
+    /// context edits (host, port, bind, auth) keep the preset selected.
+    func clientPresetDidChange() {
+        guard let preset = selectedClientPreset, !preset.matches(client) else { return }
+        selectedClientPreset = nil
+    }
+
+    func serverPresetDidChange() {
+        guard let preset = selectedServerPreset, !preset.matches(server) else { return }
+        selectedServerPreset = nil
+    }
+
+    func resetClientOptions() {
+        guard !isRunning else { return }
+        client = Iperf3ClientPreset.defaults(preserving: client)
+        selectedClientPreset = nil
+    }
+
+    func resetServerOptions() {
+        guard !isRunning else { return }
+        server = Iperf3ServerPreset.defaults(preserving: server)
+        selectedServerPreset = nil
     }
 
     // MARK: Client

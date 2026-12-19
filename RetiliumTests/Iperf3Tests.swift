@@ -729,6 +729,342 @@ final class Iperf3Tests: XCTestCase {
         XCTAssertNil(Iperf3OutputParser.errorMessage(from: ""))
     }
 
+    // MARK: Presets
+
+    func testClientPresetsFillFieldsAndPreserveContext() throws {
+        var base = Iperf3ClientOptions()
+        base.host = "192.168.31.20"
+        base.port = "5301"
+        base.ipVersion = .ipv4
+        base.bindAddress = "192.168.31.83"
+        base.bindDevice = "en0"
+        base.username = "alice"
+        base.password = "secret"
+        base.rsaPublicKeyPath = "/tmp/iperf3-test-key.pub"
+        // Dirty scenario fields that every preset must reset.
+        base.proto = .udp
+        base.bitrate = "10M"
+        base.parallel = "9"
+        base.timeSeconds = "3"
+        base.omitSeconds = "4"
+        base.stopCondition = .bytes
+        base.byteCount = "100M"
+        base.blockCount = "10"
+        base.reportFormat = .mbytes
+        base.reportInterval = "9"
+        base.pidFile = "/tmp/pid"
+        base.debugLevel = .level3
+        base.verbose = true
+        base.timestamps = true
+        base.timestampFormat = "%H"
+        base.getServerOutput = true
+        base.udpCounters64 = true
+        base.repeatingPayload = true
+        base.skipRxCopy = true
+        base.dontFragment = true
+        base.title = "stale"
+        base.extraData = "stale"
+        base.filePath = "/tmp/send.bin"
+        base.mss = "1400"
+        base.noDelay = true
+        base.zerocopy = true
+        base.length = "1400"
+        base.windowSize = "1M"
+        base.tos = "0x34"
+        base.dscp = "ef"
+        base.clientPort = "5400"
+        base.connectTimeout = "1000"
+        base.rcvTimeout = "2000"
+        base.pacingTimer = "500"
+
+        // TCP download: reverse, 10 s, 4 streams, omit first second, 1 s interval.
+        let download = Iperf3ClientPreset.tcpDownload.apply(to: base)
+        XCTAssertEqual(download.host, "192.168.31.20")
+        XCTAssertEqual(download.port, "5301")
+        XCTAssertEqual(download.ipVersion, .ipv4)
+        XCTAssertEqual(download.bindAddress, "192.168.31.83")
+        XCTAssertEqual(download.bindDevice, "en0")
+        XCTAssertEqual(download.username, "alice")
+        XCTAssertEqual(download.password, "secret")
+        XCTAssertEqual(download.rsaPublicKeyPath, "/tmp/iperf3-test-key.pub")
+        XCTAssertEqual(download.proto, .tcp)
+        XCTAssertEqual(download.direction, .reverse)
+        XCTAssertEqual(download.timeSeconds, "10")
+        XCTAssertEqual(download.parallel, "4")
+        XCTAssertEqual(download.omitSeconds, "1")
+        XCTAssertEqual(download.reportInterval, "1")
+        XCTAssertEqual(download.stopCondition, .time)
+        XCTAssertEqual(download.bitrate, "")
+        XCTAssertEqual(download.reportFormat, .automatic)
+        XCTAssertEqual(download.pidFile, "")
+        XCTAssertEqual(download.debugLevel, .off)
+        XCTAssertEqual(download.filePath, "")
+        XCTAssertFalse(download.verbose)
+        XCTAssertFalse(download.timestamps)
+        XCTAssertFalse(download.getServerOutput)
+        XCTAssertFalse(download.udpCounters64)
+        XCTAssertFalse(download.repeatingPayload)
+        XCTAssertFalse(download.skipRxCopy)
+        XCTAssertFalse(download.dontFragment)
+        XCTAssertFalse(download.noDelay)
+        XCTAssertFalse(download.zerocopy)
+        XCTAssertEqual(download.title, "")
+        XCTAssertEqual(download.extraData, "")
+        XCTAssertEqual(download.mss, "")
+        XCTAssertEqual(download.windowSize, "")
+        XCTAssertEqual(download.clientPort, "")
+        XCTAssertEqual(download.connectTimeout, "")
+        XCTAssertEqual(download.pacingTimer, "")
+        XCTAssertTrue(Iperf3ClientPreset.tcpDownload.matches(download))
+        XCTAssertFalse(Iperf3ClientPreset.tcpUpload.matches(download))
+        XCTAssertEqual(
+            try Iperf3CommandBuilder.clientArguments(download),
+            [
+                "-c", "192.168.31.20", "-p", "5301", "-R", "-t", "10", "-P", "4", "-O", "1", "-4",
+                "-B", "192.168.31.83", "--bind-dev", "en0", "-i", "1",
+                "--username", "alice", "--rsa-public-key-path", "/tmp/iperf3-test-key.pub", "--forceflush"
+            ]
+        )
+        XCTAssertEqual(Iperf3CommandBuilder.clientEnvironment(download), ["IPERF3_PASSWORD": "secret"])
+
+        // Every client preset resets the stale UDP/TCP/file/flag fields and applies its scenario.
+        let quick = Iperf3ClientPreset.quickCheck.apply(to: base)
+        XCTAssertEqual(quick.timeSeconds, "3")
+        XCTAssertEqual(quick.parallel, "1")
+        XCTAssertEqual(quick.omitSeconds, "")
+        XCTAssertEqual(quick.reportInterval, "1")
+        XCTAssertEqual(quick.proto, .tcp)
+
+        let upload = Iperf3ClientPreset.tcpUpload.apply(to: base)
+        XCTAssertEqual(upload.direction, .forward)
+        XCTAssertEqual(upload.timeSeconds, "10")
+        XCTAssertEqual(upload.parallel, "4")
+        XCTAssertEqual(upload.omitSeconds, "1")
+        XCTAssertEqual(upload.reportInterval, "1")
+
+        let bidirectional = Iperf3ClientPreset.tcpBidirectional.apply(to: base)
+        XCTAssertEqual(bidirectional.direction, .bidirectional)
+        XCTAssertEqual(bidirectional.timeSeconds, "10")
+        XCTAssertEqual(bidirectional.parallel, "2")
+        XCTAssertEqual(bidirectional.omitSeconds, "1")
+        XCTAssertEqual(bidirectional.reportInterval, "1")
+
+        let udp = Iperf3ClientPreset.udpQuality.apply(to: base)
+        XCTAssertEqual(udp.proto, .udp)
+        XCTAssertEqual(udp.bitrate, "100M")
+        XCTAssertEqual(udp.timeSeconds, "10")
+        XCTAssertEqual(udp.parallel, "1")
+        XCTAssertEqual(udp.omitSeconds, "1")
+        XCTAssertEqual(udp.reportInterval, "1")
+        XCTAssertTrue(udp.udpCounters64)
+        XCTAssertFalse(udp.repeatingPayload)
+        XCTAssertFalse(udp.skipRxCopy)
+        XCTAssertEqual(udp.filePath, "")
+        XCTAssertTrue(Iperf3ClientPreset.udpQuality.matches(udp))
+        XCTAssertEqual(
+            try Iperf3CommandBuilder.clientArguments(udp),
+            [
+                "-c", "192.168.31.20", "-p", "5301", "-u", "-t", "10", "-b", "100M", "-O", "1", "-4",
+                "-B", "192.168.31.83", "--bind-dev", "en0", "-i", "1", "--udp-counters-64bit",
+                "--username", "alice", "--rsa-public-key-path", "/tmp/iperf3-test-key.pub", "--forceflush"
+            ]
+        )
+
+        let multi = Iperf3ClientPreset.multiStream.apply(to: base)
+        XCTAssertEqual(multi.timeSeconds, "10")
+        XCTAssertEqual(multi.parallel, "8")
+        XCTAssertEqual(multi.omitSeconds, "2")
+        XCTAssertEqual(multi.reportInterval, "1")
+
+        let stability = Iperf3ClientPreset.stability.apply(to: base)
+        XCTAssertEqual(stability.timeSeconds, "60")
+        XCTAssertEqual(stability.parallel, "4")
+        XCTAssertEqual(stability.omitSeconds, "2")
+        XCTAssertEqual(stability.reportInterval, "5")
+        XCTAssertEqual(stability.proto, .tcp)
+
+        // Reset-to-defaults builder keeps connection/auth context but clears scenario fields.
+        let defaults = Iperf3ClientPreset.defaults(preserving: base)
+        XCTAssertEqual(defaults.host, "192.168.31.20")
+        XCTAssertEqual(defaults.port, "5301")
+        XCTAssertEqual(defaults.ipVersion, .ipv4)
+        XCTAssertEqual(defaults.username, "alice")
+        XCTAssertEqual(defaults.proto, .tcp)
+        XCTAssertEqual(defaults.bitrate, "")
+        XCTAssertEqual(defaults.reportInterval, "")
+        XCTAssertEqual(defaults.filePath, "")
+        XCTAssertEqual(defaults.debugLevel, .off)
+    }
+
+    func testServerPresetsFillFieldsAndPreserveContext() throws {
+        var base = Iperf3ServerOptions()
+        base.port = "5302"
+        base.ipVersion = .ipv4
+        base.bindAddress = "192.168.31.83"
+        base.bindDevice = "en0"
+        base.rsaPrivateKeyPath = "/tmp/srv.key"
+        base.authorizedUsersPath = "/tmp/users.csv"
+        base.timeSkewThreshold = "10"
+        base.usePKCS1Padding = true
+        // Dirty scenario fields.
+        base.oneOff = true
+        base.serverBitrateLimit = "10M"
+        base.idleTimeout = "5"
+        base.serverMaxDuration = "9"
+        base.reportInterval = "9"
+        base.reportFormat = .mbytes
+        base.verbose = true
+        base.timestamps = true
+        base.timestampFormat = "%H"
+        base.rcvTimeout = "30000"
+        base.pidFile = "/tmp/pid"
+        base.filePath = "/tmp/recv.bin"
+        base.debugLevel = .level2
+
+        let standard = Iperf3ServerPreset.standard.apply(to: base)
+        XCTAssertEqual(standard.port, "5302")
+        XCTAssertEqual(standard.ipVersion, .ipv4)
+        XCTAssertEqual(standard.bindAddress, "192.168.31.83")
+        XCTAssertEqual(standard.bindDevice, "en0")
+        XCTAssertEqual(standard.rsaPrivateKeyPath, "/tmp/srv.key")
+        XCTAssertEqual(standard.authorizedUsersPath, "/tmp/users.csv")
+        XCTAssertEqual(standard.timeSkewThreshold, "10")
+        XCTAssertTrue(standard.usePKCS1Padding)
+        XCTAssertFalse(standard.oneOff)
+        XCTAssertEqual(standard.serverBitrateLimit, "")
+        XCTAssertEqual(standard.idleTimeout, "")
+        XCTAssertEqual(standard.serverMaxDuration, "")
+        XCTAssertEqual(standard.reportInterval, "1")
+        XCTAssertEqual(standard.reportFormat, .automatic)
+        XCTAssertFalse(standard.verbose)
+        XCTAssertFalse(standard.timestamps)
+        XCTAssertEqual(standard.rcvTimeout, "")
+        XCTAssertEqual(standard.pidFile, "")
+        XCTAssertEqual(standard.filePath, "")
+        XCTAssertEqual(standard.debugLevel, .off)
+        XCTAssertTrue(Iperf3ServerPreset.standard.matches(standard))
+        XCTAssertEqual(
+            try Iperf3CommandBuilder.serverArguments(standard),
+            [
+                "-s", "-p", "5302", "-4", "-B", "192.168.31.83", "--bind-dev", "en0", "-i", "1",
+                "--rsa-private-key-path", "/tmp/srv.key", "--authorized-users-path", "/tmp/users.csv",
+                "--time-skew-threshold", "10", "--use-pkcs1-padding", "--forceflush"
+            ]
+        )
+
+        let oneOff = Iperf3ServerPreset.oneOff.apply(to: base)
+        XCTAssertTrue(oneOff.oneOff)
+        XCTAssertEqual(oneOff.idleTimeout, "60")
+        XCTAssertEqual(oneOff.reportInterval, "1")
+        XCTAssertEqual(oneOff.serverBitrateLimit, "")
+        XCTAssertTrue(try Iperf3CommandBuilder.serverArguments(oneOff).contains("-1"))
+        XCTAssertEqual(
+            try Iperf3CommandBuilder.serverArguments(oneOff),
+            [
+                "-s", "-p", "5302", "-1", "-4", "-B", "192.168.31.83", "--bind-dev", "en0", "-i", "1",
+                "--idle-timeout", "60", "--rsa-private-key-path", "/tmp/srv.key",
+                "--authorized-users-path", "/tmp/users.csv", "--time-skew-threshold", "10",
+                "--use-pkcs1-padding", "--forceflush"
+            ]
+        )
+
+        let limited = Iperf3ServerPreset.limited.apply(to: base)
+        XCTAssertFalse(limited.oneOff)
+        XCTAssertEqual(limited.serverBitrateLimit, "100M/5")
+        XCTAssertEqual(limited.serverMaxDuration, "60")
+        XCTAssertEqual(limited.idleTimeout, "")
+        XCTAssertEqual(limited.reportInterval, "2")
+        XCTAssertEqual(
+            try Iperf3CommandBuilder.serverArguments(limited),
+            [
+                "-s", "-p", "5302", "-4", "-B", "192.168.31.83", "--bind-dev", "en0", "-i", "2",
+                "--server-bitrate-limit", "100M/5", "--server-max-duration", "60",
+                "--rsa-private-key-path", "/tmp/srv.key", "--authorized-users-path", "/tmp/users.csv",
+                "--time-skew-threshold", "10", "--use-pkcs1-padding", "--forceflush"
+            ]
+        )
+        XCTAssertTrue(Iperf3ServerPreset.limited.matches(limited))
+        XCTAssertFalse(Iperf3ServerPreset.standard.matches(limited))
+
+        let defaults = Iperf3ServerPreset.defaults(preserving: base)
+        XCTAssertEqual(defaults.port, "5302")
+        XCTAssertEqual(defaults.rsaPrivateKeyPath, "/tmp/srv.key")
+        XCTAssertTrue(defaults.usePKCS1Padding)
+        XCTAssertFalse(defaults.oneOff)
+        XCTAssertEqual(defaults.serverBitrateLimit, "")
+        XCTAssertEqual(defaults.reportInterval, "")
+    }
+
+    @MainActor
+    func testViewModelPresetSelectionTrackingAndReset() {
+        let model = Iperf3ViewModel()
+        model.client.host = "10.0.0.5"
+        model.client.port = "5300"
+
+        model.applyClientPreset(.tcpDownload)
+        XCTAssertEqual(model.selectedClientPreset, .tcpDownload)
+        XCTAssertEqual(model.client.direction, .reverse)
+        XCTAssertEqual(model.client.parallel, "4")
+        XCTAssertEqual(model.client.host, "10.0.0.5")
+        XCTAssertEqual(model.client.port, "5300")
+
+        // Connection-context edits keep the scenario selected.
+        model.client.host = "10.0.0.6"
+        model.clientPresetDidChange()
+        XCTAssertEqual(model.selectedClientPreset, .tcpDownload)
+
+        // Editing any scenario field falls back to custom (no selected preset).
+        model.client.parallel = "5"
+        model.clientPresetDidChange()
+        XCTAssertNil(model.selectedClientPreset)
+
+        // Reset keeps host/port/auth context and restores the default TCP scenario.
+        model.client.username = "alice"
+        model.client.password = "pw"
+        model.client.proto = .udp
+        model.client.bitrate = "10M"
+        model.client.reportInterval = "7"
+        model.resetClientOptions()
+        XCTAssertNil(model.selectedClientPreset)
+        XCTAssertEqual(model.client.host, "10.0.0.6")
+        XCTAssertEqual(model.client.port, "5300")
+        XCTAssertEqual(model.client.proto, .tcp)
+        XCTAssertEqual(model.client.direction, .forward)
+        XCTAssertEqual(model.client.bitrate, "")
+        XCTAssertEqual(model.client.reportInterval, "")
+        XCTAssertEqual(model.client.timeSeconds, "10")
+        XCTAssertEqual(model.client.username, "alice")
+        XCTAssertEqual(model.client.password, "pw")
+
+        // Applying a preset while running is ignored.
+        model.startClient(customPath: "/nonexistent/iperf3-\(UUID().uuidString)", environmentVariable: "IPERF3")
+        model.isRunning = true
+        model.applyClientPreset(.udpQuality)
+        XCTAssertNil(model.selectedClientPreset)
+        model.isRunning = false
+
+        // Server presets behave the same and preserve port/bind/auth context.
+        model.server.port = "5302"
+        model.server.bindDevice = "en0"
+        model.applyServerPreset(.limited)
+        XCTAssertEqual(model.selectedServerPreset, .limited)
+        XCTAssertEqual(model.server.port, "5302")
+        XCTAssertEqual(model.server.bindDevice, "en0")
+        XCTAssertEqual(model.server.serverBitrateLimit, "100M/5")
+        XCTAssertEqual(model.server.serverMaxDuration, "60")
+        model.server.bindDevice = "en1"
+        model.serverPresetDidChange()
+        XCTAssertEqual(model.selectedServerPreset, .limited)
+        model.server.serverMaxDuration = "120"
+        model.serverPresetDidChange()
+        XCTAssertNil(model.selectedServerPreset)
+        model.resetServerOptions()
+        XCTAssertEqual(model.server.port, "5302")
+        XCTAssertEqual(model.server.bindDevice, "en1")
+        XCTAssertEqual(model.server.serverBitrateLimit, "")
+        XCTAssertFalse(model.server.oneOff)
+    }
+
     // MARK: Process streaming + view model
 
     func testStreamingProcessDeliversOutputAndEnvironment() async throws {

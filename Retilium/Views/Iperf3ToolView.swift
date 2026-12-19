@@ -8,11 +8,14 @@ struct Iperf3ToolView: View {
     @Environment(AppSettings.self) private var settings
     @State private var showClientAdvanced = ProcessInfo.processInfo.environment["RETILIUM_IPERF3_ADVANCED"] == "1"
     @State private var showServerAdvanced = ProcessInfo.processInfo.environment["RETILIUM_IPERF3_ADVANCED"] == "1"
+    @State private var showClientExpert = ProcessInfo.processInfo.environment["RETILIUM_IPERF3_EXPERT"] == "1"
+    @State private var showServerExpert = ProcessInfo.processInfo.environment["RETILIUM_IPERF3_EXPERT"] == "1"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             binaryCard
             modeCard
+            presetCard
             if model.mode == .client {
                 clientMainCard
                 clientAdvancedCard
@@ -35,12 +38,34 @@ struct Iperf3ToolView: View {
                 customPath: settings.iperf3CustomPath,
                 environmentVariable: settings.iperf3EnvironmentVariable
             )
+            applyDevelopmentPresetIfRequested()
             runDevelopmentDemoIfRequested()
         }
         .onChange(of: model.client.proto) { _, newValue in
             // -F is rejected by iperf3 in UDP mode; clear a stale TCP file selection.
             if newValue == .udp {
                 model.client.filePath = ""
+            }
+        }
+        .onChange(of: model.client) { _, _ in
+            model.clientPresetDidChange()
+        }
+        .onChange(of: model.server) { _, _ in
+            model.serverPresetDidChange()
+        }
+    }
+
+    /// Optional automation hook: `RETILIUM_IPERF3_PRESET=tcpDownload|udpQuality|...` selects a scenario.
+    private func applyDevelopmentPresetIfRequested() {
+        guard let raw = ProcessInfo.processInfo.environment["RETILIUM_IPERF3_PRESET"] else { return }
+        switch model.mode {
+        case .client:
+            if let preset = Iperf3ClientPreset(rawValue: raw), model.selectedClientPreset == nil {
+                model.applyClientPreset(preset)
+            }
+        case .server:
+            if let preset = Iperf3ServerPreset(rawValue: raw), model.selectedServerPreset == nil {
+                model.applyServerPreset(preset)
             }
         }
     }
@@ -180,6 +205,134 @@ struct Iperf3ToolView: View {
                 .frame(width: 196)
                 .disabled(model.isRunning)
             }
+        }
+    }
+
+    // MARK: Presets
+
+    private var presetCard: some View {
+        GlassCard(padding: 14, radius: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 7) {
+                    Image(systemName: "wand.and.stars")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(Theme.violet)
+                    Text(L("典型用法", "Typical Scenarios"))
+                        .font(.system(size: 13.5, weight: .semibold))
+                    Spacer(minLength: 8)
+                    Button {
+                        if model.mode == .client {
+                            model.resetClientOptions()
+                        } else {
+                            model.resetServerOptions()
+                        }
+                    } label: {
+                        Label(L("恢复默认", "Reset"), systemImage: "arrow.counterclockwise")
+                    }
+                    .buttonStyle(SecondaryButtonStyle(compact: true))
+                    .disabled(model.isRunning)
+                    .help(L(
+                        "恢复默认基础参数（保留地址、端口、绑定与认证设置）",
+                        "Restore default basic options (keeps host, port, bind and authentication settings)"
+                    ))
+                }
+
+                if model.mode == .client {
+                    FlowLayout(spacing: 8) {
+                        ForEach(Iperf3ClientPreset.allCases) { preset in
+                            presetChip(
+                                preset.title,
+                                symbol: preset.symbol,
+                                selected: model.selectedClientPreset == preset,
+                                tint: Theme.accent
+                            ) {
+                                model.applyClientPreset(preset)
+                            }
+                            .disabled(model.isRunning)
+                        }
+                    }
+                    presetFootnote(
+                        selectedTitle: model.selectedClientPreset?.title,
+                        selectedSummary: model.selectedClientPreset?.summary,
+                        emptyText: L(
+                            "选择一种典型用法，自动填入基础参数并勾选对应高级选项。",
+                            "Pick a scenario to fill the basic fields and check the matching advanced options."
+                        )
+                    )
+                } else {
+                    FlowLayout(spacing: 8) {
+                        ForEach(Iperf3ServerPreset.allCases) { preset in
+                            presetChip(
+                                preset.title,
+                                symbol: preset.symbol,
+                                selected: model.selectedServerPreset == preset,
+                                tint: Theme.blue
+                            ) {
+                                model.applyServerPreset(preset)
+                            }
+                            .disabled(model.isRunning)
+                        }
+                    }
+                    presetFootnote(
+                        selectedTitle: model.selectedServerPreset?.title,
+                        selectedSummary: model.selectedServerPreset?.summary,
+                        emptyText: L(
+                            "选择一种服务端典型用法，自动填入端口行为与限制参数。",
+                            "Pick a server scenario to fill its connection behavior and limits."
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private func presetChip(
+        _ title: String,
+        symbol: String,
+        selected: Bool,
+        tint: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.system(size: 10.5, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            .foregroundStyle(selected ? Color.white : Color.primary.opacity(0.82))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background {
+                Capsule().fill(selected ? tint : Color.primary.opacity(0.055))
+            }
+            .overlay {
+                Capsule().strokeBorder(selected ? Color.clear : Color.primary.opacity(0.08), lineWidth: 0.8)
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func presetFootnote(selectedTitle: String?, selectedSummary: String?, emptyText: String) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            Image(systemName: selectedSummary == nil ? "info.circle" : "checkmark.circle.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(selectedSummary == nil ? Color.secondary : Theme.green)
+                .padding(.top, 1)
+            if let selectedTitle, let selectedSummary {
+                Text(L("已自动设置「\(selectedTitle)」：\(selectedSummary)", "Auto-configured “\(selectedTitle)”: \(selectedSummary)"))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(emptyText)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
         }
     }
 
@@ -360,8 +513,8 @@ struct Iperf3ToolView: View {
 
     private var clientAdvancedContent: some View {
         @Bindable var model = model
-        return VStack(alignment: .leading, spacing: 14) {
-            advancedSectionTitle(L("传输与报告", "Transfer & Reporting"))
+        return VStack(alignment: .leading, spacing: 12) {
+            advancedSectionTitle(L("报告与常用选项", "Reporting & Common Options"))
             HStack(alignment: .bottom, spacing: 12) {
                 labeledField(L("报告格式 -f", "Report Format -f")) {
                     Picker(L("报告格式", "Report Format"), selection: $model.client.reportFormat) {
@@ -375,27 +528,24 @@ struct Iperf3ToolView: View {
                 }
                 unitField(L("报告间隔 -i", "Report Interval -i"), placeholder: "1", text: $model.client.reportInterval, unit: L("秒", "s"), width: 72)
                 unitField(L("省略前 N 秒 -O", "Omit Seconds -O"), placeholder: "0", text: $model.client.omitSeconds, unit: L("秒", "s"), width: 72)
-                labeledField(L("调试输出 -d / --debug", "Debug Output -d / --debug")) {
-                    Picker(L("调试输出", "Debug Output"), selection: $model.client.debugLevel) {
-                        ForEach(Iperf3DebugLevel.allCases) { level in
-                            Text(level.title).tag(level)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 130)
-                }
                 Spacer(minLength: 0)
             }
             HStack(alignment: .bottom, spacing: 12) {
-                labeledField(L("测试标题 -T", "Title -T")) {
-                    monoField(L("可选，输出行前缀", "Optional line prefix"), text: $model.client.title)
+                labeledField(L("IP 版本", "IP Version")) {
+                    Picker(L("IP 版本", "IP Version"), selection: $model.client.ipVersion) {
+                        ForEach(Iperf3IPVersion.allCases) { version in
+                            Text(version.title).tag(version)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 178)
                 }
-                .frame(width: 220)
-                labeledField(L("附加数据 --extra-data", "Extra Data --extra-data")) {
-                    monoField(L("可选，写入 JSON 结果", "Optional, stored in JSON results"), text: $model.client.extraData)
+                labeledField(L("绑定地址 -B", "Bind Address -B")) {
+                    monoField(L("可选，如 192.168.31.83%en0", "Optional, e.g. 192.168.31.83%en0"), text: $model.client.bindAddress)
                 }
-                .frame(width: 260)
+                .frame(maxWidth: 280)
+                unitField(L("绑定网卡 --bind-dev", "Bind Device --bind-dev"), placeholder: "en0", text: $model.client.bindDevice, unit: nil, width: 96)
                 Spacer(minLength: 0)
             }
             HStack(spacing: 16) {
@@ -418,45 +568,53 @@ struct Iperf3ToolView: View {
                 }
             }
 
-            Divider().opacity(0.5)
-            advancedSectionTitle(L("网络与协议", "Network & Protocol"))
+            expertDisclosure(
+                L("网络微调、文件与认证（专家选项）", "Network Tuning, File & Authentication (Expert Options)"),
+                isExpanded: $showClientExpert
+            )
+            if showClientExpert {
+                Divider().opacity(0.5)
+                clientExpertContent
+            }
+        }
+    }
+
+    private var clientExpertContent: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 14) {
+            advancedSectionTitle(L("网络与协议微调", "Network & Protocol Tuning"))
             HStack(alignment: .bottom, spacing: 12) {
-                labeledField(L("IP 版本", "IP Version")) {
-                    Picker(L("IP 版本", "IP Version"), selection: $model.client.ipVersion) {
-                        ForEach(Iperf3IPVersion.allCases) { version in
-                            Text(version.title).tag(version)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                    .frame(width: 178)
-                }
                 unitField(L("缓冲区长度 -l", "Buffer Length -l"), placeholder: "128K", text: $model.client.length, unit: nil, width: 86)
                 unitField(L("套接字缓冲区 -w", "Socket Buffer -w"), placeholder: "256K", text: $model.client.windowSize, unit: nil, width: 86)
-                unitField(L("客户端端口 --cport", "Client Port --cport"), placeholder: "可选", text: $model.client.clientPort, unit: nil, width: 76)
+                unitField(L("客户端端口 --cport", "Client Port --cport"), placeholder: L("可选", "Opt."), text: $model.client.clientPort, unit: nil, width: 76)
+                unitField(L("TOS -S", "TOS -S"), placeholder: "0–255", text: $model.client.tos, unit: nil, width: 80)
+                unitField("DSCP", placeholder: "ef / 46", text: $model.client.dscp, unit: nil, width: 90)
                 Spacer(minLength: 0)
             }
             HStack(alignment: .bottom, spacing: 12) {
-                labeledField(L("绑定地址 -B", "Bind Address -B")) {
-                    monoField(L("可选，如 192.168.31.83%en0", "Optional, e.g. 192.168.31.83%en0"), text: $model.client.bindAddress)
+                unitField(L("连接超时 --connect-timeout", "Connect Timeout --connect-timeout"), placeholder: "300", text: $model.client.connectTimeout, unit: "ms", width: 84)
+                unitField(L("接收超时 --rcv-timeout", "Receive Timeout --rcv-timeout"), placeholder: "120000", text: $model.client.rcvTimeout, unit: "ms", width: 90)
+                unitField(L("Pacing 定时器（已弃用）", "Pacing Timer (deprecated)"), placeholder: "1000", text: $model.client.pacingTimer, unit: "µs", width: 80)
+                labeledField(L("调试输出 -d / --debug", "Debug Output -d / --debug")) {
+                    Picker(L("调试输出", "Debug Output"), selection: $model.client.debugLevel) {
+                        ForEach(Iperf3DebugLevel.allCases) { level in
+                            Text(level.title).tag(level)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: 130)
                 }
-                .frame(maxWidth: 290)
-                unitField(L("绑定网卡 --bind-dev", "Bind Device --bind-dev"), placeholder: "en0", text: $model.client.bindDevice, unit: nil, width: 100)
+                Spacer(minLength: 0)
+            }
+            HStack(alignment: .bottom, spacing: 12) {
                 if model.client.proto == .tcp {
                     unitField(L("MSS -M", "MSS -M"), placeholder: "1460", text: $model.client.mss, unit: nil, width: 70)
                     optionToggle("TCP_NODELAY -N", isOn: $model.client.noDelay)
                         .padding(.bottom, 7)
-                    optionToggle("零拷贝 -Z", isOn: $model.client.zerocopy)
+                    optionToggle(L("零拷贝 -Z", "Zero-Copy -Z"), isOn: $model.client.zerocopy)
                         .padding(.bottom, 7)
                 }
-                Spacer(minLength: 0)
-            }
-            HStack(alignment: .bottom, spacing: 12) {
-                unitField(L("TOS -S", "TOS -S"), placeholder: "0–255", text: $model.client.tos, unit: nil, width: 80)
-                unitField("DSCP", placeholder: "ef / 46", text: $model.client.dscp, unit: nil, width: 90)
-                unitField(L("连接超时 --connect-timeout", "Connect Timeout --connect-timeout"), placeholder: "300", text: $model.client.connectTimeout, unit: "ms", width: 84)
-                unitField(L("接收超时 --rcv-timeout", "Receive Timeout --rcv-timeout"), placeholder: "120000", text: $model.client.rcvTimeout, unit: "ms", width: 90)
-                unitField(L("Pacing 定时器（已弃用）", "Pacing Timer (deprecated)"), placeholder: "1000", text: $model.client.pacingTimer, unit: "µs", width: 80)
                 Spacer(minLength: 0)
             }
             HStack(spacing: 16) {
@@ -466,6 +624,17 @@ struct Iperf3ToolView: View {
                     optionToggle(L("重复负载 --repeating-payload", "Repeating Payload --repeating-payload"), isOn: $model.client.repeatingPayload)
                     optionToggle(L("跳过接收复制 --skip-rx-copy", "Skip RX Copy --skip-rx-copy"), isOn: $model.client.skipRxCopy)
                 }
+                Spacer(minLength: 0)
+            }
+            HStack(alignment: .bottom, spacing: 12) {
+                labeledField(L("测试标题 -T", "Title -T")) {
+                    monoField(L("可选，输出行前缀", "Optional line prefix"), text: $model.client.title)
+                }
+                .frame(width: 220)
+                labeledField(L("附加数据 --extra-data", "Extra Data --extra-data")) {
+                    monoField(L("可选，写入 JSON 结果", "Optional, stored in JSON results"), text: $model.client.extraData)
+                }
+                .frame(width: 260)
                 Spacer(minLength: 0)
             }
 
@@ -652,7 +821,7 @@ struct Iperf3ToolView: View {
 
     private var serverAdvancedContent: some View {
         @Bindable var model = model
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 12) {
             advancedSectionTitle(L("报告与限制", "Reporting & Limits"))
             HStack(alignment: .bottom, spacing: 12) {
                 labeledField(L("报告格式 -f", "Report Format -f")) {
@@ -666,17 +835,6 @@ struct Iperf3ToolView: View {
                     .frame(width: 190)
                 }
                 unitField(L("报告间隔 -i", "Report Interval -i"), placeholder: "1", text: $model.server.reportInterval, unit: L("秒", "s"), width: 72)
-                unitField(L("接收超时 --rcv-timeout", "Receive Timeout --rcv-timeout"), placeholder: "120000", text: $model.server.rcvTimeout, unit: "ms", width: 90)
-                labeledField(L("调试输出 -d / --debug", "Debug Output -d / --debug")) {
-                    Picker(L("调试输出", "Debug Output"), selection: $model.server.debugLevel) {
-                        ForEach(Iperf3DebugLevel.allCases) { level in
-                            Text(level.title).tag(level)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 130)
-                }
                 Spacer(minLength: 0)
             }
             HStack(alignment: .bottom, spacing: 12) {
@@ -684,8 +842,8 @@ struct Iperf3ToolView: View {
                     monoField(L("如 100M 或 100M/5", "e.g. 100M or 100M/5"), text: $model.server.serverBitrateLimit)
                 }
                 .frame(width: 200)
-                unitField(L("空闲超时 --idle-timeout", "Idle Timeout --idle-timeout"), placeholder: "无", text: $model.server.idleTimeout, unit: L("秒", "s"), width: 84)
-                unitField(L("最大测试时长 --server-max-duration", "Max Test Duration --server-max-duration"), placeholder: "无", text: $model.server.serverMaxDuration, unit: L("秒", "s"), width: 84)
+                unitField(L("空闲超时 --idle-timeout", "Idle Timeout --idle-timeout"), placeholder: L("无", "None"), text: $model.server.idleTimeout, unit: L("秒", "s"), width: 84)
+                unitField(L("最大测试时长 --server-max-duration", "Max Test Duration --server-max-duration"), placeholder: L("无", "None"), text: $model.server.serverMaxDuration, unit: L("秒", "s"), width: 84)
                 Spacer(minLength: 0)
             }
             HStack(spacing: 16) {
@@ -705,6 +863,36 @@ struct Iperf3ToolView: View {
                         .padding(.bottom, 8)
                     Spacer(minLength: 0)
                 }
+            }
+
+            expertDisclosure(
+                L("接收、调试、文件与认证（专家选项）", "Receive, Debug, File & Authentication (Expert Options)"),
+                isExpanded: $showServerExpert
+            )
+            if showServerExpert {
+                Divider().opacity(0.5)
+                serverExpertContent
+            }
+        }
+    }
+
+    private var serverExpertContent: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 14) {
+            advancedSectionTitle(L("接收与调试", "Receive & Debug"))
+            HStack(alignment: .bottom, spacing: 12) {
+                unitField(L("接收超时 --rcv-timeout", "Receive Timeout --rcv-timeout"), placeholder: "120000", text: $model.server.rcvTimeout, unit: "ms", width: 90)
+                labeledField(L("调试输出 -d / --debug", "Debug Output -d / --debug")) {
+                    Picker(L("调试输出", "Debug Output"), selection: $model.server.debugLevel) {
+                        ForEach(Iperf3DebugLevel.allCases) { level in
+                            Text(level.title).tag(level)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: 130)
+                }
+                Spacer(minLength: 0)
             }
 
             Divider().opacity(0.5)
@@ -778,7 +966,7 @@ struct Iperf3ToolView: View {
                 Spacer(minLength: 0)
             }
             HStack(alignment: .bottom, spacing: 12) {
-                unitField(L("时间偏差阈值 --time-skew-threshold", "Time Skew Threshold --time-skew-threshold"), placeholder: "可选", text: $model.server.timeSkewThreshold, unit: L("秒", "s"), width: 84)
+                unitField(L("时间偏差阈值 --time-skew-threshold", "Time Skew Threshold --time-skew-threshold"), placeholder: L("可选", "Optional"), text: $model.server.timeSkewThreshold, unit: L("秒", "s"), width: 84)
                 optionToggle(L("兼容旧版 PKCS#1 填充 --use-pkcs1-padding", "Legacy PKCS#1 Padding --use-pkcs1-padding"), isOn: $model.server.usePKCS1Padding)
                     .padding(.bottom, 7)
                 Spacer(minLength: 0)
@@ -943,6 +1131,39 @@ struct Iperf3ToolView: View {
     }
 
     // MARK: Shared building blocks
+
+    private func expertDisclosure(_ title: String, isExpanded: Binding<Bool>) -> some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.16)) {
+                isExpanded.wrappedValue.toggle()
+            }
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: "gearshape.2")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.violet.opacity(0.9))
+                Text(title)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                Text(isExpanded.wrappedValue ? L("收起", "Hide") : L("展开", "Show"))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isExpanded.wrappedValue ? 180 : 0))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.04)))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8))
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(isExpanded.wrappedValue ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
+    }
 
     private func cardHeader<Trailing: View>(
         _ title: String,

@@ -38,6 +38,7 @@
 		501D7C7DFC185AD471A93428 /* ProcessRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DF0E2C1039EBE9652259DD7 /* ProcessRunner.swift */; };
 		524E37D5B1A64CB7A492C736 /* ARPService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231940478FEA37E2F8336B03 /* ARPService.swift */; };
 		5BAFAF0FE8BF26BA9E097C2B /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27EA7F3061DD1A3AAFEBB704 /* SidebarView.swift */; };
+		5C72994DDB12D9D1B4D0EB3C /* Iperf3Presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9955184D169E9F644660771 /* Iperf3Presets.swift */; };
 		615EB802B82F3C3A998C4915 /* SystemInfoViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 265876A4CBB90944D535C196 /* SystemInfoViewModel.swift */; };
 		652028A8F5F0EF2A739B8789 /* NetworkToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5531890964B940C0BF1E95C /* NetworkToolsTests.swift */; };
 		68C4E11566ADCFC2F65FE2D6 /* oui.json in Resources */ = {isa = PBXBuildFile; fileRef = 96BA72939A365FC546A3241B /* oui.json */; };
@@ -172,6 +173,7 @@
 		B45010A198DA6A833A008A9B /* SignalViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignalViews.swift; sourceTree = "<group>"; };
 		B71103376715F88169FF99AA /* BluetoothView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothView.swift; sourceTree = "<group>"; };
 		B72C1D5A3F9C0FCEC1D32BED /* QuickLook.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuickLook.framework; path = System/Library/Frameworks/QuickLook.framework; sourceTree = SDKROOT; };
+		B9955184D169E9F644660771 /* Iperf3Presets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Iperf3Presets.swift; sourceTree = "<group>"; };
 		C0D3124C539BAB020336F2C8 /* Iperf3Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Iperf3Tests.swift; sourceTree = "<group>"; };
 		CC8E4BEDFB7EA7064F05F195 /* NetworkInfoService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkInfoService.swift; sourceTree = "<group>"; };
 		CEE149CAED0E2B73303E1D42 /* LocalNetworkPermission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalNetworkPermission.swift; sourceTree = "<group>"; };
@@ -294,6 +296,7 @@
 				DF3DDC7EE0679503197E16D0 /* DeviceHistory.swift */,
 				F088F7162AC084004049B728 /* DeviceIdentification.swift */,
 				DFFE491BB51BE0830DBE80DD /* ICMPPinger.swift */,
+				B9955184D169E9F644660771 /* Iperf3Presets.swift */,
 				919F309B59FCACAC4314ECBC /* Iperf3Service.swift */,
 				527F342F71414F68844B3798 /* IPv6Discovery.swift */,
 				AD1C2964B083FADE320CC700 /* LANChangeNotifier.swift */,
@@ -506,6 +509,7 @@
 				A5ED41594C3B691937659337 /* ICMPPinger.swift in Sources */,
 				4056C80074F8E1230769427D /* IPv6Discovery.swift in Sources */,
 				AB4F1804A3E6F81810317BE6 /* InspectorSidebar.swift in Sources */,
+				5C72994DDB12D9D1B4D0EB3C /* Iperf3Presets.swift in Sources */,
 				2D142888E4E39D3F480E1541 /* Iperf3Service.swift in Sources */,
 				3D46C2DDAEF6DD0C3CD4241F /* Iperf3ToolView.swift in Sources */,
 				BCD68673210E92EA185F2C20 /* Iperf3ViewModel.swift in Sources */,

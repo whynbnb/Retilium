@@ -116,6 +116,12 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - 点击菜单栏项弹出紧凑面板：下行 / 上行速率、滚动流量曲线、本机 IP、默认网关与 Wi-Fi 状态（有位置权限时显示 SSID 与 RSSI），以及 **打开 Retilium** 和 **退出** 操作。
 - 关闭最后一个窗口后应用会继续驻留在菜单栏；需要退出时请点击面板中的 **退出**。
 
+### 10. 快捷指令与聚焦（App Intents）
+- **Scan Local Network（扫描局域网）**：在后台对第一个受支持的局域网接口执行“极速”配置扫描（不打开窗口），并以对话框返回子网、远程设备数量、本机地址数量、开放端口数量与最多 5 个设备名称。
+- **Get Network Status（查看网络状态）**：返回主 IPv4 地址与接口、默认网关以及 Wi-Fi 状态（有位置权限时包含 SSID 与 RSSI）。
+- 两个操作通过 `AppShortcutsProvider` 暴露给“快捷指令”与聚焦，标题为英文，并同时提供中英文短语（例如 “Scan my network with Retilium” 与 “用 Retilium 扫描局域网”）；返回文本跟随应用内语言。构建过程会自动生成 App Intents 元数据并打包到 `Metadata.appintents`。
+- App Intents 调用的仍是与界面相同的纯本地服务，不需要额外权限或后台助手。
+
 ---
 
 ## 快速开始
@@ -153,7 +159,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **82 个测试**，全部通过，覆盖：
+当前共 **86 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
@@ -162,6 +168,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
 - 信息补全解析与辅助函数：真实抓取的 NBSTAT 应答样本（SMB 名称与工作组）、EUI-64 链路本地地址推导、IPv6 分类、按 EUI-64 / NDP MAC / 接口 / 主机名 AAAA 归属 IPv6、内置 Apple 型号标识表与 Bonjour TXT 提取。
 - **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
 - **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化；Wi-Fi 位置授权状态映射与本地网络 `PolicyDenied` 错误识别。
+- **快捷操作 / App Intents**：本地化的状态与扫描对话框文本（已连接 / 隐藏 SSID、错误、设备名截断、中英文）以及实时网络状态摘要。
 - **端口增强**：按 PID 分组与排序、组内排序，扫描差异对比（新增 / 关闭条目、同端口不同 PID 处理、排序），以及分组视图与新增标记在视图模型中的筛选联动。
 - **蓝牙增强**：自定义 BLE 名称覆盖广播名（包括未命名设备）、筛选匹配（未命名 / 可连接 / 厂商 / 服务 UUID）、别名持久化与清除，以及 RSSI 历史节流、无效值过滤与 60 样本上限。
 - **无线分析**：信道宽度解析、占用分组、2.4 GHz 频率重叠与 5 / 6 GHz 信道块重叠、推荐信道选择（含当前信道标记）、6 GHz 处理、空信道过滤与漫游事件摘要。
@@ -214,6 +221,7 @@ Retilium/
 │   ├── AppSettings.swift          # 语言 / 外观偏好与 AppKit 外观应用
 │   ├── Localization.swift         # 运行时 L(zh, en) 与语言解析
 │   ├── MenuBarStatus.swift        # 菜单栏实时流量、网络摘要与打开 / 退出操作
+│   ├── RetiliumIntents.swift      # 面向快捷指令 / 聚焦的 App Intents 与 AppShortcutsProvider
 │   └── RootView.swift             # NavigationSplitView、全局模型、Quick Look 报告
 ├── Models/
 │   ├── NetworkModels.swift        # IPv4 工具、接口/子网、设备、Bonjour 服务、设备类型推断
@@ -242,6 +250,7 @@ Retilium/
 │   ├── WirelessAnalysis.swift     # Wi-Fi 信道占用 / 推荐与漫游事件
 │   ├── LocalPortService.swift     # lsof 解析（普通 / 管理员）
 │   ├── PortChanges.swift          # 按进程分组 + 刷新前后端口对比
+│   ├── QuickActionsService.swift  # 面向 App Intents 的无界面网络状态与快速局域网扫描
 │   ├── WiFiService.swift          # CoreWLAN 封装
 │   ├── BluetoothScanner.swift     # CoreBluetooth BLE 实时扫描（惰性初始化、权限状态实时同步）
 │   ├── LocalNetworkPermission.swift # 基于 NWBrowser 的本地网络授权监控
@@ -280,7 +289,8 @@ RetiliumTests/
 ├── ServiceFingerprintTests.swift  # 指纹解析器 + 实时 HTTP / 横幅探测
 ├── WirelessAnalysisTests.swift    # 信道分析与漫游事件测试
 ├── BluetoothEnhancementTests.swift # BLE 别名、筛选与 RSSI 历史
-└── PortEnhancementTests.swift     # 按进程分组与端口差异测试
+├── PortEnhancementTests.swift     # 按进程分组与端口差异测试
+└── QuickActionsTests.swift        # App Intent 对话框文本与实时状态测试
 Scripts/
 ├── make_icon.swift                # 以 CoreGraphics 渲染 1024px 应用图标
 └── package_release.sh             # Release 构建、签名校验与 dist 打包

@@ -8,7 +8,7 @@ struct NetworkToolsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 PageHeader(
                     title: L("网络工具", "Network Tools"),
-                    subtitle: L("Ping、路由追踪、DNS 查询、远程端口连通性检测与子网计算，全部在本机完成。", "Ping, traceroute, DNS lookups, remote TCP port checks and subnet calculation, all performed locally."),
+                    subtitle: L("Ping、路由追踪、DNS 查询、远程端口连通性检测、子网计算与 iperf3 吞吐测试，全部在本机完成。", "Ping, traceroute, DNS lookups, remote TCP port checks, subnet calculation and iperf3 throughput tests, all performed locally."),
                     symbol: AppSection.tools.symbol
                 ) {
                     EmptyView()
@@ -34,6 +34,8 @@ struct NetworkToolsView: View {
                         portProbeTool
                     case .subnet:
                         subnetTool
+                    case .iperf3:
+                        Iperf3ToolView()
                     }
                 }
                 .padding(.horizontal, 28)
@@ -41,9 +43,15 @@ struct NetworkToolsView: View {
                 .padding(.bottom, 32)
                 .frame(maxWidth: 1100, alignment: .leading)
             }
-            .defaultScrollAnchor(.top)
+            .defaultScrollAnchor(ProcessInfo.processInfo.environment["RETILIUM_SCROLL_BOTTOM"] == "1" ? .bottom : .top)
         }
         .pinnedToAvailableSize()
+        .onAppear {
+            // Optional development hook: `RETILIUM_TOOL=iperf3` (or another tool raw value) selects a tool.
+            if let raw = ProcessInfo.processInfo.environment["RETILIUM_TOOL"], let tool = NetworkTool(rawValue: raw) {
+                model.selectedTool = tool
+            }
+        }
     }
 
     // MARK: Tool selector

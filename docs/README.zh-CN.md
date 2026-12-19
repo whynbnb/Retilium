@@ -99,7 +99,12 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - **DNS 查询**：通过 `/usr/bin/dig` 查询 A、AAAA、PTR、MX、TXT、CNAME、NS、SRV 与 SOA 记录，可指定自定义 DNS 服务器；输入 IP 查询 PTR 时会自动使用 `dig -x` 反向解析。
 - **远程 TCP 端口检测**：使用非阻塞 `NWConnection` 握手（3 秒超时），显示端口是否开放、握手延迟，或连接被拒绝、超时、被过滤。
 - **IPv4 子网计算器**：支持 CIDR（`192.168.31.83/24`）或点分掩码（`192.168.31.83/255.255.255.0`）输入，实时显示网络地址、广播地址、子网掩码、通配符掩码、可用主机范围、总地址数、可用主机数与地址作用域；支持 `/0`–`/32`（包括 RFC 3021 `/31`）。
-- 所有输入在启动工具前都会校验（拒绝空值、空白字符与类似选项的参数），这些工具均不需要管理员权限。
+- **iperf3 吞吐测试**：提供 **客户端 / 服务端** 两种模式，使用由用户自行提供的 iperf3 可执行文件。Retilium 刻意不内置、也不下载 iperf3，请自行安装（例如 `brew install iperf3`）。在设置中可以配置要探测的环境变量名（默认 `IPERF3`）以及可选的自定义可执行文件路径。解析顺序为 **自定义路径 → 环境变量 → `PATH` 与常见安装目录**（`/opt/homebrew/bin`、`/usr/local/bin`、`/opt/local/bin`、`/usr/bin`）；自定义路径或环境变量指向的文件不可执行时会明确报错，而不是悄悄回退。工具卡片会显示解析到的路径、来源、版本以及设置入口；运行中的测试不受之后设置变更影响。
+  - **客户端模式**：TCP 或 UDP；正向、反向（`-R`）或双向（`--bidir`）；按时间（`-t`）、字节数（`-n`）或数据块数（`-k`）停止；目标带宽（`-b`，支持 `/次数` 突发模式）；并行流数（`-P`）；报告格式（`-f`）与间隔（`-i`）；IPv4 / IPv6 选择；绑定地址（`-B`）与绑定网卡（`--bind-dev`）；缓冲区长度（`-l`）、套接字缓冲区（`-w`）、MSS（`-M`）、TCP_NODELAY（`-N`）、零拷贝（`-Z`）、TOS（`-S`）、DSCP；客户端端口（`--cport`）、连接超时、接收超时、Pacing 定时器、`--get-server-output`、省略前 N 秒（`-O`）、详细输出（`-V`）、调试级别（`-d` / `--debug=n`）、时间戳（支持自定义 strftime 格式）、不分片、测试标题（`-T`）、附加数据、PID 文件（`-I`）、UDP 64 位计数器 / 重复负载 / 跳过接收复制、`-F` 文件发送（仅 TCP），以及 RSA 密钥认证：用户名、密码与 RSA 公钥。密码通过 `IPERF3_PASSWORD` 环境变量传给 iperf3，不会出现在命令行或进程列表中，且只保存在当前会话。
+  - **服务端模式**：由 Retilium 托管在前台运行的 iperf3 服务端，支持启动 / 停止；端口、绑定地址 / 网卡、IPv4 / IPv6、单次测试后退出（`-1`）；报告格式 / 间隔、详细输出、调试级别、时间戳；接收超时；服务端带宽上限（`--server-bitrate-limit`，如 `100M` 或 `100M/5`）、空闲超时、最大测试时长；接收文件（`-F`）、PID 文件（`-I`）；RSA 私钥与授权用户文件、时间偏差阈值以及兼容旧版的 PKCS#1 填充。
+  - **实时输出与结果汇总**：stdout / stderr 会持续流式显示在固定高度的实时输出面板中（自动滚动、复制、清空），无需等待进程结束。每次测试结束时解析汇总行，展示吞吐量、传输量、时长、重传、抖动与 UDP 丢包率；并行流会包含 `[SUM]` 合计行，双向测试会区分 `TX-C` / `RX-C` / `TX-S` / `RX-S` 角色。客户端结果取客户端自身的汇总块（即使 `--get-server-output` 在末尾附带了服务端输出）；服务端结果始终保留最近一次测试，并继续监听下一位客户端。停止时先发送 SIGTERM，1.5 秒后仍未退出则发送 SIGKILL；用户主动停止不会被当作错误显示；退出 Retilium 或视图模型释放时，仍在前台运行的 iperf3 客户端 / 服务端都会被终止。
+  - **由应用托管或有意排除的选项**：`--daemon` 不由界面暴露，因为进程由 Retilium 在前台托管；JSON / 日志输出模式（`-J`、`--json-stream`、`--logfile`）不暴露，因为界面需要实时流式读取并解析纯文本输出（应用始终附加 `--forceflush`）；CPU 亲和性、`--fq-rate`、`--gsro` 等平台专属选项在 macOS 上不提供。认证功能要求 iperf3 在构建时启用 OpenSSL，否则 iperf3 会在实时输出中报告缺少该能力。
+- 所有输入在启动工具前都会校验（拒绝空值、空白字符与类似选项的参数），这些工具均不需要管理员权限。iperf3 是唯一需要用户自行提供的外部可执行文件。
 
 ### 7. 系统信息
 - 硬件：机型名称与型号标识、芯片、架构、CPU 核心（性能 + 能效）、GPU 核心、统一内存、内置存储使用情况、启动固件、系统加载器、显示器型号与分辨率。
@@ -110,7 +115,8 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 ### 8. 设置（`⌘,`）
 - **语言**：跟随系统（使用 macOS 首选语言）、简体中文或 English。切换后整个界面、自定义菜单与生成的 HTML 报告立即更新，无需重启。
 - **外观**：跟随系统、浅色或深色。立即应用到所有窗口，并在下次启动时保留。
-- 保存在 `UserDefaults`（`settings.language`、`settings.theme`），也可以点击侧边栏底部的齿轮按钮打开。
+- **iperf3 可执行文件**：环境变量名（默认 `IPERF3`，留空同样使用默认值）与可选的自定义可执行文件路径（带文件选择与清除按钮）。设置页会实时显示解析结果：解析到的路径及其来源（自定义路径、环境变量或 PATH / 常见安装目录），或具体的失败原因。图形界面应用只能继承启动时的环境变量，因此修改 shell 配置后需要重新启动 Retilium，或直接填写自定义路径。
+- 保存在 `UserDefaults`（`settings.language`、`settings.theme`、`settings.iperf3.environmentVariable`、`settings.iperf3.customPath`），也可以点击侧边栏底部的齿轮按钮或 iperf3 工具卡片上的 **设置…** 按钮打开。
 
 ### 9. 菜单栏实时状态
 - macOS 菜单栏直接显示实时下行 / 上行速率（每秒从非回环网卡计数采样一次），关闭主窗口后仍持续运行。
@@ -160,7 +166,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **90 个测试**，全部通过，覆盖：
+当前共 **104 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
@@ -176,6 +182,8 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
 - **无线分析**：信道宽度解析、占用分组、2.4 GHz 频率重叠与 5 / 6 GHz 信道块重叠、推荐信道选择（含当前信道标记）、6 GHz 处理、空信道过滤与漫游事件摘要。
 - **服务指纹**：HTTP 状态行 / Server / 标题解析与实体解码、被动横幅清洗（SSH / FTP / VNC、拒绝二进制握手）、摘要与 TLS 到期天数计算，以及本机回环 HTTP 与被动横幅实时探测。
 - **网络工具**：主机 / 服务器校验、Ping 统计解析（成功、重复包、全部丢包）、Ping / 路由追踪参数、DNS 参数与应答去重、子网计算（`/0`、`/24`、`/31`、`/32`、点分掩码与非法输入）以及本机回环 TCP 实时探测。
+- **iperf3**：二进制解析优先级（自定义路径、目录形式自定义路径、自定义 / 默认环境变量、PATH 与回退目录、损坏路径、非法变量名、不可执行文件）、版本号解析、设置默认值与持久化（含环境变量名留空回退）、完整的客户端与服务端参数生成（全部支持选项、TCP / UDP 专属参数过滤、认证密码改由 `IPERF3_PASSWORD` 传递）、输入校验错误、输出解析（TCP、UDP、字节每秒报告格式、并行流 `[SUM]` 合计行、双向角色行、时间戳 / 标题前缀、`--get-server-output`、服务端多次测试输出、错误提取）、流式进程输出与环境变量传递、视图模型的缺失二进制 / 版本获取 / 校验路径，以及在本机回环上真实启动客户端与常驻服务端的联调测试（未安装 iperf3 时自动跳过）。
+- **iperf3**：二进制解析优先级（自定义路径、目录形式自定义路径、自定义 / 默认环境变量、PATH 与回退目录、损坏路径、非法变量名、不可执行文件）、版本号解析、设置默认值与持久化（含环境变量名留空回退）、完整的客户端与服务端参数生成（全部支持选项、TCP / UDP 专属参数过滤、认证密码改由 `IPERF3_PASSWORD` 传递）、输入校验错误、输出解析（TCP、UDP、字节每秒报告格式、并行流 `[SUM]` 合计行、双向角色行、时间戳 / 标题前缀、`--get-server-output`、服务端多次测试输出、错误提取）、流式进程输出与环境变量传递、视图模型的缺失二进制 / 版本获取 / 校验路径，以及在本机回环上真实启动客户端与常驻服务端的联调测试（未安装 iperf3 时自动跳过）。
 - **自动监测**：扫描间隔映射与持久化、变化摘要过滤（新出现设备、已有设备的新端口、忽略本机条目、无基线不提醒）以及带可注入通知授权请求的监测设置持久化。
 - **设备历史**：新设备 / 重新上线 / 已知设备判定、新增端口检测、按子网限定的离线列表、历史上限裁剪、移除记录与 `UserDefaults` 往返持久化。
 - **局域网导出**：RFC 4180 CSV 转义、BOM / 表头布局、IP 排序、JSON 快照字段与 ISO-8601 往返解码。
@@ -220,7 +228,7 @@ Retilium/
 ├── App/
 │   ├── RetiliumApp.swift          # @main、主窗口与设置场景、菜单命令、FD 上限提升
 │   ├── AppSection.swift           # 侧边栏导航定义
-│   ├── AppSettings.swift          # 语言 / 外观偏好与 AppKit 外观应用
+│   ├── AppSettings.swift          # 语言 / 外观 / iperf3 路径偏好与 AppKit 外观应用
 │   ├── Localization.swift         # 运行时 L(zh, en) 与语言解析
 │   ├── MenuBarStatus.swift        # 菜单栏实时流量、网络摘要与打开 / 退出操作
 │   ├── RetiliumIntents.swift      # 面向快捷指令 / 聚焦的 App Intents 与 AppShortcutsProvider
@@ -249,6 +257,7 @@ Retilium/
 │   ├── DeviceActions.swift        # 设备快捷操作链接与 Wake-on-LAN 魔术包发送
 │   ├── NetworkThroughput.swift    # getifaddrs 网卡计数与实时流量监控
 │   ├── NetworkToolsService.swift  # Ping / 路由追踪 / DNS 解析、TCP 端口探测与子网计算
+│   ├── Iperf3Service.swift        # iperf3 二进制解析、客户端 / 服务端参数构建与输出解析
 │   ├── ServiceFingerprintService.swift # 开放端口横幅 / HTTP / TLS 证书指纹识别
 │   ├── WirelessAnalysis.swift     # Wi-Fi 信道占用 / 推荐与漫游事件
 │   ├── LocalPortService.swift     # lsof 解析（普通 / 管理员）
@@ -259,12 +268,13 @@ Retilium/
 │   ├── LocalNetworkPermission.swift # 基于 NWBrowser 的本地网络授权监控
 │   ├── SystemInfoService.swift    # system_profiler + sysctl + 网络信息
 │   ├── ReportBuilder.swift        # 自包含 HTML 诊断报告
-│   └── ProcessRunner.swift        # 异步子进程执行、sysctl、文件描述符上限
+│   └── ProcessRunner.swift        # 异步与流式子进程执行、sysctl、文件描述符上限
 ├── ViewModels/
 │   ├── LANScannerViewModel.swift  # 扫描生命周期、筛选排序、设备深度端口扫描
 │   ├── LocalPortsViewModel.swift  # 端口列表、范围切换、筛选
 │   ├── WiFiViewModel.swift        # 当前连接轮询、历史采样、附近网络扫描
 │   ├── NetworkToolsViewModel.swift # 诊断工具状态与执行
+│   ├── Iperf3ViewModel.swift      # iperf3 客户端 / 服务端生命周期、实时输出与结果汇总
 │   └── SystemInfoViewModel.swift
 ├── Views/
 │   ├── SidebarView.swift
@@ -275,9 +285,10 @@ Retilium/
 │   ├── WiFiView.swift
 │   ├── BluetoothView.swift
 │   ├── NetworkToolsView.swift
+│   ├── Iperf3ToolView.swift       # iperf3 客户端 / 服务端表单、高级参数、结果汇总与实时输出
 │   ├── SnapshotCompareView.swift  # 两次快照对比面板
 │   ├── SystemInfoView.swift
-│   ├── SettingsView.swift         # 设置窗口（语言与外观）
+│   ├── SettingsView.swift         # 设置窗口（语言、外观与 iperf3 路径）
 │   └── Components/                # 主题、卡片、按钮、信号仪表、雷达动画、RSSI 曲线
 └── Resources/
     ├── Assets.xcassets            # App 图标与强调色
@@ -295,7 +306,8 @@ RetiliumTests/
 ├── BluetoothEnhancementTests.swift # BLE 别名、筛选与 RSSI 历史
 ├── PortEnhancementTests.swift     # 按进程分组与端口差异测试
 ├── QuickActionsTests.swift        # App Intent 对话框文本与实时状态测试
-└── SnapshotTests.swift            # 快照存储、差异对比与视图模型持久化测试
+├── SnapshotTests.swift            # 快照存储、差异对比与视图模型持久化测试
+└── Iperf3Tests.swift              # iperf3 解析、参数构建、输出解析、设置与实时联调测试
 Scripts/
 ├── make_icon.swift                # 以 CoreGraphics 渲染 1024px 应用图标
 └── package_release.sh             # Release 构建、签名校验与 dist 打包
@@ -336,6 +348,12 @@ Scripts/
   - ARP 缓存中的历史条目在过期前可能仍显示为在线；重新扫描可减少误报。
   - 厂商字段来自离线 IEEE OUI；随机化 MAC 或未注册前缀会显示“未知”。
 - **Bonjour**：受 `NSBonjourServices` 白名单限制，白名单外的私有服务类型会被系统拒绝并安静跳过。
+- **iperf3**：
+  - iperf3 是第三方软件（BSD 许可），Retilium **不会内置、下载或更新**它。未安装时工具卡片会说明如何提供可执行文件并禁用启动按钮；需要它的自动化测试会自动跳过。
+  - 二进制只在进入工具页或设置变更时解析一次，因此应用启动后再修改 shell 环境变量需要重新启动 Retilium（或改用自定义路径）。从图形界面启动的应用通常不会继承 Homebrew 的 shell 环境，所以提供了 PATH 与常见安装目录的回退探测。
+  - 结果汇总解析的是 iperf3 标准文本输出，未来 iperf3 若改变输出格式可能需要同步更新解析器；JSON / 日志输出模式与实时文本流冲突，因此有意不提供。
+  - 认证功能需要启用了 OpenSSL 的 iperf3 构建；密码在会话期间只保存在内存中，并通过 `IPERF3_PASSWORD` 传递（不支持认证参数的旧版 iperf3 会在输出面板中报错）。
+  - 服务端模式依赖 macOS 防火墙设置与网络可达性，其他设备需要能访问所选端口；服务端仅以前台方式运行，退出 Retilium 或页面模型释放时会自动终止。
 - **应用内语言**：只影响 Retilium 自身界面、自定义菜单与 HTML 报告；系统权限弹窗与系统自带菜单跟随 macOS 系统语言。
 - **签名**：本地构建使用 ad-hoc 签名，不做公证；正式分发请配置 Developer ID 并进行 notarization。
 

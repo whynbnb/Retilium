@@ -30,7 +30,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .ports: L("查看本机正在监听的端口及其所属进程", "Inspect local listening ports and the processes that own them")
         case .wifi: L("实时信号强度、信道分析与附近网络扫描", "Live signal strength, channel details and nearby network scan")
         case .bluetooth: L("扫描附近低功耗蓝牙设备的广播与 RSSI", "Scan nearby Bluetooth Low Energy advertisements and RSSI")
-        case .tools: L("Ping、路由追踪、DNS 查询、端口检测与子网计算", "Ping, traceroute, DNS lookup, port check and subnet calculator")
+        case .tools: L("Ping、路由追踪、DNS 查询、端口检测、子网计算与 iperf3 吞吐测试", "Ping, traceroute, DNS lookup, port check, subnet calculator and iperf3 throughput tests")
         case .system: L("Apple Silicon 硬件、macOS 与网络接口详情", "Apple Silicon hardware, macOS and network interface details")
         }
     }

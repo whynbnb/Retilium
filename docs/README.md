@@ -99,7 +99,12 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - **DNS lookup:** A, AAAA, PTR, MX, TXT, CNAME, NS, SRV and SOA records via `/usr/bin/dig`, with an optional custom DNS server; PTR queries with an IP address use `dig -x` automatically.
 - **Remote TCP port check:** performs a non-blocking `NWConnection` handshake with a 3-second timeout and reports whether the port is open, the handshake latency, or that the connection was refused, timed out or filtered.
 - **IPv4 subnet calculator:** live CIDR (`192.168.31.83/24`) or dotted-netmask (`192.168.31.83/255.255.255.0`) parsing showing network/broadcast addresses, netmask, wildcard, usable host range, total and usable address counts and address scope; supports `/0`–`/32` including RFC 3021 `/31`.
-- Every input is validated before a tool is launched (rejecting empty values, whitespace and option-looking arguments), and none of these tools require administrator rights.
+- **iperf3 throughput tests:** a **Client / Server** tool backed by a user-provided iperf3 binary. Retilium deliberately neither bundles nor downloads iperf3; install it yourself (e.g. `brew install iperf3`). In Settings you can set the environment variable name to inspect (default `IPERF3`) and an optional custom executable path. Resolution order is **custom path → environment variable → `PATH` plus common install folders** (`/opt/homebrew/bin`, `/usr/local/bin`, `/opt/local/bin`, `/usr/bin`); a broken custom or environment path is reported explicitly instead of silently falling back. The tool card shows the resolved path, its source, the detected version and a Settings shortcut; already-running tests are unaffected by later settings changes.
+  - **Client mode:** TCP or UDP; forward, reverse (`-R`) or bidirectional (`--bidir`); stop after time (`-t`), bytes (`-n`) or blocks (`-k`); target bitrate (`-b`, including burst `/count`); parallel streams (`-P`); report format (`-f`) and interval (`-i`); IPv4/IPv6 selection; bind address (`-B`) and interface (`--bind-dev`); buffer length (`-l`), socket buffer (`-w`), MSS (`-M`), TCP no-delay (`-N`), zero-copy (`-Z`), TOS (`-S`), DSCP; client port (`--cport`), connect and receive timeouts, pacing timer, `--get-server-output`, omit seconds (`-O`), verbose (`-V`), debug level (`-d` / `--debug=n`), timestamps including a custom strftime format, don't-fragment, title (`-T`), extra data, PID file (`-I`), UDP 64-bit counters / repeating payload / skip-rx-copy, `-F` file sending (TCP only), and RSA-key authentication: username, password and RSA public key. The password is passed to iperf3 through the `IPERF3_PASSWORD` environment variable, never argv, and stays only in the current session.
+  - **Server mode:** managed foreground server with Start/Stop; port, bind address/interface, IPv4/IPv6, one-off mode (`-1`); report format/interval, verbose, debug level, timestamps; receive timeout; server bitrate limit (`--server-bitrate-limit`, e.g. `100M` or `100M/5`), idle timeout, maximum test duration; receive-to-file (`-F`), PID file (`-I`); RSA private key and authorized-users files, time-skew threshold and legacy PKCS#1 padding.
+  - **Live output and results:** stdout/stderr stream incrementally into a bounded live-output panel (auto-scroll, copy, clear) instead of waiting for the process to exit. Completed summary rows are parsed into bitrate, transfer size, duration, retransmits, jitter and UDP loss, including `[SUM]` rows for parallel streams and `TX-C`/`RX-C`/`TX-S`/`RX-S` rows for bidirectional tests. Client results show the client's own summary block (even when `--get-server-output` appends server output); server results track the most recent test and keep running for the next client. Stop sends SIGTERM and escalates to SIGKILL after 1.5 seconds; a user-requested stop is not shown as an error, and any running iperf3 server/client is terminated when Retilium quits or its view is released.
+  - **Managed and excluded flags:** `--daemon` is intentionally omitted because Retilium owns the foreground process; JSON/logfile modes (`-J`, `--json-stream`, `--logfile`) are omitted because the UI streams and parses plain output (the app always adds `--forceflush`); platform-specific options (CPU affinity, `--fq-rate`, `--gsro`) are omitted on macOS. Authentication requires an iperf3 build with OpenSSL support; otherwise iperf3 itself reports the missing capability in the live output.
+- Every input is validated before a tool is launched (rejecting empty values, whitespace and option-looking arguments), and none of these tools require administrator rights. The iperf3 binary is the only external executable the user must supply.
 
 ### 7. System Information
 - Hardware: model name and identifier, chip, architecture, CPU cores (performance + efficiency), GPU cores, unified memory, internal storage usage, boot firmware, OS loader, displays and resolutions.
@@ -110,7 +115,8 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 ### 8. Settings (`⌘,`)
 - **Language:** System (follows the macOS preferred language), 简体中文 or English. Applies immediately to the whole interface, menus and the generated HTML report; no restart required.
 - **Appearance:** System, Light or Dark. Applies immediately to every window and is persisted across launches.
-- Stored in `UserDefaults` (`settings.language`, `settings.theme`). Also reachable from the gear button in the sidebar footer.
+- **iperf3 binary:** environment variable name (default `IPERF3`; blank also means the default) and an optional custom executable path with a file chooser and clear button. A live resolution preview shows the resolved path and source (custom path, environment variable, or PATH/common install folders) or the precise failure. Because a GUI app only sees environment variables inherited at launch, changing shell configuration requires relaunching Retilium or setting a custom path.
+- Stored in `UserDefaults` (`settings.language`, `settings.theme`, `settings.iperf3.environmentVariable`, `settings.iperf3.customPath`). Also reachable from the gear button in the sidebar footer and the **Settings…** button on the iperf3 tool card.
 
 ### 9. Menu bar extra
 - The macOS menu bar shows live download and upload rates (sampled once per second from non-loopback interface counters) even while the main window is closed.
@@ -160,7 +166,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **90 tests**, all passing:
+There are currently **104 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
@@ -176,6 +182,7 @@ There are currently **90 tests**, all passing:
 - **Wireless analysis:** channel width parsing, occupancy grouping, 2.4 GHz frequency-overlap and 5/6 GHz channel-block overlap, recommendation selection (including current-channel marking), 6 GHz handling, nil-channel filtering and roaming event summaries.
 - **Service fingerprints:** HTTP status/Server/title parsing with entity decoding, passive banner sanitization (SSH/FTP/VNC, binary rejection), summary and TLS expiry-day math, and live loopback HTTP and passive-banner probes.
 - **Network tools:** host/server validation, ping statistics parsing (success, duplicates, total loss), ping/traceroute arguments, DNS arguments and answer deduplication, subnet calculations (`/0`, `/24`, `/31`, `/32`, dotted masks and invalid input) and a live loopback TCP probe.
+- **iperf3:** binary resolution order (custom path, directory custom path, custom/default environment variable, PATH and fallback folders, broken paths, invalid variable names, non-executable files), version parsing, settings defaults/persistence and blank-variable fallback, complete client and server argument generation (every supported flag, TCP/UDP-specific gating, authentication password routed through `IPERF3_PASSWORD`), input validation errors, output parsing (TCP, UDP, byte-per-second report formats, parallel `[SUM]` rows, bidirectional role rows, timestamps/title prefixes, `--get-server-output`, multi-test server output, error extraction), streaming-process output and environment delivery, view-model missing-binary/version/validation paths, and a live loopback client + persistent server test that is skipped when iperf3 is not installed.
 - **Watch mode:** interval mapping/persistence, change-summary filtering (appeared devices, new ports on previously seen devices, local Mac ignored, no baseline → no alerts) and watch settings persistence with injectable notification authorization.
 - **Device history:** new/returning/known classification, added-port detection, subnet-scoped offline list, history-size cap, forgetting records and `UserDefaults` round-trip.
 - **LAN export:** RFC 4180 CSV escaping, BOM/header layout, IP ordering, JSON snapshot fields and ISO-8601 round-trip decoding.
@@ -220,7 +227,7 @@ Retilium/
 ├── App/
 │   ├── RetiliumApp.swift          # @main, window + Settings scenes, menu commands, FD limit boost
 │   ├── AppSection.swift           # Sidebar navigation definition
-│   ├── AppSettings.swift          # Language / appearance preferences and AppKit appearance
+│   ├── AppSettings.swift          # Language / appearance / iperf3 path preferences and AppKit appearance
 │   ├── Localization.swift         # Runtime `L(zh, en)` helper and language resolution
 │   ├── MenuBarStatus.swift        # Menu bar extra: live rates, network summary, open/quit actions
 │   ├── RetiliumIntents.swift      # App Intents + AppShortcutsProvider for Shortcuts / Spotlight
@@ -249,6 +256,7 @@ Retilium/
 │   ├── DeviceActions.swift        # Device quick-action links + Wake-on-LAN magic packet sender
 │   ├── NetworkThroughput.swift    # getifaddrs interface counters + live throughput monitor
 │   ├── NetworkToolsService.swift  # Ping/traceroute/DNS parsers, TCP port probe, subnet calculator
+│   ├── Iperf3Service.swift        # iperf3 binary resolver, client/server command builder, output parser
 │   ├── ServiceFingerprintService.swift # Banner/HTTP/TLS certificate fingerprinting for open ports
 │   ├── WirelessAnalysis.swift     # Wi-Fi channel occupancy/recommendations + roaming events
 │   ├── LocalPortService.swift     # lsof parsing (user / admin)
@@ -259,12 +267,13 @@ Retilium/
 │   ├── LocalNetworkPermission.swift # NWBrowser-based Local Network authorization monitor
 │   ├── SystemInfoService.swift    # system_profiler + sysctl + network info
 │   ├── ReportBuilder.swift        # Self-contained HTML diagnostics report
-│   └── ProcessRunner.swift        # Async subprocess runner, sysctl, FD limit helpers
+│   └── ProcessRunner.swift        # Async + streaming subprocess runner, sysctl, FD limit helpers
 ├── ViewModels/
 │   ├── LANScannerViewModel.swift  # Scan lifecycle, filtering/sorting, deep port scans
 │   ├── LocalPortsViewModel.swift  # Port list, scope switch, filters
 │   ├── WiFiViewModel.swift        # Polling, RSSI history, nearby scan
 │   ├── NetworkToolsViewModel.swift # Diagnostic tools state and runners
+│   ├── Iperf3ViewModel.swift      # Managed iperf3 client/server lifecycle, live output and summaries
 │   └── SystemInfoViewModel.swift
 ├── Views/
 │   ├── SidebarView.swift
@@ -275,9 +284,10 @@ Retilium/
 │   ├── WiFiView.swift
 │   ├── BluetoothView.swift
 │   ├── NetworkToolsView.swift
+│   ├── Iperf3ToolView.swift       # iperf3 client/server forms, advanced options, summary and live output
 │   ├── SnapshotCompareView.swift  # Sheet for comparing two saved snapshots
 │   ├── SystemInfoView.swift
-│   ├── SettingsView.swift         # Settings window (language + appearance)
+│   ├── SettingsView.swift         # Settings window (language, appearance, iperf3 binary path)
 │   └── Components/                # Theme, cards, buttons, signal gauges, radar, sparkline
 └── Resources/
     ├── Assets.xcassets            # App icon and accent color
@@ -295,7 +305,8 @@ RetiliumTests/
 ├── BluetoothEnhancementTests.swift # BLE aliases, filters, RSSI history
 ├── PortEnhancementTests.swift     # Process grouping + port diff tests
 ├── QuickActionsTests.swift        # App Intent dialog formatting + live status
-└── SnapshotTests.swift            # Snapshot store + diff + view-model persistence
+├── SnapshotTests.swift            # Snapshot store + diff + view-model persistence
+└── Iperf3Tests.swift              # iperf3 resolver, commands, parser, settings, live client/server
 Scripts/
 ├── make_icon.swift                # CoreGraphics-rendered 1024px app icon
 └── package_release.sh             # Release build, signature check and dist packaging
@@ -336,6 +347,12 @@ Scripts/
   - Historical ARP entries can appear online until they expire; rescanning reduces stale results.
   - Vendor names come from the offline IEEE OUI registry; randomized MACs and unregistered prefixes show as unknown.
 - **Bonjour:** restricted by the `NSBonjourServices` allowlist; private service types outside the list are rejected by the system and skipped silently.
+- **iperf3:**
+  - iperf3 is third-party software (BSD license) and is **not bundled, downloaded, or updated** by Retilium. Without an installed binary the tool card explains how to provide one and disables the Start buttons; tests that need the binary are skipped automatically.
+  - Resolution only runs when the tool page appears or its settings change, so shell environment changes made after launch require relaunching Retilium (or using a custom path). A GUI-launched app usually does not inherit Homebrew's shell environment, which is why PATH/common-folder probing is included.
+  - Summary parsing reads standard iperf3 text output; future iperf3 output-format changes may require parser updates. JSON/logfile output modes are intentionally not exposed because they conflict with the live plain-text stream.
+  - Authentication needs an OpenSSL-enabled iperf3 build; the password is held in memory for the session and passed via `IPERF3_PASSWORD` (older iperf3 builds without authentication flags will report an error in the output panel).
+  - Server mode depends on macOS firewall settings and network reachability; other devices must be able to reach the selected port. The server is foreground-only and stops when Retilium quits or the page's model is released.
 - **In-app language:** affects Retilium's own UI, custom menus and HTML report. System-provided permission prompts and standard AppKit menus follow the macOS system language.
 - **Signing:** local builds are ad-hoc signed and not notarized; use a Developer ID and notarization for public distribution.
 

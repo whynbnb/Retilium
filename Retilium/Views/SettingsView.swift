@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
@@ -41,11 +42,110 @@ struct SettingsView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
             }
+
+            Section {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(L("环境变量名", "Environment Variable"))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    TextField("IPERF3", text: $settings.iperf3EnvironmentVariable)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 12.5, design: .monospaced))
+                }
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(L("自定义可执行文件路径（优先于环境变量）", "Custom Executable Path (takes precedence)"))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: 6) {
+                        TextField(L("留空则自动探测", "Blank = auto-detect"), text: $settings.iperf3CustomPath)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 12.5, design: .monospaced))
+                        Button(L("选择…", "Choose…")) {
+                            chooseIperf3Binary()
+                        }
+                        if !settings.iperf3CustomPath.isEmpty {
+                            Button {
+                                settings.iperf3CustomPath = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help(L("清除自定义路径", "Clear custom path"))
+                        }
+                    }
+                }
+
+                resolutionStatus
+            } header: {
+                Text("iperf3")
+            } footer: {
+                Text(L(
+                    "Retilium 不内置也不下载 iperf3，需要你自行安装（如 brew install iperf3）并提供可执行文件。解析顺序：自定义路径 → 环境变量（默认 IPERF3，留空该名称也使用默认值）→ PATH 与常见安装目录（/opt/homebrew/bin、/usr/local/bin、/opt/local/bin、/usr/bin）。图形界面应用只能读取启动时继承的环境变量；如果刚修改 shell 配置，请重新启动 Retilium，或直接填写自定义路径。",
+                    "Retilium does not bundle or download iperf3; install it yourself (for example brew install iperf3) and provide the executable. Resolution order: custom path → environment variable (default IPERF3; leaving the name blank also uses the default) → PATH and common install folders (/opt/homebrew/bin, /usr/local/bin, /opt/local/bin, /usr/bin). A GUI app only sees environment variables inherited at launch; after changing your shell configuration, relaunch Retilium or set a custom path."
+                ))
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .formStyle(.grouped)
         .navigationTitle(L("设置", "Settings"))
-        .frame(width: 440)
+        .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
         .id(settings.language)
+    }
+
+    private var resolution: Iperf3BinaryResolution {
+        Iperf3BinaryResolver.resolve(
+            customPath: settings.iperf3CustomPath,
+            environmentVariable: settings.iperf3EnvironmentVariable
+        )
+    }
+
+    @ViewBuilder
+    private var resolutionStatus: some View {
+        let result = resolution
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: result.isAvailable ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(result.isAvailable ? Theme.green : Theme.amber)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 2) {
+                if let path = result.path {
+                    Text(L("当前解析：\(path)", "Resolved: \(path)"))
+                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(result.sourceLabel)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                } else if let failure = result.localizedFailure {
+                    Text(failure)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func chooseIperf3Binary() {
+        let panel = NSOpenPanel()
+        panel.title = L("选择 iperf3 可执行文件", "Choose the iperf3 Executable")
+        panel.prompt = L("选择", "Choose")
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.showsHiddenFiles = true
+        panel.treatsFilePackagesAsDirectories = false
+        if FileManager.default.fileExists(atPath: "/opt/homebrew/bin") {
+            panel.directoryURL = URL(fileURLWithPath: "/opt/homebrew/bin")
+        }
+        if panel.runModal() == .OK, let url = panel.url {
+            settings.iperf3CustomPath = url.path
+        }
     }
 }

@@ -73,11 +73,29 @@ final class AppSettings {
         }
     }
 
+    /// Environment variable inspected for the user-provided iperf3 binary (default `IPERF3`).
+    var iperf3EnvironmentVariable: String {
+        didSet {
+            guard iperf3EnvironmentVariable != oldValue else { return }
+            defaults.set(iperf3EnvironmentVariable, forKey: Keys.iperf3EnvironmentVariable)
+        }
+    }
+
+    /// Optional explicit path to the iperf3 executable; takes precedence over the environment variable.
+    var iperf3CustomPath: String {
+        didSet {
+            guard iperf3CustomPath != oldValue else { return }
+            defaults.set(iperf3CustomPath, forKey: Keys.iperf3CustomPath)
+        }
+    }
+
     @ObservationIgnored private let defaults: UserDefaults
 
     private enum Keys {
         static let language = "settings.language"
         static let theme = "settings.theme"
+        static let iperf3EnvironmentVariable = "settings.iperf3.environmentVariable"
+        static let iperf3CustomPath = "settings.iperf3.customPath"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -86,6 +104,13 @@ final class AppSettings {
         let storedTheme = defaults.string(forKey: Keys.theme) ?? AppTheme.system.rawValue
         language = AppLanguage(rawValue: storedLanguage) ?? .system
         theme = AppTheme(rawValue: storedTheme) ?? .system
+        if let storedEnvironmentVariable = defaults.string(forKey: Keys.iperf3EnvironmentVariable),
+           !storedEnvironmentVariable.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            iperf3EnvironmentVariable = storedEnvironmentVariable
+        } else {
+            iperf3EnvironmentVariable = Iperf3BinaryResolver.defaultEnvironmentVariable
+        }
+        iperf3CustomPath = defaults.string(forKey: Keys.iperf3CustomPath) ?? ""
         L10n.apply(language)
         AppSettings.applyAppearance(theme)
     }

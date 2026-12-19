@@ -7,6 +7,7 @@ enum NetworkTool: String, CaseIterable, Identifiable, Sendable {
     case dns
     case portCheck
     case subnet
+    case iperf3
 
     var id: String { rawValue }
 
@@ -17,6 +18,7 @@ enum NetworkTool: String, CaseIterable, Identifiable, Sendable {
         case .dns: "DNS"
         case .portCheck: L("端口检测", "Port Check")
         case .subnet: L("子网计算", "Subnet")
+        case .iperf3: "iperf3"
         }
     }
 
@@ -27,6 +29,7 @@ enum NetworkTool: String, CaseIterable, Identifiable, Sendable {
         case .dns: "magnifyingglass.circle"
         case .portCheck: "cable.connector"
         case .subnet: "square.grid.3x3"
+        case .iperf3: "speedometer"
         }
     }
 }

@@ -67,6 +67,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        // Never leave a user-started iperf3 client/server running after Retilium quits.
+        Iperf3ProcessRegistry.shared.terminateAll()
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         // Keep running in the menu bar so live throughput stays visible and the main window
         // can be reopened from the menu bar item. Quit is available from the item.

@@ -126,6 +126,181 @@ private final class ProcessRun: @unchecked Sendable {
     }
 }
 
+// MARK: - Streaming process
+
+struct ProcessStreamEvent: Sendable {
+    enum Stream: Sendable {
+        case stdout
+        case stderr
+    }
+
+    let stream: Stream
+    let text: String
+}
+
+/// A launched long-running process whose output is delivered incrementally through an
+/// `AsyncStream`. Useful for tools such as iperf3 that report progress over time.
+final class ProcessHandle: @unchecked Sendable {
+    let events: AsyncStream<ProcessStreamEvent>
+
+    private let process: Process
+    private let continuation: AsyncStream<ProcessStreamEvent>.Continuation
+    private let lock = NSLock()
+    private var exitCode: Int32?
+    private var exitContinuation: CheckedContinuation<Int32, Never>?
+    private var terminationRequested = false
+
+    fileprivate init(process: Process) {
+        self.process = process
+        let (stream, continuation) = AsyncStream.makeStream(
+            of: ProcessStreamEvent.self,
+            bufferingPolicy: .unbounded
+        )
+        self.events = stream
+        self.continuation = continuation
+    }
+
+    var processIdentifier: Int32 { process.processIdentifier }
+
+    /// Sends SIGTERM and escalates to SIGKILL if the process has not exited after a short grace period.
+    func terminate() {
+        lock.lock()
+        let alreadyRequested = terminationRequested
+        terminationRequested = true
+        lock.unlock()
+        guard !alreadyRequested, process.isRunning else { return }
+        let pid = process.processIdentifier
+        process.terminate()
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 1.5) {
+            // The child is our direct child; if it is still alive after the grace period, force it down.
+            if kill(pid, 0) == 0 {
+                kill(pid, SIGKILL)
+            }
+        }
+    }
+
+    /// Resolves once the process has exited and all pending output has been delivered to `events`.
+    func waitForExit() async -> Int32 {
+        await withCheckedContinuation { continuation in
+            lock.lock()
+            if let exitCode {
+                lock.unlock()
+                continuation.resume(returning: exitCode)
+            } else {
+                exitContinuation = continuation
+                lock.unlock()
+            }
+        }
+    }
+
+    fileprivate func emit(_ event: ProcessStreamEvent) {
+        continuation.yield(event)
+    }
+
+    fileprivate func finish(exitCode: Int32) {
+        continuation.finish()
+        lock.lock()
+        self.exitCode = exitCode
+        let continuation = exitContinuation
+        exitContinuation = nil
+        lock.unlock()
+        continuation?.resume(returning: exitCode)
+    }
+}
+
+extension ProcessRunner {
+    /// Launches a process immediately and returns a handle for streaming output and stopping it.
+    /// Unlike `run`, there is no artificial timeout: the caller decides when to terminate it.
+    static func start(
+        executable: String,
+        arguments: [String],
+        environment: [String: String]? = nil
+    ) throws -> ProcessHandle {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
+        if let environment {
+            var merged = ProcessInfo.processInfo.environment
+            for (key, value) in environment {
+                merged[key] = value
+            }
+            process.environment = merged
+        }
+
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        process.standardOutput = outPipe
+        process.standardError = errPipe
+        process.standardInput = FileHandle.nullDevice
+
+        let handle = ProcessHandle(process: process)
+        do {
+            try process.run()
+        } catch {
+            throw ProcessRunnerError.launchFailed(error.localizedDescription)
+        }
+
+        let readers = DispatchGroup()
+        let queue = DispatchQueue(
+            label: "me.whynbnb.retilium.processstream",
+            qos: .userInitiated,
+            attributes: .concurrent
+        )
+        let outDrainer = PipeDrainer(handle: outPipe.fileHandleForReading, stream: .stdout, group: readers, processHandle: handle)
+        let errDrainer = PipeDrainer(handle: errPipe.fileHandleForReading, stream: .stderr, group: readers, processHandle: handle)
+        queue.async { outDrainer.run() }
+        queue.async { errDrainer.run() }
+
+        let waiter = ProcessCompletionWaiter(process: process, readers: readers, handle: handle)
+        DispatchQueue.global(qos: .userInitiated).async { waiter.run() }
+        return handle
+    }
+}
+
+private final class PipeDrainer: @unchecked Sendable {
+    private let handle: FileHandle
+    private let stream: ProcessStreamEvent.Stream
+    private let group: DispatchGroup
+    private let processHandle: ProcessHandle
+
+    init(handle: FileHandle, stream: ProcessStreamEvent.Stream, group: DispatchGroup, processHandle: ProcessHandle) {
+        self.handle = handle
+        self.stream = stream
+        self.group = group
+        self.processHandle = processHandle
+        group.enter()
+    }
+
+    func run() {
+        defer { group.leave() }
+        while true {
+            let data = handle.availableData
+            if data.isEmpty { break }
+            let text = String(decoding: data, as: UTF8.self)
+            processHandle.emit(ProcessStreamEvent(stream: stream, text: text))
+        }
+    }
+}
+
+private final class ProcessCompletionWaiter: @unchecked Sendable {
+    private let process: Process
+    private let readers: DispatchGroup
+    private let handle: ProcessHandle
+
+    init(process: Process, readers: DispatchGroup, handle: ProcessHandle) {
+        self.process = process
+        self.readers = readers
+        self.handle = handle
+    }
+
+    func run() {
+        process.waitUntilExit()
+        // Wait for the pipe readers to reach EOF so every chunk is yielded before finishing the stream.
+        readers.wait()
+        handle.finish(exitCode: process.terminationStatus)
+    }
+}
+
 // MARK: - sysctl helpers
 
 enum Sysctl {

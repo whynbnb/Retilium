@@ -836,21 +836,21 @@ struct LANDeviceCard: View {
                     HStack(alignment: .center, spacing: 10) {
                         IconBubble(symbol: device.kind.symbolName, tint: tint, size: 38)
                         VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
+                            HStack(spacing: 5) {
                                 Text(device.displayName)
                                     .font(.system(size: 14, weight: .semibold))
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)
+                                    .layoutPriority(1)
+                                // Keep compact tags here so the device name never truncates; the
+                                // gateway role is already reflected by the kind label below.
                                 if device.isLocal {
                                     TagView(text: L("本机", "This Mac"), color: Theme.accent, icon: "desktopcomputer")
                                 }
-                                if device.isGateway {
-                                    TagView(text: L("网关", "Gateway"), color: Theme.amber, icon: "arrow.triangle.branch")
-                                }
                                 if model.isNewDevice(device) {
-                                    TagView(text: L("新设备", "New"), color: Theme.green, icon: "sparkles")
+                                    TagView(text: L("新", "New"), color: Theme.green, icon: "sparkles")
                                 } else if model.isReturningDevice(device) {
-                                    TagView(text: L("重新上线", "Back"), color: Theme.blue, icon: "arrow.uturn.left")
+                                    TagView(text: L("回归", "Back"), color: Theme.blue, icon: "arrow.uturn.left")
                                 }
                             }
                             HStack(spacing: 5) {

@@ -2,6 +2,8 @@ import SwiftUI
 import QuickLook
 
 struct RootView: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.openSettings) private var openSettings
     @State private var selection: AppSection? = RootView.initialSection
     @State private var systemModel = SystemInfoViewModel()
     @State private var lanModel = LANScannerViewModel()
@@ -37,12 +39,15 @@ struct RootView: View {
         .environment(portsModel)
         .environment(wifiModel)
         .environment(bluetoothModel)
+        // Rebuild the view tree (not the models) when the UI language changes so every
+        // `L(...)` call re-evaluates with the new language.
+        .id(settings.language)
         .quickLookPreview($reportURL)
-        .alert("无法生成报告", isPresented: Binding(
+        .alert(L("无法生成报告", "Unable to Generate Report"), isPresented: Binding(
             get: { reportError != nil },
             set: { if !$0 { reportError = nil } }
         )) {
-            Button("好", role: .cancel) {}
+            Button(L("好", "OK"), role: .cancel) {}
         } message: {
             Text(reportError ?? "")
         }
@@ -54,6 +59,9 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .requestSystemReload)) { _ in
             Task { await systemModel.reload() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .requestOpenSettings)) { _ in
+            openSettings()
         }
     }
 
@@ -88,6 +96,24 @@ struct RootView: View {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(2))
                 presentReport()
+            }
+        }
+        if ProcessInfo.processInfo.environment["RETILIUM_OPEN_SETTINGS"] == "1" {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(700))
+                NotificationCenter.default.post(name: .requestOpenSettings, object: nil)
+            }
+        }
+        if let raw = ProcessInfo.processInfo.environment["RETILIUM_SET_LANGUAGE"], let language = AppLanguage(rawValue: raw) {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1200))
+                settings.language = language
+            }
+        }
+        if let raw = ProcessInfo.processInfo.environment["RETILIUM_SET_THEME"], let theme = AppTheme(rawValue: raw) {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1200))
+                settings.theme = theme
             }
         }
     }

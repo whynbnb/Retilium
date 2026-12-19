@@ -10,7 +10,7 @@ enum PortTransportFilter: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: "全部"
+        case .all: L("全部", "All")
         case .tcp: "TCP"
         case .udp: "UDP"
         }
@@ -88,7 +88,7 @@ final class LocalPortsViewModel {
                 self.isScanning = false
                 self.includeSystemProcesses = false
                 if case LocalPortError.cancelled = error {
-                    self.errorMessage = "已取消管理员授权，仍显示当前用户可见的端口。"
+                    self.errorMessage = L("已取消管理员授权，仍显示当前用户可见的端口。", "Administrator authorization was cancelled. Showing ports visible to the current user.")
                 } else {
                     self.errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
                 }
@@ -111,6 +111,6 @@ final class LocalPortsViewModel {
         scanTask = nil
         isScanning = false
         includeSystemProcesses = isPrivileged
-        errorMessage = "已取消扫描。"
+        errorMessage = L("已取消扫描。", "Scan cancelled.")
     }
 }

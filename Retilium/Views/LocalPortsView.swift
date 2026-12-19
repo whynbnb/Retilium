@@ -44,25 +44,25 @@ struct LocalPortsView: View {
     // MARK: Header
 
     private var header: some View {
-        PageHeader(title: "本机端口", subtitle: headerSubtitle, symbol: AppSection.ports.symbol) {
+        PageHeader(title: L("本机端口", "Local Ports"), subtitle: headerSubtitle, symbol: AppSection.ports.symbol) {
             HStack(spacing: 9) {
                 scopeSelector
                 if model.isScanning {
                     Button {
                         model.cancel()
                     } label: {
-                        Label("取消", systemImage: "stop.fill")
+                        Label(L("取消", "Cancel"), systemImage: "stop.fill")
                     }
                     .buttonStyle(SecondaryButtonStyle(tint: Theme.rose))
                 } else {
                     Button {
                         Task { await model.refresh() }
                     } label: {
-                        Label("刷新", systemImage: "arrow.clockwise")
+                        Label(L("刷新", "Refresh"), systemImage: "arrow.clockwise")
                     }
                     .buttonStyle(PrimaryButtonStyle())
                     .keyboardShortcut("r", modifiers: [.command])
-                    .help(model.isPrivileged ? "刷新端口占用（管理员模式会再次请求授权）" : "刷新端口占用（⌘R）")
+                    .help(model.isPrivileged ? L("刷新端口占用（管理员模式会再次请求授权）", "Refresh port ownership (administrator mode asks for authorization again)") : L("刷新端口占用（⌘R）", "Refresh port ownership (⌘R)"))
                 }
             }
         }
@@ -70,27 +70,27 @@ struct LocalPortsView: View {
 
     private var headerSubtitle: String {
         if model.isScanning {
-            return model.includeSystemProcesses ? "正在等待管理员授权并读取全部进程的端口…" : "正在读取当前用户可见的端口占用…"
+            return model.includeSystemProcesses ? L("正在等待管理员授权并读取全部进程的端口…", "Waiting for administrator authorization to read ports for all processes…") : L("正在读取当前用户可见的端口占用…", "Reading ports visible to the current user…")
         }
         guard let updated = model.lastUpdated else {
-            return "查看本机正在监听的 TCP 端口与绑定的 UDP 端口，精确定位占用它们的进程与 PID。"
+            return L("查看本机正在监听的 TCP 端口与绑定的 UDP 端口，精确定位占用它们的进程与 PID。", "Inspect local TCP listening ports and bound UDP ports, and identify the processes and PIDs that own them.")
         }
-        return "共 \(model.entries.count) 个监听 / 绑定 · TCP \(model.tcpCount) · UDP \(model.udpCount) · \(model.processCount) 个进程 · 更新于 \(TimestampFormatter.time(updated))"
+        return L("共 \(model.entries.count) 个监听 / 绑定 · TCP \(model.tcpCount) · UDP \(model.udpCount) · \(model.processCount) 个进程 · 更新于 \(TimestampFormatter.time(updated))", "\(model.entries.count) listeners / binds · TCP \(model.tcpCount) · UDP \(model.udpCount) · \(model.processCount) processes · updated \(TimestampFormatter.time(updated))")
     }
 
     private var scopeSelector: some View {
         HStack(spacing: 2) {
-            scopeButton(title: "当前用户", symbol: "person.fill", active: !model.isPrivileged && !model.includeSystemProcesses, tint: Theme.accent) {
+            scopeButton(title: L("当前用户", "Current User"), symbol: "person.fill", active: !model.isPrivileged && !model.includeSystemProcesses, tint: Theme.accent) {
                 model.setScope(includeSystem: false)
             }
-            scopeButton(title: "全部进程", symbol: "lock.fill", active: model.isPrivileged || model.includeSystemProcesses, tint: Theme.violet) {
+            scopeButton(title: L("全部进程", "All Processes"), symbol: "lock.fill", active: model.isPrivileged || model.includeSystemProcesses, tint: Theme.violet) {
                 model.setScope(includeSystem: true)
             }
         }
         .padding(3)
         .background(Capsule().fill(Color.primary.opacity(0.05)))
         .overlay(Capsule().strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8))
-        .help("“全部进程”会以管理员权限运行系统自带的 lsof，并在结束时立即退出；不会安装任何后台服务。")
+        .help(L("“全部进程”会以管理员权限运行系统自带的 lsof，并在结束时立即退出；不会安装任何后台服务。", "“All Processes” runs the built-in lsof once with administrator privileges and exits immediately; no background service is installed."))
         .disabled(model.isScanning)
     }
 
@@ -118,19 +118,19 @@ struct LocalPortsView: View {
     private var statsStrip: some View {
         GlassCard(padding: 13, radius: 12) {
             HStack(spacing: 10) {
-                statTile(symbol: "list.bullet.rectangle.portrait", tint: Theme.accent, label: "全部条目", value: "\(model.entries.count)")
+                statTile(symbol: "list.bullet.rectangle.portrait", tint: Theme.accent, label: L("全部条目", "All Entries"), value: "\(model.entries.count)")
                 statDivider
-                statTile(symbol: "cable.connector", tint: Theme.green, label: "TCP 监听", value: "\(model.tcpCount)")
+                statTile(symbol: "cable.connector", tint: Theme.green, label: L("TCP 监听", "TCP Listeners"), value: "\(model.tcpCount)")
                 statDivider
-                statTile(symbol: "dot.radiowaves.left.and.right", tint: Theme.amber, label: "UDP 绑定", value: "\(model.udpCount)")
+                statTile(symbol: "dot.radiowaves.left.and.right", tint: Theme.amber, label: L("UDP 绑定", "UDP Binds"), value: "\(model.udpCount)")
                 statDivider
-                statTile(symbol: "app.badge", tint: Theme.violet, label: "占用进程", value: "\(model.processCount)")
+                statTile(symbol: "app.badge", tint: Theme.violet, label: L("占用进程", "Processes"), value: "\(model.processCount)")
                 statDivider
                 HStack(spacing: 10) {
                     IconBubble(symbol: model.isPrivileged ? "lock.open.fill" : "lock.fill", tint: model.isPrivileged ? Theme.violet : .secondary, size: 31)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("扫描范围").font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary)
-                        Text(model.isPrivileged ? "全部进程（含 root）" : "当前用户可见进程")
+                        Text(L("扫描范围", "Scope")).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary)
+                        Text(model.isPrivileged ? L("全部进程（含 root）", "All processes (incl. root)") : L("当前用户可见进程", "Visible to current user"))
                             .font(.system(size: 12.5, weight: .semibold))
                             .lineLimit(1)
                     }
@@ -164,7 +164,7 @@ struct LocalPortsView: View {
         return HStack(spacing: 12) {
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-                TextField("搜索端口、进程名、PID、用户、地址或服务…", text: $model.searchText)
+                TextField(L("搜索端口、进程名、PID、用户、地址或服务…", "Search port, process, PID, user, address or service…"), text: $model.searchText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12.5))
                 if !model.searchText.isEmpty {
@@ -207,7 +207,7 @@ struct LocalPortsView: View {
             .background(Capsule().fill(Color.primary.opacity(0.05)))
             .overlay(Capsule().strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8))
 
-            Text("\(model.visibleEntries.count) 条")
+            Text(L("\(model.visibleEntries.count) 条", "\(model.visibleEntries.count) rows"))
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .frame(minWidth: 48, alignment: .trailing)
@@ -245,13 +245,13 @@ struct LocalPortsView: View {
 
     private var tableHeader: some View {
         HStack(spacing: 10) {
-            Text("端口").frame(width: 68, alignment: .leading)
-            Text("协议").frame(width: 50, alignment: .leading)
-            Text("进程").frame(maxWidth: .infinity, alignment: .leading)
+            Text(L("端口", "Port")).frame(width: 68, alignment: .leading)
+            Text(L("协议", "Proto")).frame(width: 50, alignment: .leading)
+            Text(L("进程", "Process")).frame(maxWidth: .infinity, alignment: .leading)
             Text("PID").frame(width: 64, alignment: .leading)
-            Text("用户").frame(width: 76, alignment: .leading)
-            Text("绑定地址").frame(width: 174, alignment: .leading)
-            Text("识别服务").frame(width: 112, alignment: .leading)
+            Text(L("用户", "User")).frame(width: 76, alignment: .leading)
+            Text(L("绑定地址", "Bind Address")).frame(width: 174, alignment: .leading)
+            Text(L("识别服务", "Service")).frame(width: 112, alignment: .leading)
         }
         .font(.system(size: 11, weight: .semibold))
         .foregroundStyle(.secondary)
@@ -265,7 +265,7 @@ struct LocalPortsView: View {
         if model.isScanning && model.entries.isEmpty {
             VStack(spacing: 12) {
                 ProgressView().controlSize(.regular)
-                Text(model.includeSystemProcesses ? "正在等待管理员授权并读取全部进程…" : "正在读取端口占用…")
+                Text(model.includeSystemProcesses ? L("正在等待管理员授权并读取全部进程…", "Waiting for administrator authorization to read all processes…") : L("正在读取端口占用…", "Reading port ownership…"))
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
             }
@@ -273,9 +273,9 @@ struct LocalPortsView: View {
         } else if model.hasScanned && !model.entries.isEmpty {
             EmptyStateView(
                 symbol: "magnifyingglass",
-                title: "没有匹配的端口",
-                message: "尝试清空搜索条件或切换协议筛选。",
-                actionTitle: "清除筛选",
+                title: L("没有匹配的端口", "No Matching Ports"),
+                message: L("尝试清空搜索条件或切换协议筛选。", "Try clearing the search or switching the protocol filter."),
+                actionTitle: L("清除筛选", "Clear Filters"),
                 action: {
                     model.searchText = ""
                     model.transportFilter = .all
@@ -285,18 +285,18 @@ struct LocalPortsView: View {
         } else if model.hasScanned {
             EmptyStateView(
                 symbol: "checkmark.seal",
-                title: "没有发现监听端口",
-                message: "当前权限范围内没有正在监听的 TCP 端口或已绑定的 UDP 端口。",
-                actionTitle: "重新扫描",
+                title: L("没有发现监听端口", "No Listening Ports Found"),
+                message: L("当前权限范围内没有正在监听的 TCP 端口或已绑定的 UDP 端口。", "No TCP listeners or bound UDP ports were found within the current permissions."),
+                actionTitle: L("重新扫描", "Scan Again"),
                 action: { Task { await model.refresh() } }
             )
             .frame(maxHeight: .infinity)
         } else {
             EmptyStateView(
                 symbol: "list.bullet.rectangle.portrait",
-                title: "尚未扫描端口",
-                message: "点击“刷新”读取本机端口占用情况。",
-                actionTitle: "开始扫描",
+                title: L("尚未扫描端口", "Ports Not Scanned Yet"),
+                message: L("点击“刷新”读取本机端口占用情况。", "Click “Refresh” to read local port ownership."),
+                actionTitle: L("开始扫描", "Start Scan"),
                 action: { Task { await model.refresh() } }
             )
             .frame(maxHeight: .infinity)
@@ -372,19 +372,19 @@ private struct PortRowView: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .contextMenu {
-            Button("复制端口 \(entry.port)") { copyToPasteboard("\(entry.port)") }
-            Button("复制 PID \(entry.pid)") { copyToPasteboard("\(entry.pid)") }
-            Button("复制完整信息") {
+            Button(L("复制端口 \(entry.port)", "Copy Port \(entry.port)")) { copyToPasteboard("\(entry.port)") }
+            Button(L("复制 PID \(entry.pid)", "Copy PID \(entry.pid)")) { copyToPasteboard("\(entry.pid)") }
+            Button(L("复制完整信息", "Copy Full Info")) {
                 copyToPasteboard("\(entry.processName) (PID \(entry.pid)) · \(entry.transport.rawValue) :\(entry.port) · \(entry.addresses.joined(separator: ", "))")
             }
             if let path = entry.executablePath {
                 Divider()
-                Button("在访达中显示可执行文件") {
+                Button(L("在访达中显示可执行文件", "Reveal Executable in Finder")) {
                     NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
                 }
             }
             Divider()
-            Button("打开“活动监视器”") {
+            Button(L("打开“活动监视器”", "Open Activity Monitor")) {
                 NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
             }
         }

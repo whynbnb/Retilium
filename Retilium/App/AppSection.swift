@@ -1,6 +1,6 @@
-import Foundation
+import SwiftUI
 
-enum AppSection: String, CaseIterable, Identifiable {
+enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case dashboard
     case lan
     case ports
@@ -12,23 +12,23 @@ enum AppSection: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .dashboard: "网络概览"
-        case .lan: "局域网扫描"
-        case .ports: "本机端口"
-        case .wifi: "Wi-Fi 信号"
-        case .bluetooth: "蓝牙扫描"
-        case .system: "系统信息"
+        case .dashboard: L("网络概览", "Overview")
+        case .lan: L("局域网扫描", "LAN Scan")
+        case .ports: L("本机端口", "Local Ports")
+        case .wifi: L("Wi-Fi 信号", "Wi-Fi Signals")
+        case .bluetooth: L("蓝牙扫描", "Bluetooth Scan")
+        case .system: L("系统信息", "System Info")
         }
     }
 
     var subtitle: String {
         switch self {
-        case .dashboard: "一眼掌握本机网络、设备与无线状态"
-        case .lan: "快速发现局域网设备、Bonjour 服务与开放端口"
-        case .ports: "查看本机正在监听的端口及其所属进程"
-        case .wifi: "实时信号强度、信道分析与附近网络扫描"
-        case .bluetooth: "扫描附近低功耗蓝牙设备的广播与 RSSI"
-        case .system: "Apple Silicon 硬件、macOS 与网络接口详情"
+        case .dashboard: L("本机网络、设备与无线状态概览", "Local network, devices and wireless status at a glance")
+        case .lan: L("发现局域网设备、Bonjour 服务与开放端口", "Discover LAN devices, Bonjour services and open ports")
+        case .ports: L("查看本机正在监听的端口及其所属进程", "Inspect local listening ports and the processes that own them")
+        case .wifi: L("实时信号强度、信道分析与附近网络扫描", "Live signal strength, channel details and nearby network scan")
+        case .bluetooth: L("扫描附近低功耗蓝牙设备的广播与 RSSI", "Scan nearby Bluetooth Low Energy advertisements and RSSI")
+        case .system: L("Apple Silicon 硬件、macOS 与网络接口详情", "Apple Silicon hardware, macOS and network interface details")
         }
     }
 
@@ -42,4 +42,5 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .system: "cpu"
         }
     }
+
 }

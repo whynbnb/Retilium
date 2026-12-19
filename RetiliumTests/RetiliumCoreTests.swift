@@ -2,6 +2,17 @@ import XCTest
 @testable import Retilium
 
 final class RetiliumCoreTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        // These assertions verify the Chinese strings; pin the language regardless of the host.
+        L10n.apply(.chinese)
+    }
+
+    override func tearDown() {
+        L10n.apply(.chinese)
+        super.tearDown()
+    }
+
     // MARK: IPv4
 
     func testIPv4NetworkMath() {
@@ -254,5 +265,99 @@ final class RetiliumCoreTests: XCTestCase {
         XCTAssertEqual(SignalQuality.label(forRSSI: -95), "很弱")
         XCTAssertEqual(SignalQuality.bars(forRSSI: -50), 4)
         XCTAssertEqual(SignalQuality.bars(forRSSI: -95), 0)
+    }
+}
+
+
+@MainActor
+final class LocalizationAndSettingsTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        L10n.apply(.chinese)
+    }
+
+    override func tearDown() {
+        L10n.apply(.chinese)
+        super.tearDown()
+    }
+
+    func testLanguageSwitchesBetweenChineseAndEnglish() {
+        L10n.apply(.chinese)
+        XCTAssertEqual(L("你好", "Hello"), "你好")
+        XCTAssertEqual(PortCatalog.bonjourTypeLabel("_airplay._tcp"), "AirPlay 投屏")
+        XCTAssertEqual(SignalQuality.label(forRSSI: -42), "极佳")
+        XCTAssertEqual(DeviceKind.router.label, "路由器 / 网关")
+        XCTAssertEqual(ScanProfile.quick.title, "极速")
+
+        L10n.apply(.english)
+        XCTAssertEqual(L("你好", "Hello"), "Hello")
+        XCTAssertEqual(PortCatalog.bonjourTypeLabel("_airplay._tcp"), "AirPlay Screen")
+        XCTAssertEqual(SignalQuality.label(forRSSI: -42), "Excellent")
+        XCTAssertEqual(DeviceKind.router.label, "Router / Gateway")
+        XCTAssertEqual(ScanProfile.quick.title, "Quick")
+        XCTAssertEqual(ScanProfile.balanced.subtitle, "~2–3 s · Recommended")
+        XCTAssertEqual(PortCatalog.serviceName(for: 548), "AFP File Sharing")
+        XCTAssertEqual(BluetoothCatalog.serviceName(uuid: "0000180F-0000-1000-8000-00805F9B34FB"), "Battery (0x180F)")
+        XCTAssertEqual(DurationFormatter.uptime(3660), "1h 1m")
+        XCTAssertEqual(TimestampFormatter.relative(Date(timeIntervalSinceNow: -120), now: Date()), "2m ago")
+        XCTAssertEqual(PortScanPreset.full.title, "All Ports")
+    }
+
+    func testEnglishReportTitleAndContent() {
+        L10n.apply(.english)
+        let input = ReportInput(
+            system: nil, lanInterfaceTitle: nil, lanSubnet: nil, lanDevices: [], lanScannedAt: nil,
+            lanDuration: nil, localPorts: [], portsPrivileged: false, portsScannedAt: nil,
+            wifiCurrent: nil, wifiNetworks: [], wifiScannedAt: nil, bleDevices: []
+        )
+        let html = ReportBuilder.buildHTML(input)
+        XCTAssertTrue(html.contains("Retilium Network Diagnostics Report"))
+        XCTAssertTrue(html.contains("Network Overview"))
+        XCTAssertTrue(html.contains("lang=\"en\""))
+        XCTAssertFalse(html.contains("网络概览"))
+    }
+
+    func testSettingsPersistLanguageAndTheme() {
+        let suiteName = "RetiliumTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertEqual(settings.language, .system)
+        XCTAssertEqual(settings.theme, .system)
+
+        settings.language = .english
+        settings.theme = .dark
+        XCTAssertFalse(L10n.isChinese)
+
+        let restored = AppSettings(defaults: defaults)
+        XCTAssertEqual(restored.language, .english)
+        XCTAssertEqual(restored.theme, .dark)
+        XCTAssertFalse(L10n.isChinese)
+
+        restored.language = .chinese
+        XCTAssertTrue(L10n.isChinese)
+        restored.theme = .light
+        XCTAssertEqual(restored.theme, .light)
+
+        // Leave the process in its default appearance/language for other tests.
+        restored.theme = .system
+        restored.language = .system
+        L10n.apply(.chinese)
+    }
+
+    func testLanguageTitlesAndSystemResolution() {
+        L10n.apply(.chinese)
+        XCTAssertEqual(AppLanguage.chinese.title, "简体中文")
+        XCTAssertEqual(AppLanguage.english.title, "English")
+        XCTAssertEqual(AppLanguage.system.title, "跟随系统")
+        XCTAssertEqual(AppTheme.system.title, "跟随系统")
+        XCTAssertEqual(AppTheme.light.title, "浅色")
+        XCTAssertEqual(AppTheme.dark.title, "深色")
+        L10n.apply(.english)
+        XCTAssertEqual(AppLanguage.system.title, "System")
+        XCTAssertEqual(AppTheme.dark.title, "Dark")
+        XCTAssertEqual(AppLanguage.chinese.resolvesToChinese, true)
+        XCTAssertEqual(AppLanguage.english.resolvesToChinese, false)
     }
 }

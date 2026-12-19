@@ -72,6 +72,11 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - Network interfaces: default gateway, DNS (IPv4 resolvers ordered first; link-local IPv6 resolvers deprioritized), search domains and interface rows (IPv4 CIDR, IPv6, MAC, primary-interface marker).
 - One-click refresh, or `⇧⌘R`.
 
+### 7. Settings (`⌘,`)
+- **Language:** System (follows the macOS preferred language), 简体中文 or English. Applies immediately to the whole interface, menus and the generated HTML report; no restart required.
+- **Appearance:** System, Light or Dark. Applies immediately to every window and is persisted across launches.
+- Stored in `UserDefaults` (`settings.language`, `settings.theme`). Also reachable from the gear button in the sidebar footer.
+
 ---
 
 ## Quick Start
@@ -109,13 +114,14 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **31 tests**, all passing:
+There are currently **35 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
 - Offline OUI vendor database (40,000+ prefixes), Bonjour type/TXT parsing, device naming and kind inference.
 - LAN multi-channel merge logic (ICMP + ARP + TCP + Bonjour; filtering local host, wrong interfaces and wrong subnets; gateway inference).
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
+- **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme.
 
 ---
 
@@ -144,8 +150,10 @@ If you encounter a private service type outside the list, add it to the `NSBonjo
 ```
 Retilium/
 ├── App/
-│   ├── RetiliumApp.swift          # @main, window scene, menu commands, FD limit boost
+│   ├── RetiliumApp.swift          # @main, window + Settings scenes, menu commands, FD limit boost
 │   ├── AppSection.swift           # Sidebar navigation definition
+│   ├── AppSettings.swift          # Language / appearance preferences and AppKit appearance
+│   ├── Localization.swift         # Runtime `L(zh, en)` helper and language resolution
 │   └── RootView.swift             # NavigationSplitView, shared models, Quick Look preview
 ├── Models/
 │   ├── NetworkModels.swift        # IPv4 helpers, interfaces/subnets, devices, Bonjour, kind inference
@@ -180,6 +188,7 @@ Retilium/
 │   ├── WiFiView.swift
 │   ├── BluetoothView.swift
 │   ├── SystemInfoView.swift
+│   ├── SettingsView.swift         # Settings window (language + appearance)
 │   └── Components/                # Theme, cards, buttons, signal gauges, radar, sparkline
 └── Resources/
     ├── Assets.xcassets            # App icon and accent color
@@ -226,6 +235,7 @@ Scripts/
   - Historical ARP entries can appear online until they expire; rescanning reduces stale results.
   - Vendor names come from the offline IEEE OUI registry; randomized MACs and unregistered prefixes show as unknown.
 - **Bonjour:** restricted by the `NSBonjourServices` allowlist; private service types outside the list are rejected by the system and skipped silently.
+- **In-app language:** affects Retilium's own UI, custom menus and HTML report. System-provided permission prompts and standard AppKit menus follow the macOS system language.
 - **Signing:** local builds are ad-hoc signed and not notarized; use a Developer ID and notarization for public distribution.
 
 ---

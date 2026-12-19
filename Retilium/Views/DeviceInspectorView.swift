@@ -63,7 +63,7 @@ private struct DeviceInspectorContent: View {
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                     if device.isGateway {
-                        TagView(text: "默认网关", color: Theme.amber, icon: "arrow.triangle.branch")
+                        TagView(text: L("默认网关", "Default Gateway"), color: Theme.amber, icon: "arrow.triangle.branch")
                     }
                 }
                 Button {
@@ -77,7 +77,7 @@ private struct DeviceInspectorContent: View {
                     .foregroundStyle(Theme.accent)
                 }
                 .buttonStyle(.plain)
-                .help("复制 IP 地址")
+                .help(L("复制 IP 地址", "Copy IP address"))
             }
             Spacer(minLength: 6)
             Button {
@@ -86,19 +86,19 @@ private struct DeviceInspectorContent: View {
                 Image(systemName: "xmark")
             }
             .buttonStyle(PlainIconButtonStyle(tint: .secondary, size: 28))
-            .help("关闭设备详情")
+            .help(L("关闭设备详情", "Close device details"))
         }
     }
 
     private var factsRow: some View {
         HStack(spacing: 0) {
-            fact(value: device.latencyMS.map { String(format: "%.1f", $0) } ?? "—", unit: "ms", label: "延迟", color: .primary)
+            fact(value: device.latencyMS.map { String(format: "%.1f", $0) } ?? "—", unit: "ms", label: L("延迟", "Latency"), color: .primary)
             factDivider
-            fact(value: "\(device.openPorts.count)", unit: "个", label: "开放端口", color: Theme.accent)
+            fact(value: "\(device.openPorts.count)", unit: L("个", ""), label: L("开放端口", "Open Ports"), color: Theme.accent)
             factDivider
-            fact(value: "\(device.bonjourServices.count)", unit: "项", label: "Bonjour", color: Theme.blue)
+            fact(value: "\(device.bonjourServices.count)", unit: L("项", ""), label: "Bonjour", color: Theme.blue)
             factDivider
-            fact(value: "\(device.discoveryMethods.count)", unit: "种", label: "发现方式", color: Theme.violet)
+            fact(value: "\(device.discoveryMethods.count)", unit: L("种", ""), label: L("发现方式", "Methods"), color: Theme.violet)
         }
         .padding(.vertical, 11)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.04)))
@@ -123,21 +123,21 @@ private struct DeviceInspectorContent: View {
     // MARK: Sections
 
     private var infoSection: some View {
-        InspectorCard(title: "设备信息", symbol: "info.circle", tint: Theme.accent) {
+        InspectorCard(title: L("设备信息", "Device Info"), symbol: "info.circle", tint: Theme.accent) {
             VStack(spacing: 8) {
-                InfoRow(label: "IP 地址", value: device.ip, mono: true, valueColor: Theme.accent, copyable: true)
+                InfoRow(label: "IP", value: device.ip, mono: true, valueColor: Theme.accent, copyable: true)
                 if let mac = device.macAddress {
-                    InfoRow(label: "MAC 地址", value: mac, mono: true, copyable: true)
+                    InfoRow(label: "MAC", value: mac, mono: true, copyable: true)
                 } else {
-                    InfoRow(label: "MAC 地址", value: "未获取（ARP 未返回）", valueColor: .secondary)
+                    InfoRow(label: "MAC", value: L("未获取（ARP 未返回）", "Unavailable (no ARP reply)"), valueColor: .secondary)
                 }
-                InfoRow(label: "厂商", value: device.vendor ?? "未知（仅凭 IP 发现）", valueColor: device.vendor == nil ? .secondary : .primary)
-                InfoRow(label: "主机名", value: device.hostname ?? "—", mono: device.hostname != nil, valueColor: device.hostname == nil ? .secondary : .primary)
+                InfoRow(label: L("厂商", "Vendor"), value: device.vendor ?? L("未知（仅凭 IP 发现）", "Unknown (discovered by IP only)"), valueColor: device.vendor == nil ? .secondary : .primary)
+                InfoRow(label: L("主机名", "Hostname"), value: device.hostname ?? "—", mono: device.hostname != nil, valueColor: device.hostname == nil ? .secondary : .primary)
                 if let bonjourName = device.bonjourName, bonjourName != device.displayName {
-                    InfoRow(label: "Bonjour 名称", value: bonjourName)
+                    InfoRow(label: L("Bonjour 名称", "Bonjour Name"), value: bonjourName)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("发现方式").font(.system(size: 12.5)).foregroundStyle(.secondary)
+                    Text(L("发现方式", "Discovery Methods")).font(.system(size: 12.5)).foregroundStyle(.secondary)
                     FlowLayout(spacing: 6) {
                         ForEach(DiscoveryMethod.allCases, id: \.self) { method in
                             if device.discoveryMethods.contains(method) {
@@ -152,7 +152,7 @@ private struct DeviceInspectorContent: View {
     }
 
     private var bonjourSection: some View {
-        InspectorCard(title: "Bonjour 服务", symbol: "bonjour", tint: Theme.blue, trailing: "\(device.bonjourServices.count)") {
+        InspectorCard(title: L("Bonjour 服务", "Bonjour Services"), symbol: "bonjour", tint: Theme.blue, trailing: "\(device.bonjourServices.count)") {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(device.bonjourServices) { service in
                     VStack(alignment: .leading, spacing: 4) {
@@ -194,9 +194,9 @@ private struct DeviceInspectorContent: View {
     }
 
     private var openPortsSection: some View {
-        InspectorCard(title: "开放端口", symbol: "cable.connector", tint: Theme.violet, trailing: "\(device.openPorts.count)") {
+        InspectorCard(title: L("开放端口", "Open Ports"), symbol: "cable.connector", tint: Theme.violet, trailing: "\(device.openPorts.count)") {
             if device.openPorts.isEmpty {
-                Text("尚未发现开放端口。可以在下方扫描更多端口，或尝试“全部端口”。")
+                Text(L("尚未发现开放端口。可以在下方扫描更多端口，或尝试“全部端口”。", "No open ports found yet. Scan more ports below, or try “All Ports”."))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -232,8 +232,8 @@ private struct DeviceInspectorContent: View {
     private func methodLabel(_ method: DiscoveryMethod) -> String {
         switch method {
         case .icmp: "ICMP Echo"
-        case .arp: "ARP 邻居"
-        case .tcp: "TCP 探测"
+        case .arp: L("ARP 邻居", "ARP Neighbor")
+        case .tcp: L("TCP 探测", "TCP Probe")
         case .bonjour: "Bonjour / mDNS"
         }
     }
@@ -263,12 +263,12 @@ private struct DevicePortScanSection: View {
 
     var body: some View {
         @Bindable var model = model
-        return InspectorCard(title: "端口深度扫描", symbol: "scope", tint: Theme.amber) {
+        return InspectorCard(title: L("端口深度扫描", "Deep Port Scan"), symbol: "scope", tint: Theme.amber) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
-                        Text("扫描范围").font(.system(size: 12.5)).foregroundStyle(.secondary)
+                        Text(L("扫描范围", "Scan Range")).font(.system(size: 12.5)).foregroundStyle(.secondary)
                         Spacer(minLength: 6)
-                        Picker("扫描范围", selection: Binding(
+                        Picker(L("扫描范围", "Scan Range"), selection: Binding(
                             get: { model.detailPreset },
                             set: { newValue in
                                 model.detailPreset = newValue
@@ -295,7 +295,7 @@ private struct DevicePortScanSection: View {
                         .fixedSize(horizontal: false, vertical: true)
 
                     if model.detailPreset == .custom {
-                        TextField("例如 80, 443, 8000-8100", text: Binding(
+                        TextField(L("例如 80, 443, 8000-8100", "e.g. 80, 443, 8000-8100"), text: Binding(
                             get: { model.detailCustomText },
                             set: {
                                 model.detailCustomText = $0
@@ -314,7 +314,7 @@ private struct DevicePortScanSection: View {
                     if model.detailPreset == .full {
                         HStack(alignment: .top, spacing: 6) {
                             Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 10.5)).foregroundStyle(Theme.amber)
-                            Text("将探测 65,535 个 TCP 端口。对正常响应 RST 的设备通常只需数秒；若对方防火墙丢弃探测包则可能需要更久，可随时取消。")
+                            Text(L("将探测 65,535 个 TCP 端口。对正常响应 RST 的设备通常只需数秒；若对方防火墙丢弃探测包则可能需要更久，可随时取消。", "This probes all 65,535 TCP ports. Devices that answer with RST usually finish in seconds; if a firewall drops probes it may take longer, and you can cancel at any time."))
                                 .font(.system(size: 11))
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -325,7 +325,7 @@ private struct DevicePortScanSection: View {
                         Button {
                             model.cancelDetailScan()
                         } label: {
-                            Label("取消扫描", systemImage: "stop.fill").frame(maxWidth: .infinity)
+                            Label(L("取消扫描", "Cancel Scan"), systemImage: "stop.fill").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(SecondaryButtonStyle(tint: Theme.rose))
 
@@ -346,7 +346,7 @@ private struct DevicePortScanSection: View {
                         Button {
                             model.startDetailScan()
                         } label: {
-                            Label("开始端口扫描", systemImage: "play.fill")
+                            Label(L("开始端口扫描", "Start Port Scan"), systemImage: "play.fill")
                                 .lineLimit(1)
                                 .frame(maxWidth: .infinity)
                         }

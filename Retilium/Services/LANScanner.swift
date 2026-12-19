@@ -299,18 +299,18 @@ private actor LANProgressTracker {
     }
 
     func begin() async {
-        await publish("正在准备扫描 \(totalHosts) 台主机…")
+        await publish(L("正在准备扫描 \(totalHosts) 台主机…", "Preparing to scan \(totalHosts) hosts…"))
     }
 
     func updateTCP(done: Int, total: Int) async {
         guard !finished, !merging else { return }
         tcpFraction = total > 0 ? Double(done) / Double(total) : 1
-        await publish("正在探测主机与开放端口 · \(done)/\(total)")
+        await publish(L("正在探测主机与开放端口 · \(done)/\(total)", "Probing hosts and open ports · \(done)/\(total)"))
     }
 
     func finishTCP() async {
         tcpFraction = 1
-        await publish("TCP 端口探测完成")
+        await publish(L("TCP 端口探测完成", "TCP port probing complete"))
     }
 
     func finishPing() async {
@@ -319,16 +319,16 @@ private actor LANProgressTracker {
 
     func finishBonjour() async {
         bonjourFraction = 1
-        await publish("正在汇总 Bonjour 服务…")
+        await publish(L("正在汇总 Bonjour 服务…", "Collecting Bonjour services…"))
     }
 
     func beginMerging() async {
         merging = true
-        await publish("正在解析 ARP 邻居并合并结果…")
+        await publish(L("正在解析 ARP 邻居并合并结果…", "Resolving ARP neighbors and merging results…"))
     }
 
     func finish() async {
         finished = true
-        await publish("扫描完成")
+        await publish(L("扫描完成", "Scan complete"))
     }
 }

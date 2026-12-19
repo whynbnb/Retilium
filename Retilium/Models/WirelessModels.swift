@@ -5,12 +5,12 @@ import Foundation
 enum SignalQuality {
     static func label(forRSSI rssi: Int) -> String {
         switch rssi {
-        case (-50)...: "极佳"
-        case (-60)...: "很好"
-        case (-70)...: "良好"
-        case (-80)...: "一般"
-        case (-90)...: "较弱"
-        default: "很弱"
+        case (-50)...: L("极佳", "Excellent")
+        case (-60)...: L("很好", "Very Good")
+        case (-70)...: L("良好", "Good")
+        case (-80)...: L("一般", "Fair")
+        case (-90)...: L("较弱", "Weak")
+        default: L("很弱", "Very Weak")
         }
     }
 
@@ -85,13 +85,13 @@ struct WiFiNetwork: Identifiable, Hashable, Sendable {
     var id: String { "\(bssid ?? ssid)-\(channelNumber ?? 0)" }
 
     var channelLabel: String {
-        guard let channelNumber else { return "未知信道" }
-        if let band { return "信道 \(channelNumber) · \(band)" }
-        return "信道 \(channelNumber)"
+        guard let channelNumber else { return L("未知信道", "Unknown channel") }
+        if let band { return L("信道 \(channelNumber) · \(band)", "Channel \(channelNumber) · \(band)") }
+        return L("信道 \(channelNumber)", "Channel \(channelNumber)")
     }
 
     var bandGroup: String {
-        band ?? "未知频段"
+        band ?? L("未知频段", "Unknown band")
     }
 }
 
@@ -118,7 +118,7 @@ struct BLEDevice: Identifiable, Hashable, Sendable {
 
     var displayName: String {
         if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return name }
-        return "未命名设备"
+        return L("未命名设备", "Unnamed Device")
     }
 
     var isUnnamed: Bool {
@@ -132,8 +132,10 @@ struct BLEDevice: Identifiable, Hashable, Sendable {
 
     var companyLabel: String {
         if let manufacturerName { return manufacturerName }
-        if let manufacturerID { return String(format: "厂商 ID 0x%04X", manufacturerID) }
-        return "未广播厂商信息"
+        if let manufacturerID {
+            return L(String(format: "厂商 ID 0x%04X", manufacturerID), String(format: "Company ID 0x%04X", manufacturerID))
+        }
+        return L("未广播厂商信息", "No manufacturer data")
     }
 
     var serviceNames: [String] {
@@ -166,25 +168,25 @@ enum BluetoothAvailability: Equatable, Sendable {
 
     var title: String {
         switch self {
-        case .idle: "尚未扫描"
-        case .unknown: "正在初始化蓝牙…"
-        case .poweredOn: "蓝牙已就绪"
-        case .poweredOff: "蓝牙已关闭"
-        case .unauthorized: "未授权访问蓝牙"
-        case .unsupported: "此设备不支持低功耗蓝牙"
-        case .resetting: "蓝牙正在重置…"
+        case .idle: L("尚未扫描", "Not Scanned")
+        case .unknown: L("正在初始化蓝牙…", "Initializing Bluetooth…")
+        case .poweredOn: L("蓝牙已就绪", "Bluetooth Ready")
+        case .poweredOff: L("蓝牙已关闭", "Bluetooth Off")
+        case .unauthorized: L("未授权访问蓝牙", "Bluetooth Not Authorized")
+        case .unsupported: L("此设备不支持低功耗蓝牙", "Bluetooth LE Unsupported")
+        case .resetting: L("蓝牙正在重置…", "Bluetooth Resetting…")
         }
     }
 
     var detail: String {
         switch self {
-        case .idle: "打开蓝牙扫描页面后开始监听附近的低功耗蓝牙广播。"
-        case .unknown: "正在等待系统蓝牙服务响应。"
-        case .poweredOn: "持续监听附近的低功耗蓝牙（BLE）广播。"
-        case .poweredOff: "请在“系统设置 › 蓝牙”中打开蓝牙，然后重新扫描。"
-        case .unauthorized: "请在“系统设置 › 隐私与安全性 › 蓝牙”中允许 Retilium 使用蓝牙。"
-        case .unsupported: "当前 Mac 没有可用的低功耗蓝牙控制器。"
-        case .resetting: "蓝牙控制器正在重置，稍后会自动恢复。"
+        case .idle: L("打开蓝牙扫描页面后开始监听附近的低功耗蓝牙广播。", "Open the Bluetooth page to start listening for nearby Bluetooth Low Energy advertisements.")
+        case .unknown: L("正在等待系统蓝牙服务响应。", "Waiting for the system Bluetooth service.")
+        case .poweredOn: L("持续监听附近的低功耗蓝牙（BLE）广播。", "Continuously listening for nearby Bluetooth Low Energy (BLE) advertisements.")
+        case .poweredOff: L("请在“系统设置 › 蓝牙”中打开蓝牙，然后重新扫描。", "Turn on Bluetooth in System Settings › Bluetooth, then scan again.")
+        case .unauthorized: L("请在“系统设置 › 隐私与安全性 › 蓝牙”中允许 Retilium 使用蓝牙。", "Allow Retilium to use Bluetooth in System Settings › Privacy & Security › Bluetooth.")
+        case .unsupported: L("当前 Mac 没有可用的低功耗蓝牙控制器。", "This Mac has no available Bluetooth Low Energy controller.")
+        case .resetting: L("蓝牙控制器正在重置，稍后会自动恢复。", "The Bluetooth controller is resetting and will recover shortly.")
         }
     }
 
@@ -230,6 +232,23 @@ enum BluetoothCatalog {
         "FDF4": "Apple 附近", "FDF5": "Apple 附近", "FDF6": "Apple 附近"
     ]
 
+    private static let servicesEnglish: [String: String] = [
+        "1800": "Generic Access", "1801": "Generic Attribute", "1802": "Immediate Alert", "1803": "Link Loss",
+        "1804": "Tx Power", "1805": "Current Time", "1807": "Daylight Saving Time", "1808": "Glucose",
+        "1809": "Health Thermometer", "180A": "Device Information", "180D": "Heart Rate", "180E": "Phone Alert Status",
+        "180F": "Battery", "1810": "Blood Pressure", "1811": "Alert Notification", "1812": "Human Interface Device (HID)",
+        "1813": "Scan Parameters", "1814": "Running Speed and Cadence", "1815": "Automation IO", "1816": "Cycling Speed and Cadence",
+        "1818": "Cycling Power", "1819": "Location and Navigation", "181A": "Environmental Sensing", "181B": "Body Composition",
+        "181C": "User Data", "181D": "Weight Scale", "181E": "Bond Management", "181F": "Continuous Glucose Monitoring",
+        "1820": "Internet Protocol Support", "1821": "Indoor Positioning", "1822": "Pulse Oximeter", "1823": "HTTP Proxy",
+        "1824": "Transport Discovery", "1825": "Object Transfer", "1826": "Fitness Machine", "1827": "Mesh Proxy",
+        "183E": "Physical Activity Monitor", "1840": "Audio Input Control", "1843": "Audio Stream Control", "1844": "Volume Control",
+        "1848": "Media Control", "184C": "Generic Media Control", "FE9F": "Google Fast Pair",
+        "FEAA": "Eddystone", "FEED": "Tile", "FD6F": "Exposure Notification",
+        "FDF0": "Apple Nearby", "FDF1": "Apple Nearby", "FDF2": "Apple Nearby", "FDF3": "Apple Nearby",
+        "FDF4": "Apple Nearby", "FDF5": "Apple Nearby", "FDF6": "Apple Nearby"
+    ]
+
     static func companyName(id: Int) -> String? {
         companies[id]
     }
@@ -244,8 +263,10 @@ enum BluetoothCatalog {
         } else {
             short = upper
         }
-        if let name = services[short] { return "\(name) (0x\(short))" }
-        if short.count > 8 { return "自定义 \(short.prefix(8))" }
-        return "服务 0x\(short)"
+        if let name = services[short] {
+            return "\(L(name, servicesEnglish[short] ?? name)) (0x\(short))"
+        }
+        if short.count > 8 { return L("自定义 \(short.prefix(8))", "Custom \(short.prefix(8))") }
+        return L("服务 0x\(short)", "Service 0x\(short)")
     }
 }

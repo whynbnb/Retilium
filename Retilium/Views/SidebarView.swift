@@ -19,18 +19,18 @@ struct SidebarView: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
 
-            Section("总览") {
+            Section(L("总览", "Overview")) {
                 navItem(.dashboard)
             }
-            Section("网络工具") {
+            Section(L("网络工具", "Network Tools")) {
                 navItem(.lan)
                 navItem(.ports)
             }
-            Section("无线信号") {
+            Section(L("无线信号", "Wireless")) {
                 navItem(.wifi)
                 navItem(.bluetooth)
             }
-            Section("本机") {
+            Section(L("本机", "This Mac")) {
                 navItem(.system)
             }
         }
@@ -55,7 +55,7 @@ struct SidebarView: View {
                 Text("Retilium")
                     .font(.display(19, .bold))
                     .tracking(-0.3)
-                Text("网络信息与安全扫描")
+                Text(L("网络信息与安全扫描", "Network Toolkit"))
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(.secondary)
             }
@@ -109,7 +109,7 @@ struct SidebarView: View {
         return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 7) {
                 StatusDot(color: online ? Theme.green : Color.secondary.opacity(0.6), pulsing: online)
-                Text(online ? "网络已连接" : (system.snapshot == nil ? "正在读取网络…" : "未检测到网络"))
+                Text(online ? L("网络已连接", "Network Connected") : (system.snapshot == nil ? L("正在读取网络…", "Reading network…") : L("未检测到网络", "No Network Detected")))
                     .font(.system(size: 12.5, weight: .semibold))
                 Spacer(minLength: 4)
             }
@@ -128,14 +128,14 @@ struct SidebarView: View {
             } else if system.snapshot == nil {
                 ProgressPill(progress: 0.45, tint: Theme.accent, height: 4)
             } else {
-                Text("没有可用的 IPv4 地址").font(.system(size: 11.5)).foregroundStyle(.secondary)
+                Text(L("没有可用的 IPv4 地址", "No IPv4 address available")).font(.system(size: 11.5)).foregroundStyle(.secondary)
             }
             if let wifiCurrent = wifi.current, wifiCurrent.isPowerOn, wifiCurrent.isAssociated {
                 HStack(spacing: 6) {
                     Image(systemName: "wifi")
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(Theme.blue)
-                    Text(wifiCurrent.ssid ?? "Wi-Fi 已连接")
+                    Text(wifiCurrent.ssid ?? L("Wi-Fi 已连接", "Wi-Fi Connected"))
                         .font(.system(size: 11.5, weight: .medium))
                         .lineLimit(1)
                     Spacer(minLength: 4)
@@ -147,17 +147,20 @@ struct SidebarView: View {
                 }
             }
             Divider().opacity(0.5)
-            HStack {
+            HStack(spacing: 6) {
                 Text("Retilium \(version)")
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("Apple Silicon")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2.5)
-                    .background(Capsule().fill(Color.primary.opacity(0.06)))
+                SettingsLink {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(L("设置…（⌘,）", "Settings… (⌘,)"))
             }
         }
         .padding(12)

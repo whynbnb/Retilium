@@ -17,19 +17,19 @@ struct BluetoothView: View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 18) {
                 PageHeader(
-                    title: "蓝牙扫描",
-                    subtitle: "实时监听附近低功耗蓝牙（BLE）设备的广播数据包、厂商信息与信号强度（RSSI）。",
+                    title: L("蓝牙扫描", "Bluetooth Scan"),
+                    subtitle: L("实时监听附近低功耗蓝牙（BLE）设备的广播数据包、厂商信息与信号强度（RSSI）。", "Listen for nearby Bluetooth Low Energy (BLE) advertisements, manufacturer data and signal strength (RSSI)."),
                     symbol: AppSection.bluetooth.symbol
                 ) {
                     HStack(spacing: 9) {
                         Button {
                             bluetooth.restart()
                         } label: {
-                            Label("重新开始", systemImage: "arrow.clockwise")
+                            Label(L("重新开始", "Restart"), systemImage: "arrow.clockwise")
                         }
                         .buttonStyle(SecondaryButtonStyle())
                         .disabled(!bluetooth.availability.canScan)
-                        .help("清空当前列表并重新开始监听")
+                        .help(L("清空当前列表并重新开始监听", "Clear the list and restart scanning"))
 
                         Button {
                             if bluetooth.isScanning || bluetooth.wantsScanning {
@@ -38,7 +38,7 @@ struct BluetoothView: View {
                                 bluetooth.startScanning()
                             }
                         } label: {
-                            Label(bluetooth.isScanning ? "停止扫描" : "开始扫描", systemImage: bluetooth.isScanning ? "stop.fill" : "play.fill")
+                            Label(bluetooth.isScanning ? L("停止扫描", "Stop Scanning") : L("开始扫描", "Start Scanning"), systemImage: bluetooth.isScanning ? "stop.fill" : "play.fill")
                         }
                         .buttonStyle(PrimaryButtonStyle(tint: bluetooth.isScanning ? Theme.rose : Theme.violet))
                     }
@@ -80,13 +80,13 @@ struct BluetoothView: View {
             VStack(alignment: .leading, spacing: 9) {
                     HStack(spacing: 7) {
                         LiveWaveIndicator(tint: Theme.accentBright)
-                        Text(bluetooth.isScanning ? "实时监听中" : "已暂停监听")
+                        Text(bluetooth.isScanning ? L("实时监听中", "Listening Live") : L("已暂停监听", "Listening Paused"))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Theme.accentBright)
                         Spacer(minLength: 8)
                         if let started = bluetooth.scanStartedAt, bluetooth.isScanning {
                             TimelineView(.periodic(from: .now, by: 1)) { context in
-                                Text("已监听 \(formatElapsed(context.date.timeIntervalSince(started)))")
+                                Text(L("已监听 \(formatElapsed(context.date.timeIntervalSince(started)))", "Listening \(formatElapsed(context.date.timeIntervalSince(started)))"))
                                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(Color.white.opacity(0.55))
                             }
@@ -98,7 +98,7 @@ struct BluetoothView: View {
                             .font(.display(36, .bold))
                             .monospacedDigit()
                             .foregroundStyle(.white)
-                        Text("台 BLE 设备")
+                        Text(L("台 BLE 设备", "BLE devices"))
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(Color.white.opacity(0.68))
                     }
@@ -106,23 +106,23 @@ struct BluetoothView: View {
                     if let strongest {
                         HStack(spacing: 7) {
                             SignalBarsView(rssi: strongest.rssi, bluetooth: true, tint: Theme.accentBright)
-                            Text("最强信号：\(strongest.displayName) · \(strongest.rssi) dBm")
+                            Text(L("最强信号：\(strongest.displayName) · \(strongest.rssi) dBm", "Strongest: \(strongest.displayName) · \(strongest.rssi) dBm"))
                                 .font(.system(size: 12.5, weight: .semibold))
                                 .foregroundStyle(Color.white.opacity(0.88))
                                 .lineLimit(1)
                         }
                     } else {
-                        Text("正在等待附近设备发出广播…")
+                        Text(L("正在等待附近设备发出广播…", "Waiting for nearby devices to advertise…"))
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(Color.white.opacity(0.68))
                     }
 
                     HStack(spacing: 7) {
-                        TagView(text: "有名称 \(namedCount)", color: .white, icon: "tag.fill")
-                        TagView(text: "可连接 \(connectableCount)", color: .white, icon: "link")
-                        TagView(text: "含厂商数据 \(manufacturerCount)", color: .white, icon: "building.2.fill")
+                        TagView(text: L("有名称 \(namedCount)", "Named \(namedCount)"), color: .white, icon: "tag.fill")
+                        TagView(text: L("可连接 \(connectableCount)", "Connectable \(connectableCount)"), color: .white, icon: "link")
+                        TagView(text: L("含厂商数据 \(manufacturerCount)", "With Vendor Data \(manufacturerCount)"), color: .white, icon: "building.2.fill")
                         if bluetooth.totalAdvertisements > 0 {
-                            Text("累计 \(bluetooth.totalAdvertisements) 次广播")
+                            Text(L("累计 \(bluetooth.totalAdvertisements) 次广播", "\(bluetooth.totalAdvertisements) advertisements"))
                                 .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(Color.white.opacity(0.48))
                                 .lineLimit(1)
@@ -161,18 +161,18 @@ struct BluetoothView: View {
                             Button {
                                 openBluetoothSettings()
                             } label: {
-                                Label("打开蓝牙设置", systemImage: "gearshape")
+                                Label(L("打开蓝牙设置", "Open Bluetooth Settings"), systemImage: "gearshape")
                             }
                             .buttonStyle(HeroButtonStyle())
                         case .unauthorized:
                             Button {
                                 openBluetoothPrivacySettings()
                             } label: {
-                                Label("打开蓝牙隐私设置", systemImage: "lock.shield")
+                                Label(L("打开蓝牙隐私设置", "Open Bluetooth Privacy Settings"), systemImage: "lock.shield")
                             }
                             .buttonStyle(HeroButtonStyle())
                         case .unknown, .resetting:
-                            Text("系统蓝牙服务就绪后会自动开始扫描")
+                            Text(L("系统蓝牙服务就绪后会自动开始扫描", "Scanning starts automatically once the Bluetooth service is ready"))
                                 .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(Color.white.opacity(0.55))
                         default:
@@ -193,7 +193,7 @@ struct BluetoothView: View {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {
-                        Text("附近设备").font(.display(18, .bold))
+                        Text(L("附近设备", "Nearby Devices")).font(.display(18, .bold))
                         Text("\(filteredDevices.count)")
                             .font(.system(size: 11, weight: .bold, design: .rounded))
                             .foregroundStyle(Theme.violet)
@@ -201,16 +201,16 @@ struct BluetoothView: View {
                             .padding(.vertical, 2)
                             .background(Capsule().fill(Theme.violet.opacity(0.13)))
                     }
-                    Text("按信号强度从强到弱排序 · 广播密集时列表约每 0.5 秒刷新一次")
+                    Text(L("按信号强度从强到弱排序 · 广播密集时列表约每 0.5 秒刷新一次", "Sorted by signal strength · updates roughly every 0.5 s in busy radio environments"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
-                Toggle("隐藏未命名", isOn: $hideUnnamed)
+                Toggle(L("隐藏未命名", "Hide Unnamed"), isOn: $hideUnnamed)
                     .toggleStyle(.checkbox)
                     .font(.system(size: 12, weight: .medium))
                     .fixedSize()
-                Toggle("仅可连接", isOn: $onlyConnectable)
+                Toggle(L("仅可连接", "Connectable Only"), isOn: $onlyConnectable)
                     .toggleStyle(.checkbox)
                     .font(.system(size: 12, weight: .medium))
                     .fixedSize()
@@ -221,18 +221,18 @@ struct BluetoothView: View {
                 }
                 .buttonStyle(PlainIconButtonStyle(tint: .secondary, size: 28))
                 .disabled(bluetooth.devices.isEmpty)
-                .help("清空设备列表")
+                .help(L("清空设备列表", "Clear device list"))
             }
 
             if bluetooth.devices.isEmpty {
                 GlassCard {
                     EmptyStateView(
                         symbol: "dot.radiowaves.left.and.right",
-                        title: bluetooth.availability == .poweredOn ? "正在监听 BLE 广播…" : "尚未发现设备",
+                        title: bluetooth.availability == .poweredOn ? L("正在监听 BLE 广播…", "Listening for BLE Advertisements…") : L("尚未发现设备", "No Devices Found Yet"),
                         message: bluetooth.availability == .poweredOn
-                            ? "让附近的蓝牙设备保持在广播状态即可自动出现。部分设备（如旧款经典蓝牙耳机）只使用经典蓝牙，不会出现在 BLE 列表中；BLE 设备的广播间隔也可能长达数秒。"
-                            : "蓝牙就绪并开始扫描后，附近的低功耗蓝牙设备会实时出现在这里。",
-                        actionTitle: bluetooth.availability.canScan && !bluetooth.wantsScanning ? "开始扫描" : nil,
+                            ? L("让附近的蓝牙设备保持在广播状态即可自动出现。部分设备（如旧款经典蓝牙耳机）只使用经典蓝牙，不会出现在 BLE 列表中；BLE 设备的广播间隔也可能长达数秒。", "Keep nearby BLE devices advertising and they will appear automatically. Some devices (such as older classic Bluetooth headphones) only use Classic Bluetooth and will not show up here; BLE advertising intervals can also be several seconds long.")
+                            : L("蓝牙就绪并开始扫描后，附近的低功耗蓝牙设备会实时出现在这里。", "Once Bluetooth is ready and scanning starts, nearby BLE devices will appear here in real time."),
+                        actionTitle: bluetooth.availability.canScan && !bluetooth.wantsScanning ? L("开始扫描", "Start Scanning") : nil,
                         action: bluetooth.availability.canScan && !bluetooth.wantsScanning ? { bluetooth.startScanning() } : nil
                     )
                 }
@@ -240,9 +240,9 @@ struct BluetoothView: View {
                 GlassCard {
                     EmptyStateView(
                         symbol: "line.3.horizontal.decrease",
-                        title: "筛选后没有设备",
-                        message: "当前“隐藏未命名”或“仅可连接”条件过滤了所有设备。",
-                        actionTitle: "清除筛选",
+                        title: L("筛选后没有设备", "No Devices Match the Filters"),
+                        message: L("当前“隐藏未命名”或“仅可连接”条件过滤了所有设备。", "All devices are currently filtered out by “Hide Unnamed” or “Connectable Only”."),
+                        actionTitle: L("清除筛选", "Clear Filters"),
                         action: {
                             hideUnnamed = false
                             onlyConnectable = false
@@ -268,9 +268,9 @@ struct BluetoothView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.violet)
             VStack(alignment: .leading, spacing: 3) {
-                Text("关于蓝牙信号强度")
+                Text(L("关于蓝牙信号强度", "About Bluetooth Signal Strength"))
                     .font(.system(size: 12, weight: .semibold))
-                Text("RSSI（接收信号强度指示）以 dBm 为单位，数值越接近 0 表示信号越强。它受发射功率、墙体与人体遮挡、设备朝向影响显著，因此“估算距离”仅在广播包含 TX Power 时给出粗略参考。macOS 的公开框架只暴露低功耗蓝牙（BLE）广播，经典蓝牙设备的信号强度无法读取。")
+                Text(L("RSSI（接收信号强度指示）以 dBm 为单位，数值越接近 0 表示信号越强。它受发射功率、墙体与人体遮挡、设备朝向影响显著，因此“估算距离”仅在广播包含 TX Power 时给出粗略参考。macOS 的公开框架只暴露低功耗蓝牙（BLE）广播，经典蓝牙设备的信号强度无法读取。", "RSSI (Received Signal Strength Indicator) is measured in dBm; values closer to 0 mean a stronger signal. It is heavily affected by transmit power, walls, body blockage and device orientation, so the estimated distance is only a rough guide and only appears when the advertisement includes TX Power. macOS public frameworks expose Bluetooth Low Energy (BLE) advertisements only; classic Bluetooth signal strength cannot be read."))
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -332,7 +332,7 @@ private struct BLEDeviceCard: View {
                                     .foregroundStyle(Theme.accent)
                                     .frame(width: 19, height: 19)
                                     .background(Circle().fill(Theme.accent.opacity(0.13)))
-                                    .help("可连接（Connectable）")
+                                    .help(L("可连接（Connectable）", "Connectable"))
                             }
                         }
                         Text("\(device.companyLabel) · \(device.shortIdentifier)")
@@ -372,7 +372,7 @@ private struct BLEDeviceCard: View {
 
                 HStack(spacing: 5) {
                     if device.serviceNames.isEmpty {
-                        Text("无广播服务 UUID")
+                        Text(L("无广播服务 UUID", "No Service UUIDs Advertised"))
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -385,7 +385,7 @@ private struct BLEDeviceCard: View {
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2.5)
                                 .background(Capsule().fill(Theme.violet.opacity(0.11)))
-                                .help(device.serviceUUIDs.indices.contains(index) ? "服务 UUID：\(device.serviceUUIDs[index])" : name)
+                                .help(device.serviceUUIDs.indices.contains(index) ? L("服务 UUID：\(device.serviceUUIDs[index])", "Service UUID: \(device.serviceUUIDs[index])") : name)
                         }
                         if device.serviceNames.count > 2 {
                             Text("+\(device.serviceNames.count - 2)")
@@ -394,14 +394,14 @@ private struct BLEDeviceCard: View {
                         }
                     }
                     if let distance = device.estimatedDistanceMeters {
-                        Text(distance > 20 ? "> 20 m" : String(format: "约 %.1f m", distance))
+                        Text(distance > 20 ? "> 20 m" : L(String(format: "约 %.1f m", distance), String(format: "~%.1f m", distance)))
                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2.5)
                             .background(Capsule().fill(Color.primary.opacity(0.055)))
-                            .help("根据广播中的 TX Power 与当前 RSSI 进行对数路径损耗估算，实际距离受遮挡影响很大")
+                            .help(L("根据广播中的 TX Power 与当前 RSSI 进行对数路径损耗估算，实际距离受遮挡影响很大", "Log-distance path loss estimate based on advertised TX Power and current RSSI; actual distance varies greatly with obstacles"))
                     }
                     Spacer(minLength: 4)
                     Text(TimestampFormatter.relative(device.lastSeen, now: Date()))
@@ -416,6 +416,6 @@ private struct BLEDeviceCard: View {
         }
         .onHover { hovering = $0 }
         .hoverScale(hovering, amount: 1.008)
-        .help(device.manufacturerDataHex.isEmpty ? "未广播厂商自定义数据" : "厂商数据：\(device.manufacturerDataHex)")
+        .help(device.manufacturerDataHex.isEmpty ? L("未广播厂商自定义数据", "No manufacturer-specific data advertised") : L("厂商数据：\(device.manufacturerDataHex)", "Manufacturer data: \(device.manufacturerDataHex)"))
     }
 }

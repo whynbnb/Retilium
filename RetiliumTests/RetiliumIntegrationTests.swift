@@ -73,6 +73,11 @@ private func closedLoopbackPort() -> Int {
 // MARK: - Live service tests
 
 final class RetiliumIntegrationTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        L10n.apply(.chinese)
+    }
+
     func testLivePortScannerFindsListenerAndSkipsClosedPort() async throws {
         let listener = try TestListener()
         defer { listener.close() }
@@ -190,6 +195,16 @@ final class RetiliumIntegrationTests: XCTestCase {
 // MARK: - Pure merge logic tests
 
 final class LANMergeTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        L10n.apply(.chinese)
+    }
+
+    override func tearDown() {
+        L10n.apply(.chinese)
+        super.tearDown()
+    }
+
     private func makeInterface(gateway: String?) -> LANInterface {
         let network = IPv4Network(address: IPv4.parse("192.168.50.10")!, netmask: IPv4.mask(forPrefix: 24), prefixLength: 24)
         return LANInterface(name: "en0", displayName: "以太网", network: network, macAddress: "AA:BB:CC:DD:EE:FF", index: 7, isPrimary: true, gateway: gateway)

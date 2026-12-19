@@ -37,6 +37,47 @@ enum PortCatalog {
         (50000, "SAP / 备用")
     ]
 
+    /// English labels for the catalog entries that carry Chinese descriptions.
+    private static let serviceTranslations: [String: String] = [
+        "AFP 文件共享": "AFP File Sharing",
+        "RDP 远程桌面": "RDP Remote Desktop",
+        "VNC 屏幕共享": "VNC Screen Sharing",
+        "IPP 打印": "IPP Printing",
+        "JetDirect 打印": "JetDirect Printing",
+        "LPD 打印": "LPD Printing",
+        "HTTP 备用": "HTTP Alt",
+        "HTTP 代理 / 备用": "HTTP Proxy / Alt",
+        "HTTPS 备用": "HTTPS Alt",
+        "Apple 同步": "Apple Sync",
+        "WSD 发现": "WSD Discovery",
+        "RTSP 视频流": "RTSP Video",
+        "Plex 媒体服务器": "Plex Media Server",
+        "Synology / HTTPS 备用": "Synology / HTTPS Alt",
+        "NUT UPS 监控": "NUT UPS Monitor",
+        "SMTP 提交": "SMTP Submission",
+        "SOCKS 代理": "SOCKS Proxy",
+        "Squid 代理": "Squid Proxy",
+        "ADB 调试": "ADB Debug",
+        "RTSP 备用": "RTSP Alt",
+        "RTMP 推流": "RTMP Streaming",
+        "Minecraft 基岩版": "Minecraft Bedrock",
+        "Windows 更新传递": "Windows Delivery Optimization",
+        "NetBIOS 名称": "NetBIOS Name",
+        "NetBIOS 数据报": "NetBIOS Datagram",
+        "DHCP 服务端": "DHCP Server",
+        "DHCP 客户端": "DHCP Client",
+        "NTP 时间同步": "NTP Time Sync",
+        "Apple 远程管理": "Apple Remote Desktop",
+        "VNC 显示 :1": "VNC Display :1",
+        "VNC 显示 :2": "VNC Display :2",
+        "SAP / 备用": "SAP / Alt"
+    ]
+
+    private static func localizedService(_ name: String) -> String {
+        guard !name.isEmpty else { return "" }
+        return L(name, serviceTranslations[name] ?? name)
+    }
+
     private static let serviceMap: [Int: String] = {
         var map: [Int: String] = [:]
         for entry in entries where map[entry.port] == nil {
@@ -62,24 +103,34 @@ enum PortCatalog {
 
     static func serviceName(for port: Int, transport: LocalPortTransport = .tcp) -> String {
         // Some catalog entries are UDP-first services; still return a sensible label for TCP probes.
-        serviceMap[port] ?? ""
+        localizedService(serviceMap[port] ?? "")
     }
 
     static func bonjourTypeLabel(_ type: String) -> String {
         let key = type.lowercased()
         let mapping: [String: String] = [
-            "_http._tcp": "HTTP 网页", "_https._tcp": "HTTPS 网页", "_ssh._tcp": "SSH 远程登录",
-            "_sftp-ssh._tcp": "SFTP 文件传输", "_smb._tcp": "SMB 文件共享", "_afpovertcp._tcp": "AFP 文件共享",
-            "_airplay._tcp": "AirPlay 投屏", "_raop._tcp": "AirPlay 音频", "_googlecast._tcp": "Google Cast",
-            "_ipp._tcp": "IPP 打印", "_ipps._tcp": "IPPS 打印", "_printer._tcp": "LPD 打印",
-            "_pdl-datastream._tcp": "打印数据流", "_homekit._tcp": "HomeKit 配件", "_hap._tcp": "HomeKit 配件",
-            "_companion-link._tcp": "Apple 连续互通", "_device-info._tcp": "设备信息", "_workstation._tcp": "工作站",
-            "_rfb._tcp": "屏幕共享 (VNC)", "_nfs._tcp": "NFS 文件共享", "_daap._tcp": "音乐共享",
-            "_dacp._tcp": "遥控器服务", "_spotify-connect._tcp": "Spotify Connect", "_sonos._tcp": "Sonos",
-            "_miot-central._tcp": "小米 IoT 中枢", "_trim_media._tcp": "媒体服务", "_matter._tcp": "Matter 智能家居",
-            "_amzn-wplay._tcp": "Amazon 投屏", "_sleep-proxy._udp": "睡眠代理", "_rdlink._tcp": "远程桌面连接",
-            "_apple-mobdev2._tcp": "Apple 移动设备", "_adisk._tcp": "Time Machine 磁盘",
-            "_meshcop._udp": "Thread 边界路由器", "_esphomelib._tcp": "ESPHome", "_nut._tcp": "UPS 监控"
+            "_http._tcp": L("HTTP 网页", "HTTP Web"), "_https._tcp": L("HTTPS 网页", "HTTPS Web"),
+            "_ssh._tcp": L("SSH 远程登录", "SSH Remote Login"),
+            "_sftp-ssh._tcp": L("SFTP 文件传输", "SFTP File Transfer"), "_smb._tcp": L("SMB 文件共享", "SMB File Sharing"),
+            "_afpovertcp._tcp": L("AFP 文件共享", "AFP File Sharing"),
+            "_airplay._tcp": L("AirPlay 投屏", "AirPlay Screen"), "_raop._tcp": L("AirPlay 音频", "AirPlay Audio"),
+            "_googlecast._tcp": "Google Cast",
+            "_ipp._tcp": L("IPP 打印", "IPP Printing"), "_ipps._tcp": L("IPPS 打印", "IPPS Printing"),
+            "_printer._tcp": L("LPD 打印", "LPD Printing"),
+            "_pdl-datastream._tcp": L("打印数据流", "Print Data Stream"), "_homekit._tcp": L("HomeKit 配件", "HomeKit Accessory"),
+            "_hap._tcp": L("HomeKit 配件", "HomeKit Accessory"),
+            "_companion-link._tcp": L("Apple 连续互通", "Apple Continuity"), "_device-info._tcp": L("设备信息", "Device Info"),
+            "_workstation._tcp": L("工作站", "Workstation"),
+            "_rfb._tcp": L("屏幕共享 (VNC)", "Screen Sharing (VNC)"), "_nfs._tcp": L("NFS 文件共享", "NFS File Sharing"),
+            "_daap._tcp": L("音乐共享", "Music Sharing"),
+            "_dacp._tcp": L("遥控器服务", "Remote Control"), "_spotify-connect._tcp": "Spotify Connect", "_sonos._tcp": "Sonos",
+            "_miot-central._tcp": L("小米 IoT 中枢", "Xiaomi IoT Hub"), "_trim_media._tcp": L("媒体服务", "Media Service"),
+            "_matter._tcp": L("Matter 智能家居", "Matter Smart Home"),
+            "_amzn-wplay._tcp": L("Amazon 投屏", "Amazon Cast"), "_sleep-proxy._udp": L("睡眠代理", "Sleep Proxy"),
+            "_rdlink._tcp": L("远程桌面连接", "Remote Desktop"),
+            "_apple-mobdev2._tcp": L("Apple 移动设备", "Apple Mobile Device"), "_adisk._tcp": L("Time Machine 磁盘", "Time Machine Disk"),
+            "_meshcop._udp": L("Thread 边界路由器", "Thread Border Router"), "_esphomelib._tcp": "ESPHome",
+            "_nut._tcp": L("UPS 监控", "UPS Monitor")
         ]
         if let label = mapping[key] { return label }
         var cleaned = key
@@ -151,21 +202,21 @@ enum PortScanPreset: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .common: "常用"
+        case .common: L("常用", "Common")
         case .wellKnown: "1–1024"
         case .extended: "1–10000"
-        case .full: "全部端口"
-        case .custom: "自定义"
+        case .full: L("全部端口", "All Ports")
+        case .custom: L("自定义", "Custom")
         }
     }
 
     var subtitle: String {
         switch self {
-        case .common: "\(PortCatalog.topPorts(64).count) 个高频服务端口"
-        case .wellKnown: "系统与常见服务端口"
-        case .extended: "覆盖绝大多数应用服务"
-        case .full: "完整扫描 65,535 个 TCP 端口"
-        case .custom: "端口或范围，例如 80,443,8000-8100"
+        case .common: L("\(PortCatalog.topPorts(64).count) 个高频服务端口", "\(PortCatalog.topPorts(64).count) common service ports")
+        case .wellKnown: L("系统与常见服务端口", "Well-known system and service ports")
+        case .extended: L("覆盖绝大多数应用服务", "Covers most application services")
+        case .full: L("完整扫描 65,535 个 TCP 端口", "Full scan of all 65,535 TCP ports")
+        case .custom: L("端口或范围，例如 80,443,8000-8100", "Ports or ranges, e.g. 80,443,8000-8100")
         }
     }
 
@@ -199,10 +250,10 @@ enum PortListParser {
 
         var errorDescription: String? {
             switch self {
-            case .empty: "请输入端口号或端口范围"
-            case .invalidToken(let token): "无法识别的端口：\(token)"
-            case .outOfRange(let token): "端口必须在 1–65535 之间：\(token)"
-            case .emptyRange(let token): "端口范围无效：\(token)"
+            case .empty: L("请输入端口号或端口范围", "Enter a port number or range")
+            case .invalidToken(let token): L("无法识别的端口：\(token)", "Unrecognized port: \(token)")
+            case .outOfRange(let token): L("端口必须在 1–65535 之间：\(token)", "Port must be between 1 and 65535: \(token)")
+            case .emptyRange(let token): L("端口范围无效：\(token)", "Invalid port range: \(token)")
             }
         }
     }

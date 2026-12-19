@@ -2,17 +2,17 @@ import SwiftUI
 
 struct WiFiView: View {
     @Environment(WiFiViewModel.self) private var model
-    @State private var bandFilter = "全部"
+    @State private var bandFilter = ""
 
     var body: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 18) {
-                PageHeader(title: "Wi-Fi 信号", subtitle: "实时监测当前无线连接信号，并扫描附近网络的信道、频段与安全类型。", symbol: AppSection.wifi.symbol) {
+                PageHeader(title: L("Wi-Fi 信号", "Wi-Fi Signals"), subtitle: L("实时监测当前无线连接信号，并扫描附近网络的信道、频段与安全类型。", "Monitor the current connection in real time and scan nearby networks for channel, band and security details."), symbol: AppSection.wifi.symbol) {
                     HStack(spacing: 9) {
                         Button {
                             Task { await model.refreshCurrent() }
                         } label: {
-                            Label("刷新", systemImage: "arrow.clockwise")
+                            Label(L("刷新", "Refresh"), systemImage: "arrow.clockwise")
                         }
                         .buttonStyle(SecondaryButtonStyle())
 
@@ -22,15 +22,15 @@ struct WiFiView: View {
                             if model.isScanningNearby {
                                 HStack(spacing: 6) {
                                     ProgressView().controlSize(.small)
-                                    Text("正在扫描…")
+                                    Text(L("正在扫描…", "Scanning…"))
                                 }
                             } else {
-                                Label("扫描附近网络", systemImage: "wifi")
+                                Label(L("扫描附近网络", "Scan Nearby"), systemImage: "wifi")
                             }
                         }
                         .buttonStyle(PrimaryButtonStyle(tint: Theme.blue))
                         .disabled(model.isScanningNearby || model.current?.isPowerOn == false)
-                        .help("调用 CoreWLAN 扫描周围的 Wi-Fi 网络（通常需要 2–5 秒）")
+                        .help(L("调用 CoreWLAN 扫描周围的 Wi-Fi 网络（通常需要 2–5 秒）", "Scan nearby Wi-Fi networks with CoreWLAN (usually takes 2–5 seconds)"))
                     }
                 }
 
@@ -69,18 +69,18 @@ struct WiFiView: View {
         } else if model.locationStatus == .notDetermined {
             bannerCard(
                 symbol: "location.fill", tint: Theme.amber,
-                title: "需要位置权限来读取 Wi-Fi 名称",
-                message: "macOS 要求应用获得“位置”授权后，才允许读取当前网络名称（SSID / BSSID）并扫描附近网络。信号强度、信道与速率不受影响。",
-                buttonTitle: "允许访问位置"
+                title: L("需要位置权限来读取 Wi-Fi 名称", "Location Access Is Required to Read Wi-Fi Names"),
+                message: L("macOS 要求应用获得“位置”授权后，才允许读取当前网络名称（SSID / BSSID）并扫描附近网络。信号强度、信道与速率不受影响。", "macOS requires Location authorization before an app can read the current network name (SSID / BSSID) or scan nearby networks. Signal strength, channel and link rate are unaffected."),
+                buttonTitle: L("允许访问位置", "Allow Location Access")
             ) {
                 model.requestLocationPermission()
             }
         } else if model.isLocationDenied {
             bannerCard(
                 symbol: "location.slash.fill", tint: Theme.rose,
-                title: "位置权限已关闭，Wi-Fi 名称与附近网络被系统隐藏",
-                message: "Retilium 仍可显示当前连接的 RSSI、噪声、信道与协商速率。如需查看网络名称，请在“系统设置 › 隐私与安全性 › 定位服务”中允许 Retilium。",
-                buttonTitle: "打开系统设置"
+                title: L("位置权限已关闭，Wi-Fi 名称与附近网络被系统隐藏", "Location Access Is Off; Wi-Fi Names and Nearby Networks Are Hidden"),
+                message: L("Retilium 仍可显示当前连接的 RSSI、噪声、信道与协商速率。如需查看网络名称，请在“系统设置 › 隐私与安全性 › 定位服务”中允许 Retilium。", "Retilium can still show RSSI, noise, channel and link rate. To see network names, allow Retilium in System Settings › Privacy & Security › Location Services."),
+                buttonTitle: L("打开系统设置", "Open System Settings")
             ) {
                 openLocationPrivacySettings()
             }
@@ -126,7 +126,7 @@ struct WiFiView: View {
             HeroCard(padding: 24) {
                 HStack(spacing: 12) {
                     ProgressView().controlSize(.small).tint(.white)
-                    Text("正在读取 Wi-Fi 状态…")
+                    Text(L("正在读取 Wi-Fi 状态…", "Reading Wi-Fi status…"))
                         .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(Color.white.opacity(0.8))
                     Spacer()
@@ -146,15 +146,15 @@ struct WiFiView: View {
                         .foregroundStyle(Color.white.opacity(0.75))
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Wi-Fi 已关闭").font(.display(23, .bold)).foregroundStyle(.white)
-                    Text("无线网卡 \(current.interfaceName) 当前处于关闭状态。打开 Wi-Fi 后即可查看实时信号、信道与附近网络。")
+                    Text(L("Wi-Fi 已关闭", "Wi-Fi Is Off")).font(.display(23, .bold)).foregroundStyle(.white)
+                    Text(L("无线网卡 \(current.interfaceName) 当前处于关闭状态。打开 Wi-Fi 后即可查看实时信号、信道与附近网络。", "Wireless interface \(current.interfaceName) is currently off. Turn on Wi-Fi to view live signal, channel and nearby networks."))
                         .font(.system(size: 12.5))
                         .foregroundStyle(Color.white.opacity(0.68))
                         .fixedSize(horizontal: false, vertical: true)
                     Button {
                         openWiFiSettings()
                     } label: {
-                        Label("打开 Wi-Fi 设置", systemImage: "gearshape")
+                        Label(L("打开 Wi-Fi 设置", "Open Wi-Fi Settings"), systemImage: "gearshape")
                     }
                     .buttonStyle(HeroButtonStyle())
                     .padding(.top, 2)
@@ -174,15 +174,15 @@ struct WiFiView: View {
                         .foregroundStyle(Color.white.opacity(0.75))
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Wi-Fi 未连接").font(.display(23, .bold)).foregroundStyle(.white)
-                    Text("无线网卡 \(current.interfaceName) 已开启，但当前没有关联到任何网络。点击右上角“扫描附近网络”查看周围信号。")
+                    Text(L("Wi-Fi 未连接", "Wi-Fi Not Connected")).font(.display(23, .bold)).foregroundStyle(.white)
+                    Text(L("无线网卡 \(current.interfaceName) 已开启，但当前没有关联到任何网络。点击右上角“扫描附近网络”查看周围信号。", "Wireless interface \(current.interfaceName) is on but not associated with any network. Click “Scan Nearby” to view surrounding signals."))
                         .font(.system(size: 12.5))
                         .foregroundStyle(Color.white.opacity(0.68))
                         .fixedSize(horizontal: false, vertical: true)
                     Button {
                         model.scanNearby()
                     } label: {
-                        Label("扫描附近网络", systemImage: "wifi")
+                        Label(L("扫描附近网络", "Scan Nearby"), systemImage: "wifi")
                     }
                     .buttonStyle(HeroButtonStyle())
                     .disabled(model.isScanningNearby)
@@ -201,13 +201,16 @@ struct WiFiView: View {
         return order.filter { present.contains($0) } + present.subtracting(order).sorted()
     }
 
+    private var allBandsLabel: String { L("全部", "All") }
+
     private var effectiveBandFilter: String {
-        bandFilter == "全部" || availableBands.contains(bandFilter) ? bandFilter : "全部"
+        if bandFilter.isEmpty || bandFilter == allBandsLabel { return allBandsLabel }
+        return availableBands.contains(bandFilter) ? bandFilter : allBandsLabel
     }
 
     private var filteredNearby: [WiFiNetwork] {
         let filter = effectiveBandFilter
-        guard filter != "全部" else { return model.nearby }
+        guard filter != allBandsLabel else { return model.nearby }
         return model.nearby.filter { $0.bandGroup == filter }
     }
 
@@ -216,7 +219,7 @@ struct WiFiView: View {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {
-                        Text("附近网络").font(.display(18, .bold))
+                        Text(L("附近网络", "Nearby Networks")).font(.display(18, .bold))
                         if !model.nearby.isEmpty {
                             Text("\(filteredNearby.count)")
                                 .font(.system(size: 11, weight: .bold, design: .rounded))
@@ -233,7 +236,7 @@ struct WiFiView: View {
                 Spacer()
                 if !availableBands.isEmpty && availableBands.count > 1 {
                     HStack(spacing: 2) {
-                        ForEach(["全部"] + availableBands, id: \.self) { band in
+                        ForEach([allBandsLabel] + availableBands, id: \.self) { band in
                             let active = effectiveBandFilter == band
                             Button {
                                 bandFilter = band
@@ -268,8 +271,8 @@ struct WiFiView: View {
                 GlassCard {
                     VStack(spacing: 13) {
                         RadarSweepView(tint: Theme.blue, period: 2.0).frame(width: 110, height: 110)
-                        Text("正在扫描附近的 Wi-Fi 网络…").font(.system(size: 14, weight: .semibold))
-                        Text("CoreWLAN 正在逐个信道监听信标帧，通常需要 2–5 秒。")
+                        Text(L("正在扫描附近的 Wi-Fi 网络…", "Scanning nearby Wi-Fi networks…")).font(.system(size: 14, weight: .semibold))
+                        Text(L("CoreWLAN 正在逐个信道监听信标帧，通常需要 2–5 秒。", "CoreWLAN is listening for beacon frames on each channel. This usually takes 2–5 seconds."))
                             .font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity)
@@ -279,17 +282,17 @@ struct WiFiView: View {
                 GlassCard {
                     EmptyStateView(
                         symbol: "wifi",
-                        title: model.hasScannedNearby ? "未发现附近网络" : "尚未扫描附近网络",
+                        title: model.hasScannedNearby ? L("未发现附近网络", "No Nearby Networks Found") : L("尚未扫描附近网络", "Nearby Networks Not Scanned Yet"),
                         message: model.locationStatus == .notDetermined || model.isLocationDenied
-                            ? "macOS 只有在允许“位置”权限后才会返回附近网络的名称与 BSSID。请先授权，然后点击“扫描附近网络”。"
-                            : "点击“扫描附近网络”，列出周围 Wi-Fi 的 SSID、信号强度、信道与安全类型。",
-                        actionTitle: model.isScanningNearby ? nil : "扫描附近网络",
+                            ? L("macOS 只有在允许“位置”权限后才会返回附近网络的名称与 BSSID。请先授权，然后点击“扫描附近网络”。", "macOS only returns nearby network names and BSSIDs after Location access is granted. Authorize first, then click “Scan Nearby”.")
+                            : L("点击“扫描附近网络”，列出周围 Wi-Fi 的 SSID、信号强度、信道与安全类型。", "Click “Scan Nearby” to list surrounding Wi-Fi SSIDs, signal strength, channels and security."),
+                        actionTitle: model.isScanningNearby ? nil : L("扫描附近网络", "Scan Nearby"),
                         action: model.isScanningNearby ? nil : { model.scanNearby() }
                     )
                 }
             } else if filteredNearby.isEmpty {
                 GlassCard {
-                    EmptyStateView(symbol: "wifi", title: "该频段没有网络", message: "切换到“全部”或其它频段查看。")
+                    EmptyStateView(symbol: "wifi", title: L("该频段没有网络", "No Networks in This Band"), message: L("切换到“全部”或其它频段查看。", "Switch to “All” or another band to see more networks."))
                 }
             } else {
                 LazyVGrid(
@@ -305,11 +308,11 @@ struct WiFiView: View {
     }
 
     private var nearbySubtitle: String {
-        if model.isScanningNearby { return "正在扫描周围无线网络…" }
+        if model.isScanningNearby { return L("正在扫描周围无线网络…", "Scanning surrounding wireless networks…") }
         guard let scannedAt = model.nearbyScannedAt else {
-            return "按信号强度排序 · 点击右上角开始扫描"
+            return L("按信号强度排序 · 点击右上角开始扫描", "Sorted by signal strength · click Scan Nearby to start")
         }
-        return "按信号强度排序 · 扫描于 \(TimestampFormatter.time(scannedAt)) · 共 \(model.nearby.count) 个 BSSID"
+        return L("按信号强度排序 · 扫描于 \(TimestampFormatter.time(scannedAt)) · 共 \(model.nearby.count) 个 BSSID", "Sorted by signal strength · scanned at \(TimestampFormatter.time(scannedAt)) · \(model.nearby.count) BSSIDs")
     }
 }
 
@@ -329,7 +332,7 @@ private struct WifiCurrentHero: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 7) {
                             StatusDot(color: Theme.accentBright, pulsing: true)
-                            Text("当前 Wi-Fi").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.white.opacity(0.82))
+                            Text(L("当前 Wi-Fi", "Current Wi-Fi")).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.white.opacity(0.82))
                             Text("· \(current.interfaceName)").font(.system(size: 12, weight: .medium)).foregroundStyle(Color.white.opacity(0.5))
                         }
                         if let ssid = current.ssid, !ssid.isEmpty {
@@ -341,14 +344,14 @@ private struct WifiCurrentHero: View {
                         } else {
                             HStack(spacing: 9) {
                                 Image(systemName: "lock.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.white.opacity(0.6))
-                                Text("网络名称受位置权限保护")
+                                Text(L("网络名称受位置权限保护", "Network Name Protected by Location Access"))
                                     .font(.display(21, .bold))
                                     .foregroundStyle(.white)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.75)
                             }
                             Button(action: requestPermission) {
-                                Label(isLocationAuthorized ? "系统未返回网络名称" : "允许位置访问以显示名称", systemImage: "location.fill")
+                                Label(isLocationAuthorized ? L("系统未返回网络名称", "System Did Not Return a Network Name") : L("允许位置访问以显示名称", "Allow Location Access to Show Name"), systemImage: "location.fill")
                             }
                             .buttonStyle(HeroButtonStyle(filled: false))
                             .disabled(isLocationAuthorized)
@@ -360,13 +363,13 @@ private struct WifiCurrentHero: View {
                                     .font(.system(size: 12.5, weight: .semibold))
                                     .foregroundStyle(Color.white.opacity(0.92))
                             }
-                            TagView(text: current.security, color: current.security == "开放" ? Theme.amber : Theme.accentBright, icon: current.security == "开放" ? "lock.open.fill" : "lock.fill")
+                            TagView(text: current.security, color: current.security == L("开放", "Open") ? Theme.amber : Theme.accentBright, icon: current.security == L("开放", "Open") ? "lock.open.fill" : "lock.fill")
                             if let phy = current.phyMode {
                                 TagView(text: phy, color: Theme.blue, icon: "wave.3.right")
                             }
                         }
                         if let bssid = current.bssid {
-                            Text("BSSID \(bssid.uppercased())" + (current.countryCode.map { " · 地区代码 \($0)" } ?? ""))
+                            Text("BSSID \(bssid.uppercased())" + (current.countryCode.map { L(" · 地区代码 \($0)", " · Country \($0)") } ?? ""))
                                 .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                                 .foregroundStyle(Color.white.opacity(0.45))
                         }
@@ -380,14 +383,14 @@ private struct WifiCurrentHero: View {
                     HStack {
                         HStack(spacing: 5) {
                             Image(systemName: "waveform.path.ecg").font(.system(size: 10.5, weight: .semibold))
-                            Text("实时信号强度趋势").font(.system(size: 11.5, weight: .semibold))
+                            Text(L("实时信号强度趋势", "Live RSSI Trend")).font(.system(size: 11.5, weight: .semibold))
                         }
                         Spacer()
                         if let minRSSI = history.map(\.rssi).min(), let maxRSSI = history.map(\.rssi).max() {
-                            Text("采样 \(history.count) · 最低 \(minRSSI) / 最高 \(maxRSSI) dBm")
+                            Text(L("采样 \(history.count) · 最低 \(minRSSI) / 最高 \(maxRSSI) dBm", "\(history.count) samples · min \(minRSSI) / max \(maxRSSI) dBm"))
                                 .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                         } else {
-                            Text("每秒采样一次")
+                            Text(L("每秒采样一次", "One sample per second"))
                                 .font(.system(size: 10.5, weight: .medium))
                         }
                     }
@@ -405,15 +408,15 @@ private struct WifiCurrentHero: View {
 
     private var metricsRow: some View {
         HStack(spacing: 0) {
-            metric(label: "噪声", value: current.noise < 0 ? "\(current.noise) dBm" : "—", symbol: "speaker.slash.fill")
+            metric(label: L("噪声", "Noise"), value: current.noise < 0 ? "\(current.noise) dBm" : "—", symbol: "speaker.slash.fill")
             metricDivider
-            metric(label: "信噪比 SNR", value: snrText, symbol: "wave.3.right")
+            metric(label: L("信噪比 SNR", "SNR"), value: snrText, symbol: "wave.3.right")
             metricDivider
-            metric(label: "信道", value: current.channelNumber.map { "\($0)" } ?? "—", symbol: "dot.radiowaves.left.and.right")
+            metric(label: L("信道", "Channel"), value: current.channelNumber.map { "\($0)" } ?? "—", symbol: "dot.radiowaves.left.and.right")
             metricDivider
-            metric(label: "频段 / 带宽", value: [current.band, current.channelWidth].compactMap { $0 }.joined(separator: " · ").ifEmpty("—"), symbol: "antenna.radiowaves.left.and.right")
+            metric(label: L("频段 / 带宽", "Band / Width"), value: [current.band, current.channelWidth].compactMap { $0 }.joined(separator: " · ").ifEmpty("—"), symbol: "antenna.radiowaves.left.and.right")
             metricDivider
-            metric(label: "协商速率", value: current.transmitRate > 0 ? "\(Int(current.transmitRate.rounded())) Mbps" : "—", symbol: "speedometer")
+            metric(label: L("协商速率", "Link Rate"), value: current.transmitRate > 0 ? "\(Int(current.transmitRate.rounded())) Mbps" : "—", symbol: "speedometer")
         }
         .padding(.vertical, 10)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.06)))
@@ -475,7 +478,7 @@ private struct WiFiNetworkCard: View {
                                 .font(.system(size: 14, weight: .semibold))
                                 .lineLimit(1)
                             if network.isConnected {
-                                TagView(text: "已连接", color: Theme.accent, icon: "checkmark")
+                                TagView(text: L("已连接", "Connected"), color: Theme.accent, icon: "checkmark")
                             }
                         }
                         Text(network.channelLabel + (network.channelWidth.map { " · \($0)" } ?? ""))

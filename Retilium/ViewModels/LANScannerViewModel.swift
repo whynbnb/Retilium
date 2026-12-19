@@ -11,10 +11,10 @@ enum DeviceSort: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .ip: "按 IP 地址"
-        case .name: "按名称"
-        case .ports: "按开放端口数"
-        case .latency: "按延迟"
+        case .ip: L("按 IP 地址", "By IP Address")
+        case .name: L("按名称", "By Name")
+        case .ports: L("按开放端口数", "By Open Ports")
+        case .latency: L("按延迟", "By Latency")
         }
     }
 }
@@ -142,8 +142,8 @@ final class LANScannerViewModel {
             selectedInterfaceID = interfaces.first(where: \.isSupported)?.id ?? interfaces.first?.id
         }
         if let selected = selectedInterface, !selected.isSupported {
-            errorMessage = "子网 \(selected.network.cidr) 包含 \(selected.network.hostCount) 台主机，超出单次快速扫描上限（4094）。请选择 /20 或更小的子网。"
-        } else if errorMessage?.contains("超出单次快速扫描上限") == true {
+            errorMessage = L("子网 \(selected.network.cidr) 包含 \(selected.network.hostCount) 台主机，超出单次快速扫描上限（4094）。请选择 /20 或更小的子网。", "Subnet \(selected.network.cidr) has \(selected.network.hostCount) hosts, above the 4094-host scan limit. Choose a /20 or smaller subnet.")
+        } else if errorMessage != nil {
             errorMessage = nil
         }
     }
@@ -162,7 +162,7 @@ final class LANScannerViewModel {
         if selectedInterface?.isSupported == true {
             startScan()
         } else if let selected = selectedInterface {
-            errorMessage = "子网 \(selected.network.cidr) 包含 \(selected.network.hostCount) 台主机，超出单次快速扫描上限（4094）。"
+            errorMessage = L("子网 \(selected.network.cidr) 包含 \(selected.network.hostCount) 台主机，超出单次快速扫描上限（4094）。", "Subnet \(selected.network.cidr) has \(selected.network.hostCount) hosts, above the 4094-host scan limit.")
         }
     }
 
@@ -170,11 +170,11 @@ final class LANScannerViewModel {
 
     func startScan() {
         guard let interface = selectedInterface else {
-            errorMessage = "没有可用的网络接口"
+            errorMessage = L("没有可用的网络接口", "No network interface available")
             return
         }
         guard interface.isSupported else {
-            errorMessage = "子网 \(interface.network.cidr) 过大（\(interface.network.hostCount) 台主机），请选择 /20 或更小的子网。"
+            errorMessage = L("子网 \(interface.network.cidr) 过大（\(interface.network.hostCount) 台主机），请选择 /20 或更小的子网。", "Subnet \(interface.network.cidr) is too large (\(interface.network.hostCount) hosts). Choose a /20 or smaller subnet.")
             return
         }
         cancelScan(silent: true)
@@ -182,7 +182,7 @@ final class LANScannerViewModel {
         errorMessage = nil
         isScanning = true
         progress = 0
-        progressMessage = "正在准备扫描 \(interface.hostCount) 台主机…"
+        progressMessage = L("正在准备扫描 \(interface.hostCount) 台主机…", "Preparing to scan \(interface.hostCount) hosts…")
         let token = ScanCancellation()
         cancellation = token
         let profile = self.profile
@@ -218,7 +218,7 @@ final class LANScannerViewModel {
         lastScan = result
         isScanning = false
         progress = 1
-        progressMessage = "扫描完成"
+        progressMessage = L("扫描完成", "Scan complete")
         if let selectedDeviceID, !devices.contains(where: { $0.ip == selectedDeviceID }) {
             self.selectedDeviceID = nil
             cancelDetailScan()
@@ -238,7 +238,7 @@ final class LANScannerViewModel {
         if isScanning {
             isScanning = false
             if !silent {
-                progressMessage = "已取消扫描"
+                progressMessage = L("已取消扫描", "Scan cancelled")
                 progress = 0
             }
         }
@@ -270,14 +270,14 @@ final class LANScannerViewModel {
             return
         }
         guard let ipValue = IPv4.parse(device.ip), !ports.isEmpty else {
-            detailError = "设备 IP 地址无效"
+            detailError = L("设备 IP 地址无效", "Invalid device IP address")
             return
         }
         cancelDetailScan()
         detailError = nil
         detailIsScanning = true
         detailProgress = 0
-        detailMessage = "正在扫描 \(ports.count) 个 TCP 端口…"
+        detailMessage = L("正在扫描 \(ports.count) 个 TCP 端口…", "Scanning \(ports.count) TCP ports…")
         detailDeviceIP = device.ip
         detailResultCount = 0
         detailScannedPortCount = 0
@@ -309,7 +309,7 @@ final class LANScannerViewModel {
         guard detailCancellation === token, detailIsScanning, detailDeviceIP == selectedDeviceID else { return }
         detailProgress = total > 0 ? Double(done) / Double(total) : 0
         detailScannedPortCount = done
-        detailMessage = "正在扫描 TCP 端口 · \(done)/\(total)"
+        detailMessage = L("正在扫描 TCP 端口 · \(done)/\(total)", "Scanning TCP ports · \(done)/\(total)")
     }
 
     private func finishDetailScan(ip: String, results: [OpenPortResult], scannedPorts: Int, started: Date) {
@@ -319,7 +319,7 @@ final class LANScannerViewModel {
         detailProgress = 1
         detailScannedPortCount = scannedPorts
         detailResultCount = results.count
-        detailMessage = "扫描完成 · 发现 \(results.count) 个开放端口 · 用时 \(DurationFormatter.short(Date().timeIntervalSince(started)))"
+        detailMessage = L("扫描完成 · 发现 \(results.count) 个开放端口 · 用时 \(DurationFormatter.short(Date().timeIntervalSince(started)))", "Scan complete · \(results.count) open ports found · took \(DurationFormatter.short(Date().timeIntervalSince(started)))")
 
         guard let index = devices.firstIndex(where: { $0.ip == ip }) else { return }
         var portMap: [Int: OpenPort] = [:]
@@ -345,7 +345,7 @@ final class LANScannerViewModel {
         detailTask = nil
         if detailIsScanning {
             detailIsScanning = false
-            detailMessage = "已取消端口扫描"
+            detailMessage = L("已取消端口扫描", "Port scan cancelled")
         }
     }
 }

@@ -84,9 +84,9 @@ enum DurationFormatter {
         let days = totalMinutes / 1440
         let hours = (totalMinutes % 1440) / 60
         let minutes = totalMinutes % 60
-        if days > 0 { return "\(days) 天 \(hours) 小时 \(minutes) 分钟" }
-        if hours > 0 { return "\(hours) 小时 \(minutes) 分钟" }
-        return "\(minutes) 分钟"
+        if days > 0 { return L("\(days) 天 \(hours) 小时 \(minutes) 分钟", "\(days)d \(hours)h \(minutes)m") }
+        if hours > 0 { return L("\(hours) 小时 \(minutes) 分钟", "\(hours)h \(minutes)m") }
+        return L("\(minutes) 分钟", "\(minutes)m")
     }
 
     static func short(_ interval: TimeInterval) -> String {
@@ -115,10 +115,10 @@ enum TimestampFormatter {
 
     static func relative(_ date: Date, now: Date = Date()) -> String {
         let delta = max(0, now.timeIntervalSince(date))
-        if delta < 1 { return "刚刚" }
-        if delta < 60 { return "\(Int(delta)) 秒前" }
-        if delta < 3600 { return "\(Int(delta / 60)) 分钟前" }
-        if delta < 86400 { return "\(Int(delta / 3600)) 小时前" }
-        return "\(Int(delta / 86400)) 天前"
+        if delta < 1 { return L("刚刚", "Just now") }
+        if delta < 60 { return L("\(Int(delta)) 秒前", "\(Int(delta))s ago") }
+        if delta < 3600 { return L("\(Int(delta / 60)) 分钟前", "\(Int(delta / 60))m ago") }
+        if delta < 86400 { return L("\(Int(delta / 3600)) 小时前", "\(Int(delta / 3600))h ago") }
+        return L("\(Int(delta / 86400)) 天前", "\(Int(delta / 86400))d ago")
     }
 }

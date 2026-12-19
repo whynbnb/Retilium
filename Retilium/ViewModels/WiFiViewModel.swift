@@ -101,9 +101,9 @@ final class WiFiViewModel {
                 self.isScanningNearby = false
                 self.scanError = nil
                 if output.networks.isEmpty, output.rawNetworkCount > 0 {
-                    self.scanNotice = "系统返回了 \(output.rawNetworkCount) 个网络，但隐藏了名称与 BSSID。请允许 Retilium 使用“位置”权限后重新扫描。"
+                    self.scanNotice = L("系统返回了 \(output.rawNetworkCount) 个网络，但隐藏了名称与 BSSID。请允许 Retilium 使用“位置”权限后重新扫描。", "macOS returned \(output.rawNetworkCount) networks but hid their names and BSSIDs. Allow Retilium to use Location, then scan again.")
                 } else if output.networks.isEmpty {
-                    self.scanNotice = "附近没有发现可用的 Wi-Fi 网络。"
+                    self.scanNotice = L("附近没有发现可用的 Wi-Fi 网络。", "No Wi-Fi networks were found nearby.")
                 }
             } catch {
                 guard let self, self.scanGeneration == generation else { return }

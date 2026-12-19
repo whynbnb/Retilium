@@ -132,7 +132,7 @@ struct RSSISparkline: View {
                 context.fill(dot, with: .color(onDark ? .white : tint))
             }
             if samples.isEmpty {
-                Text("正在采集信号样本…")
+                Text(L("正在采集信号样本…", "Collecting signal samples…"))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle((onDark ? Color.white : Color.secondary).opacity(onDark ? 0.45 : 0.8))
             }

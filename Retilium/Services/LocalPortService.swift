@@ -14,9 +14,9 @@ enum LocalPortError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .cancelled: "已取消管理员授权"
-        case .timeout: "读取端口占用超时，请重试"
-        case .commandFailed(let message): "读取端口占用失败：\(message)"
+        case .cancelled: L("已取消管理员授权", "Administrator authorization was cancelled")
+        case .timeout: L("读取端口占用超时，请重试", "Timed out reading port ownership. Please try again.")
+        case .commandFailed(let message): L("读取端口占用失败：\(message)", "Failed to read port ownership: \(message)")
         }
     }
 }
@@ -44,7 +44,7 @@ enum LocalPortService {
                 if message.localizedCaseInsensitiveContains("user canceled") || message.localizedCaseInsensitiveContains("-128") {
                     throw LocalPortError.cancelled
                 }
-                throw LocalPortError.commandFailed(message.isEmpty ? "osascript 退出码 \(result.exitCode)" : message)
+                throw LocalPortError.commandFailed(message.isEmpty ? L("osascript 退出码 \(result.exitCode)", "osascript exited with code \(result.exitCode)") : message)
             }
             output = result.stdout
         } else {
@@ -58,7 +58,7 @@ enum LocalPortService {
             // lsof exits with status 1 when no socket matches the selection; that is not an error.
             if result.exitCode != 0 && result.exitCode != 1 {
                 let message = result.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-                throw LocalPortError.commandFailed(message.isEmpty ? "lsof 退出码 \(result.exitCode)" : message)
+                throw LocalPortError.commandFailed(message.isEmpty ? L("lsof 退出码 \(result.exitCode)", "lsof exited with code \(result.exitCode)") : message)
             }
             output = result.stdout
         }
@@ -112,7 +112,7 @@ enum LocalPortService {
                     transport: transport,
                     addresses: [host],
                     pid: pid,
-                    processName: processName.isEmpty ? "进程 \(pid)" : processName,
+                    processName: processName.isEmpty ? L("进程 \(pid)", "Process \(pid)") : processName,
                     user: user,
                     executablePath: executablePath(for: pid)
                 )

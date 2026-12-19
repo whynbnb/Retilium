@@ -9,9 +9,12 @@
 /* Begin PBXBuildFile section */
 		140173FC1A81C8AF2108DFC3 /* CoreBluetooth.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A63E3D8ED422F5C690F24F6B /* CoreBluetooth.framework */; };
 		145FF07BFC5ECE961ACAD503 /* SignalViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B45010A198DA6A833A008A9B /* SignalViews.swift */; };
+		19535D77A867342D1C3B7860 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13592E299BDD548C9DD40135 /* AppSettings.swift */; };
+		202C4AFCED58481F2F624CAB /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7CB47F294FA3DDEDF4D916E /* Localization.swift */; };
 		2549AE878C88407C93F27B05 /* QuickLook.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B72C1D5A3F9C0FCEC1D32BED /* QuickLook.framework */; };
 		283839F1E4A0BDB1B28F18EC /* CoreLocation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DCC1D8403BE307C47759CA5F /* CoreLocation.framework */; };
 		2A3E31E33C0201900941F28C /* WiFiService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F9AB32CB2C4F8D32EC22FA6 /* WiFiService.swift */; };
+		2BE09A4DB4B961386B38168E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F63EA6512AC78504D90D97FC /* SettingsView.swift */; };
 		3574B52CF81095315ED7BDC5 /* BluetoothScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E6B4D1CFBF6DE0796561CD9 /* BluetoothScanner.swift */; };
 		407AF866DD9474D3D68EE2DC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ADD2088A7EC3D5429893DDA5 /* Assets.xcassets */; };
 		485077F9B73FA7F4DA63D56B /* WiFiViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 604934D8E41DAA6AAB53D7E7 /* WiFiViewModel.swift */; };
@@ -68,6 +71,7 @@
 		0E6B4D1CFBF6DE0796561CD9 /* BluetoothScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothScanner.swift; sourceTree = "<group>"; };
 		0F448668DA94A18A356F4956 /* SystemInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemInfoView.swift; sourceTree = "<group>"; };
 		0FF71BD94349E6EBD3AED5F7 /* SystemConfiguration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SystemConfiguration.framework; path = System/Library/Frameworks/SystemConfiguration.framework; sourceTree = SDKROOT; };
+		13592E299BDD548C9DD40135 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		1A9D28B4C9F5C468F99E1E30 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		1BB6BFC5412E427DF7A08A33 /* RetiliumCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetiliumCoreTests.swift; sourceTree = "<group>"; };
 		1EE6743FA79C512E95D502F5 /* LANScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANScanner.swift; sourceTree = "<group>"; };
@@ -105,9 +109,11 @@
 		B71103376715F88169FF99AA /* BluetoothView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothView.swift; sourceTree = "<group>"; };
 		B72C1D5A3F9C0FCEC1D32BED /* QuickLook.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuickLook.framework; path = System/Library/Frameworks/QuickLook.framework; sourceTree = SDKROOT; };
 		CC8E4BEDFB7EA7064F05F195 /* NetworkInfoService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkInfoService.swift; sourceTree = "<group>"; };
+		D7CB47F294FA3DDEDF4D916E /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
 		DCC1D8403BE307C47759CA5F /* CoreLocation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreLocation.framework; path = System/Library/Frameworks/CoreLocation.framework; sourceTree = SDKROOT; };
 		DFFE491BB51BE0830DBE80DD /* ICMPPinger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICMPPinger.swift; sourceTree = "<group>"; };
 		ECDA43E82400704B9F8B793A /* LANScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANScannerView.swift; sourceTree = "<group>"; };
+		F63EA6512AC78504D90D97FC /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -139,6 +145,8 @@
 			isa = PBXGroup;
 			children = (
 				358E9975FD11B4DC32DC8095 /* AppSection.swift */,
+				13592E299BDD548C9DD40135 /* AppSettings.swift */,
+				D7CB47F294FA3DDEDF4D916E /* Localization.swift */,
 				92A910332DED83E3F3999B3C /* RetiliumApp.swift */,
 				7E99135234E9BBD5E7E30AD0 /* RootView.swift */,
 			);
@@ -177,6 +185,7 @@
 				416A6B8EE675BFC5ECE5277D /* DeviceInspectorView.swift */,
 				ECDA43E82400704B9F8B793A /* LANScannerView.swift */,
 				A6445B6EA1EF331DBB8A1C51 /* LocalPortsView.swift */,
+				F63EA6512AC78504D90D97FC /* SettingsView.swift */,
 				27EA7F3061DD1A3AAFEBB704 /* SidebarView.swift */,
 				0F448668DA94A18A356F4956 /* SystemInfoView.swift */,
 				629D7272C4D5BDCC371E5C9C /* WiFiView.swift */,
@@ -363,6 +372,7 @@
 			files = (
 				524E37D5B1A64CB7A492C736 /* ARPService.swift in Sources */,
 				C1BA23849CA976AE69E0109B /* AppSection.swift in Sources */,
+				19535D77A867342D1C3B7860 /* AppSettings.swift in Sources */,
 				3574B52CF81095315ED7BDC5 /* BluetoothScanner.swift in Sources */,
 				B7877C6DC9BA9D601763B357 /* BluetoothView.swift in Sources */,
 				C3B164D0AD90AD3562B77153 /* BonjourDiscovery.swift in Sources */,
@@ -375,6 +385,7 @@
 				A28267140D0DDA9108A1A85C /* LocalPortService.swift in Sources */,
 				9EA6CDDD0BF156025B939ED4 /* LocalPortsView.swift in Sources */,
 				AAA5EC0BB253CE7D6BDB3DA0 /* LocalPortsViewModel.swift in Sources */,
+				202C4AFCED58481F2F624CAB /* Localization.swift in Sources */,
 				8E159D72EE51830D67FE6CF6 /* NetworkInfoService.swift in Sources */,
 				CE9ABC50671786E31813BC43 /* NetworkModels.swift in Sources */,
 				9BE3A69C8A86C2984D064DA1 /* OUIStore.swift in Sources */,
@@ -384,6 +395,7 @@
 				77C2E48C44606BEF9D5A0E5E /* ReportBuilder.swift in Sources */,
 				6F5E640EA5CBC1098300501F /* RetiliumApp.swift in Sources */,
 				4DB0C779E937E6BAE52152A0 /* RootView.swift in Sources */,
+				2BE09A4DB4B961386B38168E /* SettingsView.swift in Sources */,
 				5BAFAF0FE8BF26BA9E097C2B /* SidebarView.swift in Sources */,
 				145FF07BFC5ECE961ACAD503 /* SignalViews.swift in Sources */,
 				8993B6A462408127E8A42EE3 /* SystemInfoService.swift in Sources */,

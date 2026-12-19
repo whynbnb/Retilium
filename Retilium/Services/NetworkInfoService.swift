@@ -31,12 +31,12 @@ enum NetworkInfoService {
             for iface in all {
                 if let bsdName = SCNetworkInterfaceGetBSDName(iface) as String?,
                    let display = SCNetworkInterfaceGetLocalizedDisplayName(iface) as String? {
-                    displayNames[bsdName] = display
+                    displayNames[bsdName] = canonicalDisplayName(display)
                 }
             }
         }
-        displayNames["en0"] = displayNames["en0"] ?? "以太网"
-        displayNames["lo0"] = "回环"
+        displayNames["en0"] = displayNames["en0"] ?? "Ethernet"
+        displayNames["lo0"] = "Loopback"
 
         var firstFlags: [String: UInt32] = [:]
         var ipv4ByInterface: [String: [IPv4Network]] = [:]
@@ -143,10 +143,31 @@ enum NetworkInfoService {
         }
     }
 
+    /// SCNetworkInterface returns names localized to the system language. Store a canonical name
+    /// and localize it at display time so language switches apply to cached snapshots too.
+    private static func canonicalDisplayName(_ name: String) -> String {
+        guard !name.isEmpty else { return name }
+        let known: [String: String] = [
+            "以太网": "Ethernet",
+            "无线网络": "Wi-Fi",
+            "Wi-Fi": "Wi-Fi",
+            "回环": "Loopback",
+            "雷雳以太网": "Thunderbolt Ethernet",
+            "蓝牙 PAN": "Bluetooth PAN",
+            "网桥": "Bridge"
+        ]
+        if let exact = known[name] { return exact }
+        if name.contains("以太网") {
+            return name.replacingOccurrences(of: "以太网", with: "Ethernet")
+        }
+        if name.contains("无线") { return "Wi-Fi" }
+        return name
+    }
+
     private static func fallbackDisplayName(_ name: String) -> String {
-        if name.hasPrefix("en") { return "以太网 / 网络接口" }
-        if name.hasPrefix("bridge") { return "桥接网络" }
-        if name.hasPrefix("utun") || name.hasPrefix("ipsec") || name.hasPrefix("ppp") { return "VPN 隧道" }
+        if name.hasPrefix("en") { return "Ethernet / Network" }
+        if name.hasPrefix("bridge") { return "Bridge Network" }
+        if name.hasPrefix("utun") || name.hasPrefix("ipsec") || name.hasPrefix("ppp") { return "VPN Tunnel" }
         return name
     }
 

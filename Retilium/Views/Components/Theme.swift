@@ -259,7 +259,7 @@ struct InfoRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("复制\(label)")
+                .help(L("复制\(label)", "Copy \(label)"))
             }
         }
     }

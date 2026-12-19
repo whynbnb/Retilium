@@ -48,7 +48,7 @@ struct LANScannerView: View {
     private var header: some View {
         @Bindable var model = model
         return VStack(alignment: .leading, spacing: 14) {
-            PageHeader(title: "局域网扫描", subtitle: headerSubtitle, symbol: AppSection.lan.symbol) {
+            PageHeader(title: L("局域网扫描", "LAN Scan"), subtitle: headerSubtitle, symbol: AppSection.lan.symbol) {
                 HStack(spacing: 9) {
                     if model.isScanning {
                         HStack(spacing: 6) {
@@ -68,12 +68,12 @@ struct LANScannerView: View {
                             model.startScan()
                         }
                     } label: {
-                        Label(model.isScanning ? "取消扫描" : "重新扫描", systemImage: model.isScanning ? "stop.fill" : "arrow.clockwise")
+                        Label(model.isScanning ? L("取消扫描", "Cancel Scan") : L("重新扫描", "Scan Again"), systemImage: model.isScanning ? "stop.fill" : "arrow.clockwise")
                     }
                     .buttonStyle(PrimaryButtonStyle(tint: model.isScanning ? Theme.rose : Theme.accent))
                     .disabled(model.selectedInterface?.isSupported != true)
                     .keyboardShortcut("r", modifiers: [.command])
-                    .help(model.isScanning ? "取消当前扫描" : "重新扫描所选子网（⌘R）")
+                    .help(model.isScanning ? L("取消当前扫描", "Cancel the current scan") : L("重新扫描所选子网（⌘R）", "Rescan the selected subnet (⌘R)"))
                 }
             }
 
@@ -83,15 +83,15 @@ struct LANScannerView: View {
 
     private var headerSubtitle: String {
         if model.isScanning {
-            return model.progressMessage.isEmpty ? "正在扫描局域网…" : model.progressMessage
+            return model.progressMessage.isEmpty ? L("正在扫描局域网…", "Scanning LAN…") : model.progressMessage
         }
         if let scan = model.lastScan {
-            return "\(scan.interface.title) · \(scan.interface.network.networkString)/\(scan.interface.network.prefixLength) · 发现 \(scan.devices.count) 台设备，耗时 \(String(format: "%.1f", scan.duration)) 秒"
+            return L("\(scan.interface.title) · \(scan.interface.network.networkString)/\(scan.interface.network.prefixLength) · 发现 \(scan.devices.count) 台设备，耗时 \(String(format: "%.1f", scan.duration)) 秒", "\(scan.interface.title) · \(scan.interface.network.networkString)/\(scan.interface.network.prefixLength) · \(scan.devices.count) devices found in \(String(format: "%.1f", scan.duration)) s")
         }
         if model.interfaces.isEmpty {
-            return "正在检测可用的网络接口…"
+            return L("正在检测可用的网络接口…", "Detecting available network interfaces…")
         }
-        return "快速发现局域网设备、Bonjour 服务与开放端口，所有探测均在本机完成。"
+        return L("快速发现局域网设备、Bonjour 服务与开放端口，所有探测均在本机完成。", "Discover LAN devices, Bonjour services and open ports. All probes run locally.")
     }
 
     private var controlBar: some View {
@@ -101,7 +101,7 @@ struct LANScannerView: View {
                 Image(systemName: "network")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(Theme.accent)
-                Picker("网络接口", selection: Binding(
+                Picker(L("网络接口", "Interface"), selection: Binding(
                     get: { model.selectedInterfaceID ?? "" },
                     set: { model.selectInterface($0) }
                 )) {
@@ -121,7 +121,7 @@ struct LANScannerView: View {
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8))
 
             if let selected = model.selectedInterface {
-                Text("\(selected.hostCount) 台主机")
+                Text(L("\(selected.hostCount) 台主机", "\(selected.hostCount) hosts"))
                     .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)
@@ -174,9 +174,9 @@ struct LANScannerView: View {
             GlassCard {
                 EmptyStateView(
                     symbol: "network.slash",
-                    title: "没有可扫描的网络接口",
-                    message: "请先连接 Wi-Fi 或以太网。Retilium 会自动忽略回环、隧道和点对点接口。",
-                    actionTitle: "重新检测接口"
+                    title: L("没有可扫描的网络接口", "No Scannable Network Interfaces"),
+                    message: L("请先连接 Wi-Fi 或以太网。Retilium 会自动忽略回环、隧道和点对点接口。", "Connect to Wi-Fi or Ethernet first. Retilium automatically ignores loopback, tunnel and point-to-point interfaces."),
+                    actionTitle: L("重新检测接口", "Detect Interfaces Again")
                 ) {
                     Task { await model.reloadInterfaces() }
                 }
@@ -185,8 +185,8 @@ struct LANScannerView: View {
             GlassCard {
                 EmptyStateView(
                     symbol: "exclamationmark.triangle",
-                    title: "子网过大，无法快速扫描",
-                    message: "当前接口的子网包含 \(model.selectedInterface?.hostCount ?? 0) 台主机。请切换到 /20 或更小的子网（最多 4094 台主机）。"
+                    title: L("子网过大，无法快速扫描", "Subnet Too Large to Scan Quickly"),
+                    message: L("当前接口的子网包含 \(model.selectedInterface?.hostCount ?? 0) 台主机。请切换到 /20 或更小的子网（最多 4094 台主机）。", "This interface's subnet contains \(model.selectedInterface?.hostCount ?? 0) hosts. Choose a /20 or smaller subnet (up to 4094 hosts).")
                 )
             }
         } else {
@@ -207,14 +207,14 @@ struct LANScannerView: View {
                 VStack(alignment: .leading, spacing: 11) {
                     HStack(spacing: 7) {
                         LiveWaveIndicator(tint: Theme.accentBright)
-                        Text("正在扫描局域网").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accentBright)
+                        Text(L("正在扫描局域网", "Scanning LAN")).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accentBright)
                     }
-                    Text(model.selectedInterface.map { "\($0.title) · \($0.network.networkString)/\($0.network.prefixLength)" } ?? "局域网")
+                    Text(model.selectedInterface.map { "\($0.title) · \($0.network.networkString)/\($0.network.prefixLength)" } ?? L("局域网", "LAN"))
                         .font(.display(25, .bold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                    Text(model.progressMessage.isEmpty ? "正在准备探测…" : model.progressMessage)
+                    Text(model.progressMessage.isEmpty ? L("正在准备探测…", "Preparing probes…") : model.progressMessage)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Color.white.opacity(0.72))
                         .lineLimit(1)
@@ -250,9 +250,9 @@ struct LANScannerView: View {
 
     private var scanExplainer: some View {
         HStack(alignment: .top, spacing: 14) {
-            explainerCard(symbol: "arrow.triangle.branch", tint: Theme.accent, title: "二层邻居探测", detail: "UDP 触发 ARP 解析并读取内核邻居表，发现不响应 ICMP 的静默设备。")
-            explainerCard(symbol: "wave.3.right", tint: Theme.blue, title: "并发 ICMP + TCP", detail: "单 Socket 批量 Echo 与数百路非阻塞连接同时进行，快速定位存活主机与开放端口。")
-            explainerCard(symbol: "bonjour", tint: Theme.violet, title: "Bonjour 服务解析", detail: "枚举 mDNS 服务类型并解析实例与地址，为设备补全友好名称与 AirPlay、打印等服务。")
+            explainerCard(symbol: "arrow.triangle.branch", tint: Theme.accent, title: L("二层邻居探测", "Layer-2 Neighbor Discovery"), detail: L("UDP 触发 ARP 解析并读取内核邻居表，发现不响应 ICMP 的静默设备。", "UDP traffic triggers ARP resolution and the kernel neighbor table reveals silent devices that ignore ICMP."))
+            explainerCard(symbol: "wave.3.right", tint: Theme.blue, title: L("并发 ICMP + TCP", "Concurrent ICMP + TCP"), detail: L("单 Socket 批量 Echo 与数百路非阻塞连接同时进行，快速定位存活主机与开放端口。", "Batch ICMP echo on a single socket runs alongside hundreds of non-blocking connects to find live hosts and open ports quickly."))
+            explainerCard(symbol: "bonjour", tint: Theme.violet, title: L("Bonjour 服务解析", "Bonjour Resolution"), detail: L("枚举 mDNS 服务类型并解析实例与地址，为设备补全友好名称与 AirPlay、打印等服务。", "Enumerates mDNS service types and resolves instances and addresses to add friendly names plus AirPlay, printing and other services."))
         }
     }
 
@@ -270,13 +270,13 @@ struct LANScannerView: View {
     private var summaryStrip: some View {
         GlassCard(padding: 13, radius: 12) {
             HStack(spacing: 10) {
-                summaryTile(symbol: "point.3.connected.trianglepath.dotted", tint: Theme.accent, label: "设备", value: "\(model.devices.count)", unit: "台")
+                summaryTile(symbol: "point.3.connected.trianglepath.dotted", tint: Theme.accent, label: L("设备", "Devices"), value: "\(model.devices.count)", unit: L("台", ""))
                 summaryDivider
-                summaryTile(symbol: "cable.connector", tint: Theme.violet, label: "开放端口", value: "\(model.totalOpenPorts)", unit: "个")
+                summaryTile(symbol: "cable.connector", tint: Theme.violet, label: L("开放端口", "Open Ports"), value: "\(model.totalOpenPorts)", unit: L("个", ""))
                 summaryDivider
-                summaryTile(symbol: "bonjour", tint: Theme.blue, label: "Bonjour 服务", value: "\(model.devices.reduce(0) { $0 + $1.bonjourServices.count })", unit: "项")
+                summaryTile(symbol: "bonjour", tint: Theme.blue, label: L("Bonjour 服务", "Bonjour Services"), value: "\(model.devices.reduce(0) { $0 + $1.bonjourServices.count })", unit: L("项", ""))
                 summaryDivider
-                summaryTile(symbol: "clock", tint: Theme.amber, label: "扫描耗时", value: model.lastScan.map { String(format: "%.2f", $0.duration) } ?? "—", unit: "秒")
+                summaryTile(symbol: "clock", tint: Theme.amber, label: L("扫描耗时", "Scan Time"), value: model.lastScan.map { String(format: "%.2f", $0.duration) } ?? "—", unit: L("秒", "s"))
             }
         }
     }
@@ -317,7 +317,7 @@ struct LANScannerView: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 8) {
                 LiveWaveIndicator(tint: Theme.accent)
-                Text(model.progressMessage.isEmpty ? "正在重新扫描…" : model.progressMessage)
+                Text(model.progressMessage.isEmpty ? L("正在重新扫描…", "Rescanning…") : model.progressMessage)
                     .font(.system(size: 12.5, weight: .semibold))
                 Spacer()
                 Text("\(Int(model.progress * 100))%")
@@ -337,7 +337,7 @@ struct LANScannerView: View {
         return HStack(spacing: 12) {
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-                TextField("搜索名称、IP、MAC、端口或服务…", text: $model.searchText)
+                TextField(L("搜索名称、IP、MAC、端口或服务…", "Search name, IP, MAC, port or service…"), text: $model.searchText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12.5))
                 if !model.searchText.isEmpty {
@@ -355,14 +355,14 @@ struct LANScannerView: View {
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.045)))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8))
 
-            Toggle("仅有开放端口", isOn: $model.onlyWithOpenPorts)
+            Toggle(L("仅有开放端口", "Open Ports Only"), isOn: $model.onlyWithOpenPorts)
                 .toggleStyle(.checkbox)
                 .font(.system(size: 12.5, weight: .medium))
                 .fixedSize()
 
             HStack(spacing: 5) {
                 Image(systemName: "arrow.up.arrow.down").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.secondary)
-                Picker("排序", selection: $model.sortMode) {
+                Picker(L("排序", "Sort"), selection: $model.sortMode) {
                     ForEach(DeviceSort.allCases) { sort in
                         Text(sort.title).tag(sort)
                     }
@@ -393,9 +393,9 @@ struct LANScannerView: View {
                 GlassCard {
                     EmptyStateView(
                         symbol: "network",
-                        title: "尚未完成扫描",
-                        message: "上一次扫描已取消或尚未开始。点击“开始扫描”发现局域网中的设备、Bonjour 服务与开放端口。",
-                        actionTitle: "开始扫描",
+                        title: L("尚未完成扫描", "Scan Not Completed"),
+                        message: L("上一次扫描已取消或尚未开始。点击“开始扫描”发现局域网中的设备、Bonjour 服务与开放端口。", "The previous scan was cancelled or has not started. Click “Start Scan” to discover LAN devices, Bonjour services and open ports."),
+                        actionTitle: L("开始扫描", "Start Scan"),
                         action: { model.startScan() }
                     )
                 }
@@ -403,9 +403,9 @@ struct LANScannerView: View {
                 GlassCard {
                     EmptyStateView(
                         symbol: "wifi.slash",
-                        title: "未发现局域网设备",
-                        message: "请确认设备与 Mac 连接到同一子网，且路由器未开启 AP 隔离。也可以尝试切换到“深度”模式后重新扫描。",
-                        actionTitle: "重新扫描",
+                        title: L("未发现局域网设备", "No LAN Devices Found"),
+                        message: L("请确认设备与 Mac 连接到同一子网，且路由器未开启 AP 隔离。也可以尝试切换到“深度”模式后重新扫描。", "Make sure the devices and your Mac are on the same subnet and AP isolation is disabled on the router. You can also try switching to “Deep” mode and scanning again."),
+                        actionTitle: L("重新扫描", "Scan Again"),
                         action: { model.startScan() }
                     )
                 }
@@ -414,9 +414,9 @@ struct LANScannerView: View {
             GlassCard {
                 EmptyStateView(
                     symbol: "magnifyingglass",
-                    title: "没有匹配的设备",
-                    message: "当前搜索或筛选条件下没有设备。",
-                    actionTitle: "清除筛选",
+                    title: L("没有匹配的设备", "No Matching Devices"),
+                    message: L("当前搜索或筛选条件下没有设备。", "No devices match the current search or filter."),
+                    actionTitle: L("清除筛选", "Clear Filters"),
                     action: {
                         model.searchText = ""
                         model.onlyWithOpenPorts = false
@@ -473,7 +473,7 @@ struct LANDeviceCard: View {
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)
                                 if device.isGateway {
-                                    TagView(text: "网关", color: Theme.amber, icon: "arrow.triangle.branch")
+                                    TagView(text: L("网关", "Gateway"), color: Theme.amber, icon: "arrow.triangle.branch")
                                 }
                             }
                             HStack(spacing: 5) {
@@ -540,7 +540,7 @@ struct LANDeviceCard: View {
 
                     HStack(spacing: 5) {
                         if device.openPorts.isEmpty {
-                            Text("未发现常用开放端口")
+                            Text(L("未发现常用开放端口", "No common open ports found"))
                                 .font(.system(size: 11))
                                 .foregroundStyle(.secondary)
                         } else {

@@ -13,8 +13,8 @@ enum ProcessRunnerError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .launchFailed(let message): "无法启动系统命令：\(message)"
-        case .timedOut(let executable): "系统命令执行超时：\(executable)"
+        case .launchFailed(let message): L("无法启动系统命令：\(message)", "Unable to launch system command: \(message)")
+        case .timedOut(let executable): L("系统命令执行超时：\(executable)", "System command timed out: \(executable)")
         }
     }
 }

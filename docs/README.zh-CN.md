@@ -72,6 +72,11 @@ Retilium 把本机网络信息、局域网设备发现、端口占用排查与�
 - 网络接口：默认网关、DNS（IPv4 优先排序，降权链路本地 IPv6 解析器）、搜索域、接口列表（IPv4 CIDR、IPv6、MAC、主接口标记）。
 - 支持一键刷新或使用 `⇧⌘R`。
 
+### 7. 设置（`⌘,`）
+- **语言**：跟随系统（使用 macOS 首选语言）、简体中文或 English。切换后整个界面、自定义菜单与生成的 HTML 报告立即更新，无需重启。
+- **外观**：跟随系统、浅色或深色。立即应用到所有窗口，并在下次启动时保留。
+- 保存在 `UserDefaults`（`settings.language`、`settings.theme`），也可以点击侧边栏底部的齿轮按钮打开。
+
 ---
 
 ## 快速开始
@@ -109,13 +114,14 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **31 个测试**，全部通过，覆盖：
+当前共 **35 个测试**，全部通过，覆盖：
 
 - IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
 - OUI 厂商库（40,000+ 前缀）、Bonjour 类型/TXT 解析、设备命名与类型推断。
 - 局域网多通道合并逻辑（ICMP + ARP + TCP + Bonjour；过滤本机 / 错误接口 / 错误子网；网关推断）。
 - **真实本机探测**：回环 TCP 监听发现、4096 端口扫描速度、取消响应、ICMP 回环、真实 `lsof` 扫描当前进程监听端口、真实网络接口与系统快照、Bonjour 运行。
+- **本地化与设置**：模型、BLE / Bonjour 目录与 HTML 报告的中英文切换；`AppSettings` 对语言与主题的持久化。
 
 ---
 
@@ -144,8 +150,10 @@ macOS 15+ 会按 `Info.plist` 中的 `NSBonjourServices` 校验 DNS-SD 浏览请
 ```
 Retilium/
 ├── App/
-│   ├── RetiliumApp.swift          # @main、窗口配置、菜单命令、FD 上限提升
+│   ├── RetiliumApp.swift          # @main、主窗口与设置场景、菜单命令、FD 上限提升
 │   ├── AppSection.swift           # 侧边栏导航定义
+│   ├── AppSettings.swift          # 语言 / 外观偏好与 AppKit 外观应用
+│   ├── Localization.swift         # 运行时 L(zh, en) 与语言解析
 │   └── RootView.swift             # NavigationSplitView、全局模型、Quick Look 报告
 ├── Models/
 │   ├── NetworkModels.swift        # IPv4 工具、接口/子网、设备、Bonjour 服务、设备类型推断
@@ -180,6 +188,7 @@ Retilium/
 │   ├── WiFiView.swift
 │   ├── BluetoothView.swift
 │   ├── SystemInfoView.swift
+│   ├── SettingsView.swift         # 设置窗口（语言与外观）
 │   └── Components/                # 主题、卡片、按钮、信号仪表、雷达动画、RSSI 曲线
 └── Resources/
     ├── Assets.xcassets            # App 图标与强调色
@@ -226,6 +235,7 @@ Scripts/
   - ARP 缓存中的历史条目在过期前可能仍显示为在线；重新扫描可减少误报。
   - 厂商字段来自离线 IEEE OUI；随机化 MAC 或未注册前缀会显示“未知”。
 - **Bonjour**：受 `NSBonjourServices` 白名单限制，白名单外的私有服务类型会被系统拒绝并安静跳过。
+- **应用内语言**：只影响 Retilium 自身界面、自定义菜单与 HTML 报告；系统权限弹窗与系统自带菜单跟随 macOS 系统语言。
 - **签名**：本地构建使用 ad-hoc 签名，不做公证；正式分发请配置 Developer ID 并进行 notarization。
 
 ---

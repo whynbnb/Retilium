@@ -76,6 +76,22 @@ enum IPv4 {
 
 // MARK: - Interfaces
 
+/// Interface display names are stored in a canonical form and localized when displayed,
+/// so switching the in-app language updates existing snapshots without rescanning.
+func localizedInterfaceName(_ canonical: String) -> String {
+    switch canonical {
+    case "Ethernet": return L("以太网", "Ethernet")
+    case "Loopback": return L("回环", "Loopback")
+    case "Thunderbolt Ethernet": return L("雷雳以太网", "Thunderbolt Ethernet")
+    case "Bluetooth PAN": return L("蓝牙 PAN", "Bluetooth PAN")
+    case "Bridge": return L("桥接网络", "Bridge")
+    case "Ethernet / Network": return L("以太网 / 网络接口", "Ethernet / Network")
+    case "Bridge Network": return L("桥接网络", "Bridge Network")
+    case "VPN Tunnel": return L("VPN 隧道", "VPN Tunnel")
+    default: return canonical
+    }
+}
+
 struct IPv4Network: Identifiable, Hashable, Sendable {
     let address: UInt32
     let netmask: UInt32
@@ -106,7 +122,7 @@ struct NetworkInterfaceInfo: Identifiable, Hashable, Sendable {
 
     var id: String { name }
     var primaryIPv4: IPv4Network? { ipv4.first }
-    var kindLabel: String { displayName.isEmpty ? name : displayName }
+    var kindLabel: String { displayName.isEmpty ? name : localizedInterfaceName(displayName) }
 
     var isScannable: Bool {
         guard isUp, isRunning, !isLoopback, !isPointToPoint, let net = primaryIPv4 else { return false }
@@ -127,7 +143,7 @@ struct LANInterface: Identifiable, Hashable, Sendable {
     let gateway: String?
 
     var id: String { "\(name)-\(network.addressString)" }
-    var title: String { displayName.isEmpty ? name : displayName }
+    var title: String { displayName.isEmpty ? name : localizedInterfaceName(displayName) }
     var hostCount: Int { network.hostCount }
     var isSupported: Bool { hostCount >= 2 && hostCount <= 4094 }
 }
@@ -202,16 +218,16 @@ enum DeviceKind: String, Hashable, Sendable {
 
     var label: String {
         switch self {
-        case .router: "路由器 / 网关"
-        case .computer: "电脑"
-        case .phone: "手机"
-        case .tablet: "平板"
-        case .printer: "打印机"
-        case .tv: "电视 / 投影"
-        case .speaker: "音箱 / 音频"
-        case .nas: "NAS / 存储"
-        case .iot: "智能家居"
-        case .unknown: "未知设备"
+        case .router: L("路由器 / 网关", "Router / Gateway")
+        case .computer: L("电脑", "Computer")
+        case .phone: L("手机", "Phone")
+        case .tablet: L("平板", "Tablet")
+        case .printer: L("打印机", "Printer")
+        case .tv: L("电视 / 投影", "TV / Projector")
+        case .speaker: L("音箱 / 音频", "Speaker / Audio")
+        case .nas: L("NAS / 存储", "NAS / Storage")
+        case .iot: L("智能家居", "Smart Home")
+        case .unknown: L("未知设备", "Unknown Device")
         }
     }
 
@@ -237,7 +253,7 @@ struct OpenPort: Identifiable, Hashable, Sendable {
     let latencyMS: Double?
 
     var id: Int { port }
-    var displayService: String { service.isEmpty ? "未知服务" : service }
+    var displayService: String { service.isEmpty ? L("未知服务", "Unknown Service") : service }
 }
 
 struct BonjourService: Identifiable, Hashable, Sendable {
@@ -284,11 +300,11 @@ struct DiscoveredDevice: Identifiable, Hashable, Sendable {
             let trimmed = hostname.hasSuffix(".local") ? String(hostname.dropLast(6)) : hostname
             if !trimmed.isEmpty { return trimmed }
         }
-        if isGateway { return "网关设备" }
+        if isGateway { return L("网关设备", "Gateway") }
         // Short vendor names make friendly titles ("Nintendo"), while long corporate
         // names stay in the vendor chip so the title does not turn into a truncated legal name.
         if let vendor, !vendor.isEmpty, vendor.count <= 18 { return vendor }
-        return "未知设备"
+        return L("未知设备", "Unknown Device")
     }
 
     var kind: DeviceKind {
@@ -362,17 +378,17 @@ enum ScanProfile: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .quick: "极速"
-        case .balanced: "均衡"
-        case .deep: "深度"
+        case .quick: L("极速", "Quick")
+        case .balanced: L("均衡", "Balanced")
+        case .deep: L("深度", "Deep")
         }
     }
 
     var subtitle: String {
         switch self {
-        case .quick: "约 1–2 秒 · 快速了解网络"
-        case .balanced: "约 2–3 秒 · 推荐"
-        case .deep: "约 3–5 秒 · 更多端口"
+        case .quick: L("约 1–2 秒 · 快速了解网络", "~1–2 s · Fast overview")
+        case .balanced: L("约 2–3 秒 · 推荐", "~2–3 s · Recommended")
+        case .deep: L("约 3–5 秒 · 更多端口", "~3–5 s · More ports")
         }
     }
 

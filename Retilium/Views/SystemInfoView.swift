@@ -7,18 +7,18 @@ struct SystemInfoView: View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 18) {
                 PageHeader(
-                    title: "系统信息",
-                    subtitle: "Apple Silicon 硬件、macOS 软件版本与本机网络接口详情。",
+                    title: L("系统信息", "System Info"),
+                    subtitle: L("Apple Silicon 硬件、macOS 软件版本与本机网络接口详情。", "Apple Silicon hardware, macOS version and local network interface details."),
                     symbol: AppSection.system.symbol
                 ) {
                     HStack(spacing: 9) {
                         Button {
                             NotificationCenter.default.post(name: .requestReportPreview, object: nil)
                         } label: {
-                            Label("快速查看报告", systemImage: "doc.text.magnifyingglass")
+                            Label(L("快速查看报告", "Quick Look Report"), systemImage: "doc.text.magnifyingglass")
                         }
                         .buttonStyle(SecondaryButtonStyle())
-                        .help("使用 Quick Look 预览完整网络诊断报告（⇧⌘P）")
+                        .help(L("使用 Quick Look 预览完整网络诊断报告（⇧⌘P）", "Preview the full network diagnostics report with Quick Look (⇧⌘P)"))
 
                         Button {
                             Task { await system.reload() }
@@ -26,10 +26,10 @@ struct SystemInfoView: View {
                             if system.isLoading {
                                 HStack(spacing: 6) {
                                     ProgressView().controlSize(.small)
-                                    Text("刷新中…")
+                                    Text(L("刷新中…", "Refreshing…"))
                                 }
                             } else {
-                                Label("刷新", systemImage: "arrow.clockwise")
+                                Label(L("刷新", "Refresh"), systemImage: "arrow.clockwise")
                             }
                         }
                         .buttonStyle(PrimaryButtonStyle())
@@ -64,7 +64,7 @@ struct SystemInfoView: View {
             HeroCard(padding: 24) {
                 HStack(spacing: 12) {
                     ProgressView().controlSize(.small).tint(.white)
-                    Text("正在读取 Apple Silicon 硬件与 macOS 信息…")
+                    Text(L("正在读取 Apple Silicon 硬件与 macOS 信息…", "Reading Apple Silicon hardware and macOS information…"))
                         .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(Color.white.opacity(0.8))
                     Spacer()
@@ -108,7 +108,7 @@ struct SystemInfoView: View {
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
-                        Text("型号标识 \(hw.modelIdentifier) · \(hw.architecture) · \(snapshot.software.osName) \(snapshot.software.osVersion)")
+                        Text(L("型号标识 \(hw.modelIdentifier) · \(hw.architecture) · \(snapshot.software.osName) \(snapshot.software.osVersion)", "Model \(hw.modelIdentifier) · \(hw.architecture) · \(snapshot.software.osName) \(snapshot.software.osVersion)"))
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(Color.white.opacity(0.6))
                             .lineLimit(1)
@@ -116,11 +116,11 @@ struct SystemInfoView: View {
                     }
                     Spacer(minLength: 10)
                     HStack(spacing: 0) {
-                        heroSpec(label: "CPU", value: "\(hw.totalCores)", unit: "核", detail: "\(hw.performanceCores) 性能 + \(hw.efficiencyCores) 能效")
+                        heroSpec(label: "CPU", value: "\(hw.totalCores)", unit: L("核", "cores"), detail: L("\(hw.performanceCores) 性能 + \(hw.efficiencyCores) 能效", "\(hw.performanceCores)P + \(hw.efficiencyCores)E"))
                         heroSpecDivider
-                        heroSpec(label: "GPU", value: hw.gpuCores.map { "\($0)" } ?? "—", unit: "核", detail: "Metal 图形")
+                        heroSpec(label: "GPU", value: hw.gpuCores.map { "\($0)" } ?? "—", unit: L("核", "cores"), detail: L("Metal 图形", "Metal GPU"))
                         heroSpecDivider
-                        heroSpec(label: "内存", value: ByteFormatter.memory(hw.memoryBytes), unit: "", detail: "统一内存")
+                        heroSpec(label: L("内存", "Memory"), value: ByteFormatter.memory(hw.memoryBytes), unit: "", detail: L("统一内存", "Unified Memory"))
                     }
                 }
 
@@ -128,11 +128,11 @@ struct SystemInfoView: View {
                     HStack {
                         HStack(spacing: 6) {
                             Image(systemName: "internaldrive").font(.system(size: 10.5, weight: .semibold))
-                            Text("内置存储").font(.system(size: 11.5, weight: .semibold))
+                            Text(L("内置存储", "Internal Storage")).font(.system(size: 11.5, weight: .semibold))
                         }
                         .foregroundStyle(Color.white.opacity(0.62))
                         Spacer()
-                        Text("已用 \(ByteFormatter.storage(hw.storageUsedBytes)) / 共 \(ByteFormatter.storage(hw.storageTotalBytes)) · 可用 \(ByteFormatter.storage(hw.storageFreeBytes))")
+                        Text(L("已用 \(ByteFormatter.storage(hw.storageUsedBytes)) / 共 \(ByteFormatter.storage(hw.storageTotalBytes)) · 可用 \(ByteFormatter.storage(hw.storageFreeBytes))", "\(ByteFormatter.storage(hw.storageUsedBytes)) used of \(ByteFormatter.storage(hw.storageTotalBytes)) · \(ByteFormatter.storage(hw.storageFreeBytes)) free"))
                             .font(.system(size: 11, weight: .medium, design: .monospaced))
                             .foregroundStyle(Color.white.opacity(0.58))
                     }
@@ -189,26 +189,26 @@ struct SystemInfoView: View {
         return HStack(alignment: .top, spacing: 16) {
             GlassCard(padding: 18, radius: 12) {
                 VStack(alignment: .leading, spacing: 13) {
-                    cardHeader(symbol: "cpu", tint: Theme.accent, title: "硬件详情", subtitle: "Apple Silicon 片上系统")
+                    cardHeader(symbol: "cpu", tint: Theme.accent, title: L("硬件详情", "Hardware"), subtitle: L("Apple Silicon 片上系统", "Apple Silicon system on a chip"))
                     VStack(spacing: 9) {
-                        detailRow("机型名称", hw.modelName)
-                        detailRow("型号标识", hw.modelIdentifier, mono: true)
-                        detailRow("芯片", hw.chip)
-                        detailRow("架构", hw.architecture, mono: true)
-                        detailRow("CPU 核心", "\(hw.totalCores) 核（\(hw.performanceCores) 性能 + \(hw.efficiencyCores) 能效）")
-                        detailRow("GPU 核心", hw.gpuCores.map { "\($0) 核" } ?? "—")
-                        detailRow("统一内存", ByteFormatter.memory(hw.memoryBytes), mono: true)
-                        detailRow("内置存储", "\(ByteFormatter.storage(hw.storageUsedBytes)) 已用 / \(ByteFormatter.storage(hw.storageTotalBytes)) 总计")
+                        detailRow(L("机型名称", "Model Name"), hw.modelName)
+                        detailRow(L("型号标识", "Model ID"), hw.modelIdentifier, mono: true)
+                        detailRow(L("芯片", "Chip"), hw.chip)
+                        detailRow(L("架构", "Architecture"), hw.architecture, mono: true)
+                        detailRow(L("CPU 核心", "CPU Cores"), L("\(hw.totalCores) 核（\(hw.performanceCores) 性能 + \(hw.efficiencyCores) 能效）", "\(hw.totalCores) cores (\(hw.performanceCores) performance + \(hw.efficiencyCores) efficiency)"))
+                        detailRow(L("GPU 核心", "GPU Cores"), hw.gpuCores.map { L("\($0) 核", "\($0) cores") } ?? "—")
+                        detailRow(L("统一内存", "Unified Memory"), ByteFormatter.memory(hw.memoryBytes), mono: true)
+                        detailRow(L("内置存储", "Internal Storage"), L("\(ByteFormatter.storage(hw.storageUsedBytes)) 已用 / \(ByteFormatter.storage(hw.storageTotalBytes)) 总计", "\(ByteFormatter.storage(hw.storageUsedBytes)) used / \(ByteFormatter.storage(hw.storageTotalBytes)) total"))
                         if let bootROM = hw.bootROMVersion {
-                            detailRow("启动固件", bootROM, mono: true)
+                            detailRow(L("启动固件", "Boot ROM"), bootROM, mono: true)
                         }
                         if let loader = hw.osLoaderVersion {
-                            detailRow("系统加载器", loader, mono: true)
+                            detailRow(L("系统加载器", "OS Loader"), loader, mono: true)
                         }
                         if !hw.displays.isEmpty {
                             Divider().opacity(0.5).padding(.vertical, 2)
                             ForEach(hw.displays) { display in
-                                detailRow(display.isMain ? "主显示器" : "显示器", "\(display.name) · \(display.resolution)")
+                                detailRow(display.isMain ? L("主显示器", "Main Display") : L("显示器", "Display"), "\(display.name) · \(display.resolution)")
                             }
                         }
                     }
@@ -218,19 +218,19 @@ struct SystemInfoView: View {
 
             GlassCard(padding: 18, radius: 12) {
                 VStack(alignment: .leading, spacing: 13) {
-                    cardHeader(symbol: "gearshape", tint: Theme.blue, title: "软件详情", subtitle: "macOS 与运行环境")
+                    cardHeader(symbol: "gearshape", tint: Theme.blue, title: L("软件详情", "Software"), subtitle: L("macOS 与运行环境", "macOS and runtime environment"))
                     VStack(spacing: 9) {
-                        detailRow("操作系统", "\(sw.osName) \(sw.osVersion)")
-                        detailRow("构建版本", sw.osBuild, mono: true)
-                        detailRow("内核版本", sw.kernelVersion, mono: true)
-                        detailRow("运行时间", DurationFormatter.uptime(sw.uptime))
-                        detailRow("计算机名", sw.computerName)
-                        detailRow("主机名", sw.hostName, mono: true)
-                        detailRow("用户名", sw.userName)
-                        detailRow("默认 Shell", sw.shell, mono: true)
-                        detailRow("区域设置", sw.localeIdentifier, mono: true)
-                        detailRow("时区", sw.timeZoneIdentifier, mono: true)
-                        detailRow("Retilium", "版本 \(sw.appVersion)", mono: true)
+                        detailRow(L("操作系统", "Operating System"), "\(sw.osName) \(sw.osVersion)")
+                        detailRow(L("构建版本", "Build"), sw.osBuild, mono: true)
+                        detailRow(L("内核版本", "Kernel"), sw.kernelVersion, mono: true)
+                        detailRow(L("运行时间", "Uptime"), DurationFormatter.uptime(sw.uptime))
+                        detailRow(L("计算机名", "Computer Name"), sw.computerName)
+                        detailRow(L("主机名", "Host Name"), sw.hostName, mono: true)
+                        detailRow(L("用户名", "User Name"), sw.userName)
+                        detailRow(L("默认 Shell", "Default Shell"), sw.shell, mono: true)
+                        detailRow(L("区域设置", "Locale"), sw.localeIdentifier, mono: true)
+                        detailRow(L("时区", "Time Zone"), sw.timeZoneIdentifier, mono: true)
+                        detailRow("Retilium", L("版本 \(sw.appVersion)", "Version \(sw.appVersion)"), mono: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -271,9 +271,9 @@ struct SystemInfoView: View {
         GlassCard(padding: 18, radius: 12) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
-                    cardHeader(symbol: "network", tint: Theme.violet, title: "网络接口", subtitle: "接口、地址、网关与 DNS")
+                    cardHeader(symbol: "network", tint: Theme.violet, title: L("网络接口", "Network Interfaces"), subtitle: L("接口、地址、网关与 DNS", "Interfaces, addresses, gateway and DNS"))
                     Spacer()
-                    Text("\(network.activeInterfaces.count) 个活动接口")
+                    Text(L("\(network.activeInterfaces.count) 个活动接口", "\(network.activeInterfaces.count) active interfaces"))
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 8)
@@ -282,8 +282,8 @@ struct SystemInfoView: View {
                 }
 
                 FlowLayout(spacing: 7) {
-                    TagView(text: "主机名 \(network.hostName)", color: Theme.accent, icon: "desktopcomputer")
-                    TagView(text: "默认网关 \(network.defaultGateway ?? "—")", color: Theme.amber, icon: "arrow.triangle.branch")
+                    TagView(text: L("主机名 \(network.hostName)", "Host \(network.hostName)"), color: Theme.accent, icon: "desktopcomputer")
+                    TagView(text: L("默认网关 \(network.defaultGateway ?? "—")", "Gateway \(network.defaultGateway ?? "—")"), color: Theme.amber, icon: "arrow.triangle.branch")
                     if network.dnsServers.isEmpty {
                         TagView(text: "DNS —", color: Theme.blue, icon: "globe")
                     } else {
@@ -292,14 +292,14 @@ struct SystemInfoView: View {
                         }
                     }
                     ForEach(network.searchDomains, id: \.self) { domain in
-                        TagView(text: "搜索域 \(domain)", color: Theme.violet, icon: "magnifyingglass")
+                        TagView(text: L("搜索域 \(domain)", "Search Domain \(domain)"), color: Theme.violet, icon: "magnifyingglass")
                     }
                 }
 
                 Divider().opacity(0.5)
 
                 if network.interfaces.isEmpty {
-                    Text("未检测到可显示的网络接口。")
+                    Text(L("未检测到可显示的网络接口。", "No displayable network interfaces were detected."))
                         .font(.system(size: 12.5))
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 8)
@@ -329,12 +329,12 @@ struct SystemInfoView: View {
                         .padding(.vertical, 1.5)
                         .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.06)))
                     if isPrimary {
-                        TagView(text: "主接口", color: Theme.accent)
+                        TagView(text: L("主接口", "Primary"), color: Theme.accent)
                     }
                 }
                 HStack(spacing: 5) {
                     Circle().fill(iface.isRunning ? Theme.green : Color.secondary.opacity(0.5)).frame(width: 6, height: 6)
-                    Text(iface.isRunning ? "已连接" : "未连接")
+                    Text(iface.isRunning ? L("已连接", "Connected") : L("未连接", "Disconnected"))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.secondary)
                     if let mac = iface.macAddress {

@@ -56,7 +56,7 @@ enum SystemInfoService {
                 }
                 guard let screens = chip["spdisplays_ndrvs"] as? [[String: Any]] else { continue }
                 for screen in screens {
-                    let name = screen["_name"] as? String ?? "显示器"
+                    let name = screen["_name"] as? String ?? L("显示器", "Display")
                     let pixels = screen["_spdisplays_pixels"] as? String
                     let resolution = screen["_spdisplays_resolution"] as? String ?? screen["spdisplays_resolution"] as? String
                     let combined: String
@@ -64,7 +64,7 @@ enum SystemInfoService {
                         let hz = resolution.split(separator: "@").last?.trimmingCharacters(in: .whitespaces)
                         combined = hz.map { "\(pixels) · \($0)" } ?? pixels
                     } else {
-                        combined = pixels ?? resolution ?? "分辨率未知"
+                        combined = pixels ?? resolution ?? L("分辨率未知", "Unknown resolution")
                     }
                     let isMain = (screen["spdisplays_main"] as? String) == "spdisplays_yes"
                     let isOnline = (screen["spdisplays_online"] as? String) != "spdisplays_no"

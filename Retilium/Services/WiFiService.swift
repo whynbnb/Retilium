@@ -8,9 +8,9 @@ enum WiFiServiceError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noInterface: "未找到 Wi-Fi 网卡"
-        case .poweredOff: "Wi-Fi 当前已关闭"
-        case .scanFailed(let message): "Wi-Fi 扫描失败：\(message)"
+        case .noInterface: L("未找到 Wi-Fi 网卡", "No Wi-Fi interface found")
+        case .poweredOff: L("Wi-Fi 当前已关闭", "Wi-Fi is turned off")
+        case .scanFailed(let message): L("Wi-Fi 扫描失败：\(message)", "Wi-Fi scan failed: \(message)")
         }
     }
 }
@@ -103,7 +103,7 @@ enum WiFiService {
                 channelWidth: channel.map { widthLabel($0.channelWidth) },
                 phyMode: phyModeLabel(for: network),
                 security: security,
-                isOpen: security == "开放",
+                isOpen: security == L("开放", "Open"),
                 isConnected: connected
             ))
         }
@@ -159,7 +159,7 @@ enum WiFiService {
         case 1: "2.4 GHz"
         case 2: "5 GHz"
         case 3: "6 GHz"
-        default: "未知频段"
+        default: L("未知频段", "Unknown band")
         }
     }
 
@@ -169,7 +169,7 @@ enum WiFiService {
         case 2: "40 MHz"
         case 3: "80 MHz"
         case 4: "160 MHz"
-        default: "未知带宽"
+        default: L("未知带宽", "Unknown width")
         }
     }
 
@@ -197,9 +197,11 @@ enum WiFiService {
 
     static func securityLabel(for network: CWNetwork) -> String {
         let candidates: [(Int, String)] = [
-            (12, "WPA3 企业"), (11, "WPA3"), (13, "WPA3 过渡"), (10, "WPA2/3 企业"), (9, "WPA2 企业"),
-            (5, "WPA2/3"), (4, "WPA2"), (8, "WPA 企业"), (7, "WPA 企业"), (3, "WPA 混合"), (2, "WPA"),
-            (14, "OWE"), (15, "OWE 过渡"), (6, "动态 WEP"), (1, "WEP")
+            (12, L("WPA3 企业", "WPA3 Enterprise")), (11, "WPA3"), (13, L("WPA3 过渡", "WPA3 Transition")),
+            (10, L("WPA2/3 企业", "WPA2/3 Enterprise")), (9, L("WPA2 企业", "WPA2 Enterprise")),
+            (5, "WPA2/3"), (4, "WPA2"), (8, L("WPA 企业", "WPA Enterprise")), (7, L("WPA 企业", "WPA Enterprise")),
+            (3, L("WPA 混合", "WPA Mixed")), (2, "WPA"),
+            (14, "OWE"), (15, L("OWE 过渡", "OWE Transition")), (6, L("动态 WEP", "Dynamic WEP")), (1, "WEP")
         ]
         for (raw, label) in candidates {
             if let security = CWSecurity(rawValue: raw), network.supportsSecurity(security) {
@@ -207,27 +209,27 @@ enum WiFiService {
             }
         }
         if let none = CWSecurity(rawValue: 0), network.supportsSecurity(none) {
-            return "开放"
+            return L("开放", "Open")
         }
-        return "未知"
+        return L("未知", "Unknown")
     }
 
     static func securityLabel(_ raw: Int) -> String {
         switch raw {
-        case 0: "开放"
+        case 0: L("开放", "Open")
         case 1: "WEP"
         case 2, 3: "WPA"
         case 4: "WPA2"
         case 5: "WPA2/WPA3"
-        case 6: "动态 WEP"
-        case 7, 8: "WPA 企业"
-        case 9: "WPA2 企业"
-        case 10: "WPA2/WPA3 企业"
+        case 6: L("动态 WEP", "Dynamic WEP")
+        case 7, 8: L("WPA 企业", "WPA Enterprise")
+        case 9: L("WPA2 企业", "WPA2 Enterprise")
+        case 10: L("WPA2/WPA3 企业", "WPA2/WPA3 Enterprise")
         case 11: "WPA3"
-        case 12: "WPA3 企业"
-        case 13: "WPA3 过渡"
+        case 12: L("WPA3 企业", "WPA3 Enterprise")
+        case 13: L("WPA3 过渡", "WPA3 Transition")
         case 14, 15: "OWE"
-        default: "未知"
+        default: L("未知", "Unknown")
         }
     }
 }

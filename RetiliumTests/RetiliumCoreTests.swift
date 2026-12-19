@@ -478,6 +478,75 @@ final class LocalizationAndSettingsTests: XCTestCase {
         XCTAssertTrue(monitor.history.isEmpty)
     }
 
+    func testLANExportCSVAndJSON() throws {
+        L10n.apply(.english)
+        let when = Date(timeIntervalSince1970: 1_700_000_000)
+        var deviceA = DiscoveredDevice(
+            ip: "192.168.31.20", macAddress: "AA:BB:CC:DD:EE:20", vendor: "Acme, Inc.", hostname: "nas",
+            bonjourName: "My \"NAS\"", openPorts: [
+                OpenPort(port: 445, service: "microsoft-ds", latencyMS: 1.5),
+                OpenPort(port: 22, service: "ssh", latencyMS: 0.8)
+            ],
+            bonjourServices: [
+                BonjourService(name: "My NAS", type: "_smb._tcp", port: 445, hostname: "nas.local", txt: ["model": "X1"])
+            ],
+            latencyMS: 1.5, discoveryMethods: [.tcp, .arp], lastSeen: when, isGateway: false
+        )
+        deviceA.customName = "Home, \"NAS\""
+        deviceA.dnsName = "nas.lan"
+        deviceA.smbName = "NAS"
+        deviceA.smbDomain = "WORKGROUP"
+        deviceA.identification = "Mac16,10"
+        deviceA.ipv6LinkLocal = ["fe80::1"]
+        deviceA.icmpLatencyMS = 2.0
+        deviceA.tcpLatencyMS = 0.8
+
+        let deviceB = DiscoveredDevice(
+            ip: "192.168.31.1", macAddress: nil, vendor: nil, hostname: nil, bonjourName: nil,
+            openPorts: [], bonjourServices: [], latencyMS: nil, discoveryMethods: [.icmp],
+            lastSeen: when, isGateway: true
+        )
+        let interface = LANInterface(
+            name: "en0", displayName: "Ethernet",
+            network: IPv4Network(address: IPv4.parse("192.168.31.42")!, netmask: IPv4.mask(forPrefix: 24), prefixLength: 24),
+            macAddress: "AA:BB:CC:DD:EE:42", index: 1, isPrimary: true, gateway: "192.168.31.1"
+        )
+
+        let csv = LANExporter.csv(devices: [deviceA, deviceB], scannedAt: when, interface: interface)
+        XCTAssertTrue(csv.hasPrefix("\u{FEFF}Name,Custom Name,IP,"))
+        let rows = csv.split(separator: "\r\n", omittingEmptySubsequences: true)
+        XCTAssertEqual(rows.count, 3)
+        // Sorted by IP: gateway first, then the NAS.
+        XCTAssertTrue(rows[1].contains(",192.168.31.1,"))
+        XCTAssertTrue(rows[2].contains("\"Home, \"\"NAS\"\"\""))
+        XCTAssertTrue(rows[2].contains("\"Acme, Inc.\""))
+        XCTAssertTrue(rows[2].contains("22 (ssh); 445 (microsoft-ds)"))
+        XCTAssertTrue(rows[2].contains("_smb._tcp|My NAS|445"))
+        XCTAssertTrue(rows[2].contains("ARP; TCP"))
+        XCTAssertTrue(rows[2].hasSuffix(",false,false,,\(when.ISO8601Format())"))
+        XCTAssertEqual(LANExporter.escapeCSV("plain"), "plain")
+        XCTAssertEqual(LANExporter.escapeCSV("a\nb"), "\"a\nb\"")
+
+        let data = try LANExporter.jsonData(devices: [deviceA, deviceB], scannedAt: when, interface: interface, generatedAt: when)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(json["device_count"] as? Int, 2)
+        let exported = try XCTUnwrap(json["devices"] as? [[String: Any]])
+        XCTAssertEqual(exported.first?["ip"] as? String, "192.168.31.1")
+        XCTAssertEqual(exported.first?["is_gateway"] as? Bool, true)
+        let nas = try XCTUnwrap(exported.last)
+        XCTAssertEqual(nas["name"] as? String, "Home, \"NAS\"")
+        XCTAssertEqual(nas["custom_name"] as? String, "Home, \"NAS\"")
+        XCTAssertEqual(nas["dns_name"] as? String, "nas.lan")
+        XCTAssertEqual(nas["smb_domain"] as? String, "WORKGROUP")
+        XCTAssertEqual(nas["discovery_methods"] as? [String], ["ARP", "TCP"])
+        XCTAssertEqual((nas["open_ports"] as? [[String: Any]])?.first?["port"] as? Int, 22)
+        XCTAssertEqual((json["interface"] as? [String: Any])?["cidr"] as? String, "192.168.31.42/24")
+        let document = try JSONDecoder.iso8601.decode(LANExportDocument.self, from: data)
+        XCTAssertEqual(document.devices.count, 2)
+        XCTAssertEqual(document.generated_at, when)
+        L10n.apply(.chinese)
+    }
+
     func testSettingsPersistLanguageAndTheme() {
         let suiteName = "RetiliumTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

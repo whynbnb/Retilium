@@ -65,6 +65,7 @@
 		E4DE20C1E1213EC8D9D9209E /* apple-models.json in Resources */ = {isa = PBXBuildFile; fileRef = F7D3D72FED73837A34527BE0 /* apple-models.json */; };
 		EF298CFC1D570E28871F4A7A /* LANScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE6743FA79C512E95D502F5 /* LANScanner.swift */; };
 		F01247B08B9FE960F0F894FC /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C4CC2B58160DACA2E42C5C0E /* InfoPlist.strings */; };
+		F18666340C8BEE35286B91FE /* LANExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71EC8CFC008B489757390536 /* LANExporter.swift */; };
 		F1C45D069225857090F08FC3 /* DeviceActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF32C45F399BD623A2A66D53 /* DeviceActions.swift */; };
 		FA651FDF8B80747E775C8E17 /* SystemModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 647AE7DC79AAD5C639D7813E /* SystemModels.swift */; };
 /* End PBXBuildFile section */
@@ -111,6 +112,7 @@
 		604934D8E41DAA6AAB53D7E7 /* WiFiViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiViewModel.swift; sourceTree = "<group>"; };
 		629D7272C4D5BDCC371E5C9C /* WiFiView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiView.swift; sourceTree = "<group>"; };
 		647AE7DC79AAD5C639D7813E /* SystemModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemModels.swift; sourceTree = "<group>"; };
+		71EC8CFC008B489757390536 /* LANExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANExporter.swift; sourceTree = "<group>"; };
 		7E99135234E9BBD5E7E30AD0 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		896C2EC78A4B750ABEE74A5B /* NetworkModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkModels.swift; sourceTree = "<group>"; };
 		8AB0D2A53E4FC9BA4DC54AEC /* WirelessModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WirelessModels.swift; sourceTree = "<group>"; };
@@ -237,6 +239,7 @@
 				F088F7162AC084004049B728 /* DeviceIdentification.swift */,
 				DFFE491BB51BE0830DBE80DD /* ICMPPinger.swift */,
 				527F342F71414F68844B3798 /* IPv6Discovery.swift */,
+				71EC8CFC008B489757390536 /* LANExporter.swift */,
 				1EE6743FA79C512E95D502F5 /* LANScanner.swift */,
 				CEE149CAED0E2B73303E1D42 /* LocalNetworkPermission.swift */,
 				9376CF6061FE408FF333EE44 /* LocalPortService.swift */,
@@ -430,6 +433,7 @@
 				A5ED41594C3B691937659337 /* ICMPPinger.swift in Sources */,
 				4056C80074F8E1230769427D /* IPv6Discovery.swift in Sources */,
 				AB4F1804A3E6F81810317BE6 /* InspectorSidebar.swift in Sources */,
+				F18666340C8BEE35286B91FE /* LANExporter.swift in Sources */,
 				EF298CFC1D570E28871F4A7A /* LANScanner.swift in Sources */,
 				DE418213D36244BB05E3E13F /* LANScannerView.swift in Sources */,
 				8FF0A3955A62C8447C979251 /* LANScannerViewModel.swift in Sources */,

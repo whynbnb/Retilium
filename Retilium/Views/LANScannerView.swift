@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct LANScannerView: View {
     @Environment(LANScannerViewModel.self) private var model
@@ -176,6 +177,8 @@ struct LANScannerView: View {
                         .padding(.vertical, 7)
                         .background(Capsule().fill(Theme.accent.opacity(0.10)))
                     }
+                    exportMenu
+
                     Button {
                         model.clearResults()
                     } label: {
@@ -199,6 +202,64 @@ struct LANScannerView: View {
                     .keyboardShortcut("r", modifiers: [.command])
                     .help(model.isScanning ? L("取消当前扫描", "Cancel the current scan") : L("重新扫描所选子网（⌘R）", "Rescan the selected subnet (⌘R)"))
                 }
+        }
+    }
+
+    private var exportMenu: some View {
+        Menu {
+            Button {
+                exportLAN(.csv)
+            } label: {
+                Label(LANExportFormat.csv.title, systemImage: "tablecells")
+            }
+            Button {
+                exportLAN(.json)
+            } label: {
+                Label(LANExportFormat.json.title, systemImage: "curlybraces")
+            }
+        } label: {
+            Label(L("导出", "Export"), systemImage: "square.and.arrow.up")
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 7)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.055)))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.8))
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(model.filteredDevices.isEmpty)
+        .help(L("导出当前筛选后的设备列表（CSV / JSON）", "Export the currently filtered device list (CSV / JSON)"))
+    }
+
+    private func exportLAN(_ format: LANExportFormat) {
+        let devices = model.filteredDevices
+        guard !devices.isEmpty else { return }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let stamp = formatter.string(from: Date())
+        let panel = NSSavePanel()
+        panel.title = L("导出局域网扫描结果", "Export LAN Scan Results")
+        panel.nameFieldStringValue = "Retilium-LAN-\(stamp).\(format.fileExtension)"
+        panel.allowedContentTypes = [format == .csv ? .commaSeparatedText : .json]
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let scannedAt = model.lastScan?.scannedAt
+            let interface = model.selectedInterface
+            let data: Data
+            if format == .csv {
+                data = Data(LANExporter.csv(devices: devices, scannedAt: scannedAt, interface: interface).utf8)
+            } else {
+                data = try LANExporter.jsonData(devices: devices, scannedAt: scannedAt, interface: interface)
+            }
+            try data.write(to: url, options: .atomic)
+            model.notifyAction(L("已导出 \(devices.count) 台设备到 \(url.lastPathComponent)", "Exported \(devices.count) devices to \(url.lastPathComponent)"))
+        } catch {
+            model.notifyAction(L("导出失败：\(error.localizedDescription)", "Export failed: \(error.localizedDescription)"))
         }
     }
 

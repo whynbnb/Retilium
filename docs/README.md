@@ -45,6 +45,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
 - **Device cards:** inferred device kind (router, computer, phone, tablet, printer, TV, speaker, NAS, smart-home, unknown), name, IP, vendor/MAC, latency, open ports, Bonjour services and discovery methods. Local entries add a “This Mac” badge and their interface name (`en0`, `en1`, …) next to the IP.
 - **Quick actions & Wake on LAN:** right-click a card or list row (or use the Quick Actions card in the inspector) to copy the IP, MAC or a plain-text device summary, open a detected web interface (`http`/`https` on common ports) or file share (`smb://` / `afp://`), copy an `ssh` command, or send a Wake-on-LAN magic packet (UDP port 9; limited broadcast, directed subnet broadcast and the device's unicast address). Wake-on-LAN is offered for non-local devices with a valid MAC and needs no extra privileges.
 - **Custom names & Clear Results:** the pencil button in the inspector header edits a device's display name; aliases are persisted (`settings.lan.aliases`, keyed by MAC or IP), override every discovered name on cards, lists, dashboard, search and reports, and can be reset to the default name. The **Clear Results** button in the header drops the current scan results and selection while keeping custom names, view options and the “Include This Mac” preference.
+- **Export:** the header **Export** menu saves the currently filtered device list (sorted by IP) as a CSV spreadsheet (UTF-8 BOM, RFC 4180 quoting) or a JSON snapshot containing scan/interface metadata and every device field: custom name, MAC/vendor, kind, identification, host/DNS/mDNS/SMB names, latencies, open ports, Bonjour services with TXT records, IPv6 addresses, discovery methods and last-seen timestamps.
 - Search, “only with open ports” filter, and sorting by IP, name, port count or latency.
 - **Card / list view toggle** in the header; the preference is remembered per screen (`settings.viewMode.lan`).
 - **Device inspector:** identity, Bonjour services and all TXT records, open ports, and **deep TCP port scans**. Detailed rows also include IP scope (private / link-local / CGNAT / public), MAC type (universally administered vs. randomized locally administered), OUI prefix, device identification (model), mDNS name, DNS (PTR) name, SMB name and domain, IPv6 link-local and global addresses, scanned subnet, last-seen time and a latency breakdown (ICMP Echo, TCP handshake, best latency). It opens as a fast floating overlay sidebar on the right, toggled from the native toolbar button (with the standard circular glass appearance) or by selecting a device card, so showing or hiding it never resizes the device grid or operation panel:
@@ -130,7 +131,7 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **52 tests**, all passing:
+There are currently **53 tests**, all passing:
 
 - IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
@@ -139,6 +140,7 @@ There are currently **52 tests**, all passing:
 - Enrichment parsers and helpers: captured NBSTAT response fixtures (SMB name and workgroup), EUI-64 link-local derivation, IPv6 classification, IPv6 attribution by EUI-64 / NDP MAC / interface / hostname AAAA, and the bundled Apple model identifier table with Bonjour TXT extraction.
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
 - **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme; WiFi authorization-status mapping and Local Network `PolicyDenied` error classification.
+- **LAN export:** RFC 4180 CSV escaping, BOM/header layout, IP ordering, JSON snapshot fields and ISO-8601 round-trip decoding.
 - **Throughput:** 32-bit counter wrap/reset handling, multi-interface rate aggregation and `NetworkThroughputMonitor` baseline, history-limit and pause re-baselining behaviour; byte-rate formatting.
 - **Device actions:** Wake-on-LAN magic-packet construction and MAC normalization (colon, dash, dotted and bare hex; rejecting multicast/all-zero addresses), broadcast target selection, web/file-share URL selection and summary generation.
 
@@ -195,6 +197,7 @@ Retilium/
 │   ├── PortScanner.swift          # Single-thread poll event-loop non-blocking scanner
 │   ├── BonjourDiscovery.swift     # DNS-SD meta-query → browse → resolve → address lookup
 │   ├── OUIStore.swift             # Offline OUI vendor lookup
+│   ├── LANExporter.swift          # CSV / JSON export documents for LAN results
 │   ├── LANScanner.swift           # Multi-channel orchestration, progress, merging
 │   ├── ReverseDNSService.swift    # Concurrent PTR hostname lookups (bounded worker pool + deadline)
 │   ├── NetBIOSService.swift       # UDP/137 NBSTAT queries for SMB name & workgroup

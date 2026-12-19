@@ -275,6 +275,20 @@ final class RetiliumCoreTests: XCTestCase {
         XCTAssertEqual(WiFiChannelInfo.frequencyMHz(channel: 36, band: "5 GHz"), 5180)
         XCTAssertEqual(WiFiChannelInfo.frequencyMHz(channel: 1, band: "6 GHz"), 5955)
     }
+
+    func testCStringBufferDecodingStopsAtFirstNullByte() {
+        XCTAssertEqual(String(cBuffer: [CChar]("Retilium".utf8.map { CChar(bitPattern: $0) })), "Retilium")
+        // Trailing zeros and stale bytes after the terminator are ignored.
+        let terminated = [CChar]("en0".utf8.map { CChar(bitPattern: $0) }) + [0, 65, 66]
+        XCTAssertEqual(String(cBuffer: terminated), "en0")
+        // UTF-8 multibyte characters survive the signed CChar round trip.
+        let utf8 = "局域网".utf8.map { CChar(bitPattern: $0) }
+        XCTAssertEqual(String(cBuffer: utf8 + [0]), "局域网")
+        // Buffers without a terminator decode fully; empty buffers decode to an empty string.
+        XCTAssertEqual(String(cBuffer: [CChar]("ok".utf8.map { CChar(bitPattern: $0) })), "ok")
+        XCTAssertEqual(String(cBuffer: []), "")
+        XCTAssertEqual(String(cBuffer: [0, 0]), "")
+    }
 }
 
 

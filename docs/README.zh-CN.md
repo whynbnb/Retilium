@@ -176,9 +176,9 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-当前共 **111 个测试**，全部通过，覆盖：
+当前共 **112 个测试**，全部通过，覆盖：
 
-- IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）。
+- IPv4 / 子网 / 主机范围计算；端口列表解析（列表、范围、中文分隔符、非法输入）；接口名与地址字符串所用的 NUL 终止 C 字符缓冲区解码。
 - `lsof -F` 与 `arp -an`（经典格式与新版表格格式）解析、MAC 归一化。
 - OUI 厂商库（40,000+ 前缀）、Bonjour 类型/TXT 解析、设备命名与类型推断。
 - 局域网多通道合并逻辑（ICMP + ARP + TCP + Bonjour + 反向 DNS + NetBIOS + IPv6；过滤本机 / 错误接口 / 错误子网；网关推断；PTR 主机名去尾点与占位符过滤；DNS 名称 / mDNS 名称 / SMB 名称与域 / 设备型号的独立记录；IPv6 分类；可选的本机条目合并（含接口信息、“本机”标记、不推断为网关）；默认开启且带记忆的“包含本机”选项；持久化自定义别名与清除结果）。

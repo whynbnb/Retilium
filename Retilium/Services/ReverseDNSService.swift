@@ -78,7 +78,7 @@ enum ReverseDNS {
             }
         }
         guard status == 0 else { return nil }
-        return parseHostname(String(cString: buffer), ip: ip)
+        return parseHostname(String(cBuffer: buffer), ip: ip)
     }
 }
 

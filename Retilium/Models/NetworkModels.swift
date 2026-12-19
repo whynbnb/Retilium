@@ -1,5 +1,14 @@
 import Foundation
 
+extension String {
+    /// Decodes a NUL-terminated C character buffer (stopping at the first zero byte) without
+    /// the deprecated `String(cString: [CChar])` overload.
+    init(cBuffer buffer: [CChar]) {
+        let end = buffer.firstIndex(of: 0) ?? buffer.endIndex
+        self = String(decoding: buffer[..<end].map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
+}
+
 // MARK: - IPv4 helpers
 
 /// Small, allocation-free IPv4 utility set used across scanners and tests.

@@ -29,7 +29,7 @@ enum IPv6Discovery {
     private static func format(_ address: inout in6_addr) -> String? {
         var buffer = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
         guard inet_ntop(AF_INET6, &address, &buffer, socklen_t(INET6_ADDRSTRLEN)) != nil else { return nil }
-        return String(cString: buffer).lowercased()
+        return String(cBuffer: buffer).lowercased()
     }
 
     private static func addressBytes(_ raw: String) -> [UInt8]? {
@@ -87,7 +87,7 @@ enum IPv6Discovery {
         bytes[14] = octets[4]
         bytes[15] = octets[5]
         var address = in6_addr()
-        _ = withUnsafeMutableBytes(of: &address) { destination in
+        withUnsafeMutableBytes(of: &address) { destination in
             destination.copyBytes(from: bytes)
         }
         return format(&address)
@@ -275,7 +275,7 @@ enum IPv6Discovery {
                     if interfaceIndex > 0 {
                         var nameBuffer = [CChar](repeating: 0, count: Int(IF_NAMESIZE))
                         if if_indextoname(interfaceIndex, &nameBuffer) != nil {
-                            interfaceName = String(cString: nameBuffer)
+                            interfaceName = String(cBuffer: nameBuffer)
                         }
                     }
                     results.append(IPv6Neighbor(address: address, mac: mac, interfaceName: interfaceName))

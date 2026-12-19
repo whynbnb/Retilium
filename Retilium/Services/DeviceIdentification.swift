@@ -81,7 +81,7 @@ enum DeviceIdentification {
         guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 0 else { return nil }
         var buffer = [CChar](repeating: 0, count: size)
         guard sysctlbyname("hw.model", &buffer, &size, nil, 0) == 0 else { return nil }
-        let raw = String(cString: buffer)
+        let raw = String(cBuffer: buffer)
         guard !raw.isEmpty else { return nil }
         return displayName(forRawModel: raw)
     }

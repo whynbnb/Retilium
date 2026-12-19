@@ -176,9 +176,9 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **111 tests**, all passing:
+There are currently **112 tests**, all passing:
 
-- IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input).
+- IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input); NUL-terminated C buffer decoding for interface names and address strings.
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
 - Offline OUI vendor database (40,000+ prefixes), Bonjour type/TXT parsing, device naming and kind inference.
 - LAN multi-channel merge logic (ICMP + ARP + TCP + Bonjour + reverse DNS + NetBIOS + IPv6; filtering local host, wrong interfaces and wrong subnets; gateway inference; PTR hostname trimming and placeholder rejection; separate DNS name / mDNS name / SMB name & domain / identification; IPv6 bucketing; optional local host inclusion with interface identity, “This Mac” flag and no gateway inference; remembered “Include This Mac” option defaulting to on; persisted custom aliases and Clear Results).

@@ -107,25 +107,26 @@ ctx.drawRadialGradient(radialGradient(0x4C7DFF, 0.36), startCenter: CGPoint(x: 2
 ctx.drawRadialGradient(radialGradient(0xFFB45C, 0.13), startCenter: n3, startRadius: 0,
                        endCenter: n3, endRadius: 220, options: [])
 
-// Radar rings emitting from the beacon.
-for (index, r) in [150.0, 276.0, 404.0, 536.0].enumerated() {
-    let alpha: CGFloat = [0.17, 0.13, 0.095, 0.065][index]
+// Radar range rings emitting from the beacon.
+let rangeRadii: [CGFloat] = [150, 276, 404, 536]
+for (index, r) in rangeRadii.enumerated() {
+    let alpha: CGFloat = [0.22, 0.17, 0.125, 0.085][index]
     ctx.setStrokeColor(color(0xB8FFF5, alpha))
-    ctx.setLineWidth(index == 0 ? 4.5 : 4 - CGFloat(index) * 0.4)
+    ctx.setLineWidth(index == 0 ? 5 : 4.5 - CGFloat(index) * 0.35)
     ctx.strokeEllipse(in: CGRect(x: beacon.x - r, y: beacon.y - r, width: r * 2, height: r * 2))
 }
 
 // Sweep wedge from the beacon, brightest on its leading edge.
-let sweepEnd: CGFloat = -34 * .pi / 180
-let sweepStart: CGFloat = -102 * .pi / 180
-let sweepRadius: CGFloat = 650
-let steps = 56
+let sweepEnd: CGFloat = -32 * .pi / 180
+let sweepStart: CGFloat = -112 * .pi / 180
+let sweepRadius: CGFloat = 680
+let steps = 60
 for i in 0..<steps {
     let t0 = CGFloat(i) / CGFloat(steps)
     let t1 = CGFloat(i + 1) / CGFloat(steps)
     let a0 = sweepStart + (sweepEnd - sweepStart) * t0
     let a1 = sweepStart + (sweepEnd - sweepStart) * t1
-    let alpha = 0.008 + 0.30 * pow(t0, 2.4)
+    let alpha = 0.010 + 0.42 * pow(t0, 2.0)
     ctx.beginPath()
     ctx.move(to: beacon)
     ctx.addArc(center: beacon, radius: sweepRadius, startAngle: a0, endAngle: a1, clockwise: false)
@@ -134,23 +135,54 @@ for i in 0..<steps {
     ctx.fillPath()
 }
 
-// Leading edge ray with glow.
-let edgeEnd = CGPoint(x: beacon.x + cos(sweepEnd) * 660, y: beacon.y + sin(sweepEnd) * 660)
+// Trailing afterglow ray, suggesting a rotating sweep.
+let echoAngle: CGFloat = -46 * .pi / 180
+let echoEnd = CGPoint(x: beacon.x + cos(echoAngle) * 610, y: beacon.y + sin(echoAngle) * 610)
 ctx.saveGState()
-ctx.setShadow(offset: .zero, blur: 26, color: color(0x5CFFE9, 0.9))
-ctx.setStrokeColor(color(0xA6FFF4, 0.95))
-ctx.setLineWidth(9)
+ctx.setShadow(offset: .zero, blur: 14, color: color(0x5CFFE9, 0.55))
+ctx.setStrokeColor(color(0x7CF6E8, 0.42))
+ctx.setLineWidth(5)
+ctx.setLineCap(.round)
+ctx.move(to: beacon)
+ctx.addLine(to: echoEnd)
+ctx.strokePath()
+ctx.restoreGState()
+
+// Each range ring lights up where the sweep edge crosses it: the "ping" of a scan.
+for r in rangeRadii {
+    ctx.saveGState()
+    ctx.setShadow(offset: .zero, blur: 14, color: color(0x8CFFF1, 0.85))
+    ctx.setStrokeColor(color(0xC8FFF8, 0.88))
+    ctx.setLineWidth(6)
+    ctx.setLineCap(.round)
+    ctx.addArc(center: beacon, radius: r, startAngle: sweepEnd - 0.10, endAngle: sweepEnd + 0.045, clockwise: false)
+    ctx.strokePath()
+    ctx.restoreGState()
+}
+
+// Leading edge ray with glow and a bright inner core.
+let edgeEnd = CGPoint(x: beacon.x + cos(sweepEnd) * 690, y: beacon.y + sin(sweepEnd) * 690)
+ctx.saveGState()
+ctx.setShadow(offset: .zero, blur: 30, color: color(0x5CFFE9, 0.95))
+ctx.setStrokeColor(color(0xA6FFF4, 0.96))
+ctx.setLineWidth(10.5)
 ctx.setLineCap(.round)
 ctx.move(to: beacon)
 ctx.addLine(to: edgeEnd)
 ctx.strokePath()
 ctx.restoreGState()
+ctx.setStrokeColor(color(0xFFFFFF, 0.75))
+ctx.setLineWidth(3.5)
+ctx.setLineCap(.round)
+ctx.move(to: beacon)
+ctx.addLine(to: edgeEnd)
+ctx.strokePath()
 
-// Constellation links: luminous, bold enough to read at small sizes.
+// Constellation links: kept faint so the glowing device nodes carry the composition.
 ctx.saveGState()
-ctx.setShadow(offset: .zero, blur: 16, color: color(0x38F0DE, 0.55))
-ctx.setStrokeColor(color(0x9AF4E9, 0.46))
-ctx.setLineWidth(13)
+ctx.setShadow(offset: .zero, blur: 10, color: color(0x38F0DE, 0.26))
+ctx.setStrokeColor(color(0x9AF4E9, 0.25))
+ctx.setLineWidth(8)
 ctx.setLineCap(.round)
 ctx.setLineJoin(.round)
 for (a, b) in primaryLinks {
@@ -159,9 +191,9 @@ for (a, b) in primaryLinks {
 }
 ctx.strokePath()
 ctx.restoreGState()
-// Thin bright core for a fiber-optic feel.
-ctx.setStrokeColor(color(0xEFFFFC, 0.34))
-ctx.setLineWidth(4.5)
+// Hair-thin core highlight, just enough to suggest a fiber link.
+ctx.setStrokeColor(color(0xEFFFFC, 0.15))
+ctx.setLineWidth(2.5)
 ctx.setLineCap(.round)
 for (a, b) in primaryLinks {
     ctx.move(to: a)
@@ -176,7 +208,7 @@ for node in constellation {
     case .filled:
         let rect = CGRect(x: p.x - node.r, y: p.y - node.r, width: node.r * 2, height: node.r * 2)
         ctx.saveGState()
-        if node.glow { ctx.setShadow(offset: .zero, blur: 28, color: color(node.hex, 0.95)) }
+        ctx.setShadow(offset: .zero, blur: node.glow ? 32 : 20, color: color(node.hex, node.glow ? 0.95 : 0.72))
         ctx.setFillColor(color(node.hex))
         ctx.fillEllipse(in: rect)
         ctx.restoreGState()
@@ -195,9 +227,9 @@ for node in constellation {
     case .hollow:
         let outer = node.r + 6
         ctx.saveGState()
-        ctx.setShadow(offset: .zero, blur: 28, color: color(node.hex, 0.9))
+        ctx.setShadow(offset: .zero, blur: 34, color: color(node.hex, 0.95))
         ctx.setStrokeColor(color(node.hex))
-        ctx.setLineWidth(12)
+        ctx.setLineWidth(13)
         ctx.strokeEllipse(in: CGRect(x: p.x - node.r, y: p.y - node.r, width: node.r * 2, height: node.r * 2))
         ctx.restoreGState()
         ctx.saveGState()
@@ -211,14 +243,19 @@ for node in constellation {
     }
 }
 
-// Central beacon: bold ring, dark aperture, layered core.
-let haloRadius: CGFloat = 108
-ctx.setStrokeColor(color(0x9FFFF2, 0.16))
-ctx.setLineWidth(4)
-ctx.setLineDash(phase: 0, lengths: [2, 16])
-ctx.strokeEllipse(in: CGRect(x: beacon.x - haloRadius, y: beacon.y - haloRadius,
-                             width: haloRadius * 2, height: haloRadius * 2))
-ctx.setLineDash(phase: 0, lengths: [])
+// Central beacon: bearing dial, bold ring, dark aperture, layered core.
+let dialInner: CGFloat = 100
+for i in 0..<48 {
+    let angle = (CGFloat(i) * 7.5 - 90) * .pi / 180
+    let isMajor = i % 6 == 0
+    let dialOuter: CGFloat = isMajor ? 124 : 111
+    ctx.setStrokeColor(color(0xA6FFF4, isMajor ? 0.42 : 0.24))
+    ctx.setLineWidth(isMajor ? 4.5 : 3)
+    ctx.setLineCap(.round)
+    ctx.move(to: CGPoint(x: beacon.x + cos(angle) * dialInner, y: beacon.y + sin(angle) * dialInner))
+    ctx.addLine(to: CGPoint(x: beacon.x + cos(angle) * dialOuter, y: beacon.y + sin(angle) * dialOuter))
+    ctx.strokePath()
+}
 
 ctx.saveGState()
 ctx.setShadow(offset: .zero, blur: 30, color: color(0x2DF5DE, 0.9))

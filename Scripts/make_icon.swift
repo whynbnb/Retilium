@@ -32,40 +32,25 @@ func radialGradient(_ hex: UInt32, _ alpha: CGFloat) -> CGGradient {
                locations: [0, 1])!
 }
 
+func pointOnCircle(_ center: CGPoint, _ radius: CGFloat, _ degrees: CGFloat) -> CGPoint {
+    let radians = degrees * .pi / 180
+    return CGPoint(x: center.x + cos(radians) * radius, y: center.y + sin(radians) * radius)
+}
+
 // MARK: - Geometry
 
 let tile = CGRect(x: 92, y: 92, width: 840, height: 840)
 let radius: CGFloat = 188
 let tilePath = CGPath(roundedRect: tile, cornerWidth: radius, cornerHeight: radius, transform: nil)
 
-// The R monogram.
-let stemX: CGFloat = 340
-let bowlCX: CGFloat = 532
-let bowlCY: CGFloat = 436
-let bowlR: CGFloat = 136
-let topY: CGFloat = 300          // top bar centerline
-let bottomY: CGFloat = 572       // bowl bottom bar centerline
-let stemBottomY: CGFloat = 724   // stem lower endpoint centerline
-let legEnd = CGPoint(x: 668, y: 724)
-let legStart = CGPoint(x: 556, y: 572)
-let rStroke: CGFloat = 96
+let center = CGPoint(x: 512, y: 512)
+let hexRadius: CGFloat = 248
+let hubRadius: CGFloat = 74
 
-let rPath = CGMutablePath()
-// Stem.
-rPath.move(to: CGPoint(x: stemX, y: topY))
-rPath.addLine(to: CGPoint(x: stemX, y: stemBottomY))
-// Top bar + bowl arc + bottom bar.
-rPath.move(to: CGPoint(x: stemX, y: topY))
-rPath.addLine(to: CGPoint(x: bowlCX, y: topY))
-rPath.addArc(center: CGPoint(x: bowlCX, y: bowlCY), radius: bowlR,
-             startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: false)
-rPath.move(to: CGPoint(x: stemX, y: bottomY))
-rPath.addLine(to: CGPoint(x: bowlCX, y: bottomY))
-// Diagonal leg.
-rPath.move(to: legStart)
-rPath.addLine(to: legEnd)
-
-let rStroked = rPath.copy(strokingWithWidth: rStroke, lineCap: .round, lineJoin: .round, miterLimit: 10)
+// Flat-top hexagon: right (amber), lower-right, lower-left, left, upper-left, upper-right.
+let nodeAngles: [CGFloat] = [0, 60, 120, 180, 240, 300]
+let hexNodes = nodeAngles.map { pointOnCircle(center, hexRadius, $0) }
+let amberNode = hexNodes[0]
 
 // MARK: - Tile
 
@@ -87,140 +72,186 @@ let base = linearGradient([color(0x07142B), color(0x0A2C4A), color(0x076071)],
                           [0, 0.5, 1], from: CGPoint(x: 140, y: 70), to: CGPoint(x: 900, y: 960))
 ctx.drawLinearGradient(base, start: CGPoint(x: 140, y: 70), end: CGPoint(x: 900, y: 960), options: [])
 
-// Aurora glows: mint behind the bowl, indigo at lower left.
-ctx.drawRadialGradient(radialGradient(0x1FE6D2, 0.50), startCenter: CGPoint(x: 640, y: 410), startRadius: 0,
-                       endCenter: CGPoint(x: 640, y: 410), endRadius: 560, options: [])
-ctx.drawRadialGradient(radialGradient(0x4C7DFF, 0.36), startCenter: CGPoint(x: 200, y: 780), startRadius: 0,
-                       endCenter: CGPoint(x: 200, y: 780), endRadius: 480, options: [])
+// Aurora glows: mint behind the mesh, indigo at lower left.
+ctx.drawRadialGradient(radialGradient(0x1FE6D2, 0.50), startCenter: CGPoint(x: 600, y: 420), startRadius: 0,
+                       endCenter: CGPoint(x: 600, y: 420), endRadius: 560, options: [])
+ctx.drawRadialGradient(radialGradient(0x4C7DFF, 0.36), startCenter: CGPoint(x: 200, y: 790), startRadius: 0,
+                       endCenter: CGPoint(x: 200, y: 790), endRadius: 480, options: [])
 
-// Radar rings emitting from the R's eye.
-let eye = CGPoint(x: 524, y: bowlCY)
-for (index, r) in [250.0, 384.0, 520.0, 660.0].enumerated() {
-    let alpha: CGFloat = [0.20, 0.14, 0.10, 0.065][index]
+// Radar rings emitting from the hub.
+for (index, r) in [352.0, 472.0, 592.0].enumerated() {
+    let alpha: CGFloat = [0.15, 0.11, 0.075][index]
     ctx.setStrokeColor(color(0xB8FFF5, alpha))
     ctx.setLineWidth(index == 0 ? 4 : 3)
-    ctx.strokeEllipse(in: CGRect(x: eye.x - r, y: eye.y - r, width: r * 2, height: r * 2))
+    ctx.strokeEllipse(in: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
 }
 
-// Sweep wedge from the same origin, brightest on its leading edge.
-let sweepEnd: CGFloat = -22 * .pi / 180
-let sweepStart: CGFloat = -84 * .pi / 180
+// Sweep wedge from the hub, brightest on its leading edge (passes between amber and upper-right nodes).
+let sweepEnd: CGFloat = -17 * .pi / 180
+let sweepStart: CGFloat = -76 * .pi / 180
 let sweepRadius: CGFloat = 640
-let steps = 52
+let steps = 56
 for i in 0..<steps {
     let t0 = CGFloat(i) / CGFloat(steps)
     let t1 = CGFloat(i + 1) / CGFloat(steps)
     let a0 = sweepStart + (sweepEnd - sweepStart) * t0
     let a1 = sweepStart + (sweepEnd - sweepStart) * t1
-    let alpha = 0.008 + 0.22 * pow(t0, 2.4)
+    let alpha = 0.008 + 0.23 * pow(t0, 2.4)
     ctx.beginPath()
-    ctx.move(to: eye)
-    ctx.addArc(center: eye, radius: sweepRadius, startAngle: a0, endAngle: a1, clockwise: false)
+    ctx.move(to: center)
+    ctx.addArc(center: center, radius: sweepRadius, startAngle: a0, endAngle: a1, clockwise: false)
     ctx.closePath()
     ctx.setFillColor(color(0x2AF2DB, alpha))
     ctx.fillPath()
 }
-// Leading edge ray with glow, fading at its far end.
-let edgeEnd = CGPoint(x: eye.x + cos(sweepEnd) * 620, y: eye.y + sin(sweepEnd) * 620)
+
+// Hexagonal mesh body: dark glassy fill for depth.
+let hexBody = CGMutablePath()
+hexBody.move(to: hexNodes[0])
+for index in 1..<hexNodes.count {
+    hexBody.addLine(to: hexNodes[index])
+}
+hexBody.closeSubpath()
+ctx.addPath(hexBody)
+ctx.setFillColor(color(0x042532, 0.42))
+ctx.fillPath()
+
+// Inner web: faint spokes and a concentric inner hexagon for a woven-net feel.
+ctx.saveGState()
+ctx.addPath(hexBody)
+ctx.clip()
+ctx.setStrokeColor(color(0x7FF2E6, 0.14))
+ctx.setLineWidth(5)
+ctx.setLineJoin(.round)
+let innerHex = nodeAngles.map { pointOnCircle(center, hexRadius * 0.52, $0 + 30) }
+ctx.move(to: innerHex[0])
+for index in 1..<innerHex.count {
+    ctx.addLine(to: innerHex[index])
+}
+ctx.addLine(to: innerHex[0])
+ctx.strokePath()
+for angle in stride(from: 30.0, through: 330.0, by: 60.0) {
+    let p = pointOnCircle(center, hexRadius, CGFloat(angle))
+    ctx.move(to: center)
+    ctx.addLine(to: p)
+}
+ctx.strokePath()
+ctx.restoreGState()
+
+// Leading edge ray with glow.
+let edgeEnd = pointOnCircle(center, 640, -17)
 ctx.saveGState()
 ctx.setShadow(offset: .zero, blur: 22, color: color(0x5CFFE9, 0.85))
 ctx.setStrokeColor(color(0x9DFFF3, 0.90))
-ctx.setLineWidth(6)
+ctx.setLineWidth(6.5)
 ctx.setLineCap(.round)
-ctx.move(to: eye)
+ctx.move(to: center)
 ctx.addLine(to: edgeEnd)
 ctx.strokePath()
 ctx.restoreGState()
 
-// Network constellation nodes and links around the R.
-struct Node {
-    let x: CGFloat
-    let y: CGFloat
+// Hexagon perimeter edges.
+ctx.saveGState()
+ctx.setShadow(offset: .zero, blur: 16, color: color(0x38F0DE, 0.45))
+ctx.setStrokeColor(color(0x93F3E8, 0.50))
+ctx.setLineWidth(17)
+ctx.setLineJoin(.round)
+ctx.addPath(hexBody)
+ctx.strokePath()
+ctx.restoreGState()
+
+// Spokes from the hub to each node.
+ctx.saveGState()
+ctx.setShadow(offset: .zero, blur: 14, color: color(0x38F0DE, 0.40))
+ctx.setStrokeColor(color(0xB2F8EF, 0.62))
+ctx.setLineWidth(21)
+ctx.setLineCap(.round)
+for node in hexNodes {
+    ctx.move(to: center)
+    ctx.addLine(to: node)
+}
+ctx.strokePath()
+ctx.restoreGState()
+
+// Central hub: ring + beacon.
+ctx.saveGState()
+ctx.setShadow(offset: .zero, blur: 26, color: color(0x2DF5DE, 0.85))
+ctx.setStrokeColor(color(0xE9FFFC))
+ctx.setLineWidth(15)
+ctx.strokeEllipse(in: CGRect(x: center.x - hubRadius, y: center.y - hubRadius,
+                             width: hubRadius * 2, height: hubRadius * 2))
+ctx.restoreGState()
+ctx.setFillColor(color(0x072E3E))
+ctx.fillEllipse(in: CGRect(x: center.x - hubRadius + 8, y: center.y - hubRadius + 8,
+                           width: (hubRadius - 8) * 2, height: (hubRadius - 8) * 2))
+ctx.saveGState()
+ctx.setShadow(offset: .zero, blur: 22, color: color(0x2DF5DE, 0.95))
+ctx.setFillColor(color(0xEFFFFC))
+ctx.fillEllipse(in: CGRect(x: center.x - 27, y: center.y - 27, width: 54, height: 54))
+ctx.restoreGState()
+ctx.setFillColor(color(0x0B4A58))
+ctx.fillEllipse(in: CGRect(x: center.x - 13, y: center.y - 13, width: 26, height: 26))
+ctx.setFillColor(color(0x8CFFF1))
+ctx.fillEllipse(in: CGRect(x: center.x - 6, y: center.y - 6, width: 12, height: 12))
+
+// Outer nodes.
+struct IconNode {
+    let position: CGPoint
     let r: CGFloat
     let hex: UInt32
-    let glow: Bool
+    let ring: Bool
 }
-let nodes: [Node] = [
-    Node(x: 798, y: 258, r: 19, hex: 0xB9FFF7, glow: true),    // upper right
-    Node(x: 852, y: 482, r: 13, hex: 0x74EFE2, glow: false),   // right
-    Node(x: 750, y: 812, r: 27, hex: 0xFFC56E, glow: true),    // amber destination at leg's end
-    Node(x: 232, y: 262, r: 14, hex: 0x86F2E7, glow: false),   // upper left
-    Node(x: 208, y: 664, r: 11, hex: 0x6FE9DD, glow: false),   // lower left
+var nodes: [IconNode] = [
+    IconNode(position: amberNode, r: 37, hex: 0xFFC266, ring: false),
 ]
-let links: [(CGPoint, CGPoint)] = [
-    (CGPoint(x: 798, y: 258), CGPoint(x: 852, y: 482)),
-    (CGPoint(x: 798, y: 258), CGPoint(x: 656, y: 304)),   // to bowl outer arc (upper right)
-    (CGPoint(x: 852, y: 482), CGPoint(x: 716, y: 462)),   // to bowl outer arc (right)
-    (CGPoint(x: 232, y: 262), CGPoint(x: 340, y: 300)),   // to stem top
-    (CGPoint(x: 208, y: 664), CGPoint(x: 340, y: 650)),   // to stem lower
-    (CGPoint(x: 668, y: 724), CGPoint(x: 750, y: 812)),   // leg tip to amber destination
+for (index, position) in hexNodes.enumerated() where index != 0 {
+    let isUpper: Bool = index == 4 || index == 5
+    nodes.append(IconNode(position: position, r: isUpper ? 31 : 27, hex: isUpper ? 0xD2FFFA : 0xA6F7EC, ring: index == 5))
+}
+
+for node in nodes {
+    let rect = CGRect(x: node.position.x - node.r, y: node.position.y - node.r,
+                      width: node.r * 2, height: node.r * 2)
+    ctx.saveGState()
+    ctx.setShadow(offset: .zero, blur: 26, color: color(node.hex, 0.92))
+    ctx.setFillColor(color(node.hex))
+    ctx.fillEllipse(in: rect)
+    ctx.restoreGState()
+    if node.ring {
+        let outer = node.r + 16
+        ctx.setStrokeColor(color(0xFFFFFF, 0.32))
+        ctx.setLineWidth(3.5)
+        ctx.strokeEllipse(in: CGRect(x: node.position.x - outer, y: node.position.y - outer,
+                                     width: outer * 2, height: outer * 2))
+    }
+}
+
+// Small satellite links extending the mesh beyond the hexagon.
+let satellites: [(CGPoint, CGPoint, CGFloat, UInt32, Bool)] = [
+    (hexNodes[5], CGPoint(x: 812, y: 222), 17, 0xB9FFF7, true),   // upper-right satellite
+    (hexNodes[3], CGPoint(x: 214, y: 330), 14, 0x8CF2E7, false),  // upper-left satellite
+    (hexNodes[2], CGPoint(x: 250, y: 800), 12, 0x74EBDF, false),  // lower-left satellite
 ]
 ctx.setStrokeColor(color(0x86F4E8, 0.30))
 ctx.setLineWidth(5)
 ctx.setLineCap(.round)
-for (a, b) in links {
-    ctx.move(to: a)
-    ctx.addLine(to: b)
+for (from, to, _, _, _) in satellites {
+    ctx.move(to: from)
+    ctx.addLine(to: to)
 }
 ctx.strokePath()
-
-// Nodes with soft glow.
-for node in nodes {
-    let rect = CGRect(x: node.x - node.r, y: node.y - node.r, width: node.r * 2, height: node.r * 2)
+for (_, to, r, hex, glow) in satellites {
     ctx.saveGState()
-    if node.glow {
-        ctx.setShadow(offset: .zero, blur: 26, color: color(node.hex, 0.92))
-    }
-    ctx.setFillColor(color(node.hex))
-    ctx.fillEllipse(in: rect)
+    if glow { ctx.setShadow(offset: .zero, blur: 24, color: color(hex, 0.9)) }
+    ctx.setFillColor(color(hex))
+    ctx.fillEllipse(in: CGRect(x: to.x - r, y: to.y - r, width: r * 2, height: r * 2))
     ctx.restoreGState()
-    if node.hex == 0xB9FFF7 {
-        let outer = node.r + 15
-        ctx.setStrokeColor(color(0xFFFFFF, 0.30))
-        ctx.setLineWidth(3)
-        ctx.strokeEllipse(in: CGRect(x: node.x - outer, y: node.y - outer, width: outer * 2, height: outer * 2))
-    }
 }
 
 // Subtle inner vignette at the bottom for depth.
 let vignette = linearGradient([color(0x020812, 0.0), color(0x020812, 0.28)], [0.55, 1],
                               from: CGPoint(x: 512, y: 420), to: CGPoint(x: 512, y: 940))
 ctx.drawLinearGradient(vignette, start: CGPoint(x: 512, y: 420), end: CGPoint(x: 512, y: 940), options: [])
-
-// MARK: - R monogram
-
-// Luminous halo behind the letter.
-ctx.saveGState()
-ctx.setShadow(offset: .zero, blur: 40, color: color(0x3DF5E0, 0.46))
-ctx.addPath(rStroked)
-ctx.setFillColor(color(0xF2FFFC))
-ctx.fillPath()
-ctx.restoreGState()
-
-// Letter body with a gentle top-to-bottom sheen.
-ctx.saveGState()
-ctx.addPath(rStroked)
-ctx.clip()
-let letter = linearGradient([color(0xFFFFFF), color(0xE4FBF6), color(0xBFEFEA)],
-                            [0, 0.55, 1], from: CGPoint(x: 400, y: 240), to: CGPoint(x: 620, y: 790))
-ctx.drawLinearGradient(letter, start: CGPoint(x: 400, y: 240), end: CGPoint(x: 620, y: 790), options: [])
-ctx.restoreGState()
-
-// Radar aperture inside the R's counter: rings + beacon.
-ctx.setStrokeColor(color(0x0A5360, 0.30))
-ctx.setLineWidth(7)
-ctx.strokeEllipse(in: CGRect(x: eye.x - 58, y: eye.y - 58, width: 116, height: 116))
-ctx.setStrokeColor(color(0x0A5360, 0.18))
-ctx.setLineWidth(5)
-ctx.strokeEllipse(in: CGRect(x: eye.x - 80, y: eye.y - 80, width: 160, height: 160))
-
-ctx.saveGState()
-ctx.setShadow(offset: .zero, blur: 16, color: color(0x19D8C4, 0.9))
-ctx.setFillColor(color(0x0E8E93))
-ctx.fillEllipse(in: CGRect(x: eye.x - 26, y: eye.y - 26, width: 52, height: 52))
-ctx.restoreGState()
-ctx.setFillColor(color(0xD8FFF9))
-ctx.fillEllipse(in: CGRect(x: eye.x - 11, y: eye.y - 11, width: 22, height: 22))
 
 // Inner rim highlight.
 ctx.setStrokeColor(color(0xFFFFFF, 0.15))

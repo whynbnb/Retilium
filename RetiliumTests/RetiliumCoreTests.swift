@@ -547,6 +547,92 @@ final class LocalizationAndSettingsTests: XCTestCase {
         L10n.apply(.chinese)
     }
 
+    func testDeviceHistoryTracksNewReturningPortsAndOffline() {
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+        func makeDevice(ip: String, mac: String?, hostname: String, ports: [Int] = []) -> DiscoveredDevice {
+            DiscoveredDevice(
+                ip: ip, macAddress: mac, vendor: "Apple", hostname: hostname, bonjourName: nil,
+                openPorts: ports.map { OpenPort(port: $0, service: "", latencyMS: nil) },
+                bonjourServices: [], latencyMS: nil, discoveryMethods: [], lastSeen: t0, isGateway: false
+            )
+        }
+        let keyA = "mac:AA:BB:CC:00:00:01"
+        let keyB = "mac:AA:BB:CC:00:00:02"
+        let keyC = "mac:AA:BB:CC:00:00:03"
+        let a = makeDevice(ip: "192.168.1.10", mac: "AA:BB:CC:00:00:01", hostname: "alpha", ports: [22])
+        let b = makeDevice(ip: "192.168.1.11", mac: "AA:BB:CC:00:00:02", hostname: "beta")
+        let c = makeDevice(ip: "192.168.1.12", mac: "AA:BB:CC:00:00:03", hostname: "gamma")
+
+        let first = DeviceHistory.update(history: [:], devices: [a, b], previousScanKeys: [], subnet: "192.168.1.0/24", now: t0)
+        XCTAssertEqual(first.newKeys, [keyA, keyB])
+        XCTAssertTrue(first.returningKeys.isEmpty)
+        XCTAssertTrue(first.offline.isEmpty)
+        XCTAssertEqual(first.records[keyA]?.seenCount, 1)
+        XCTAssertEqual(first.records[keyA]?.firstSeen, t0)
+        XCTAssertEqual(first.currentKeys, [keyA, keyB])
+
+        // Second scan: beta disappears, gamma appears, alpha opens port 445 and is renamed.
+        var a2 = makeDevice(ip: "192.168.1.10", mac: "AA:BB:CC:00:00:01", hostname: "alpha-renamed", ports: [22, 445])
+        a2.customName = "Alpha NAS"
+        let second = DeviceHistory.update(history: first.records, devices: [a2, c], previousScanKeys: first.currentKeys, subnet: "192.168.1.0/24", now: t0.addingTimeInterval(60))
+        XCTAssertEqual(second.newKeys, [keyC])
+        XCTAssertTrue(second.returningKeys.isEmpty, "alpha was in the previous scan, so it is known rather than returning")
+        XCTAssertEqual(second.addedPorts[keyA], [445])
+        XCTAssertEqual(second.offline.map(\.key), [keyB])
+        XCTAssertEqual(second.records[keyA]?.seenCount, 2)
+        XCTAssertEqual(second.records[keyA]?.firstSeen, t0)
+        XCTAssertEqual(second.records[keyA]?.lastSeen, t0.addingTimeInterval(60))
+        XCTAssertEqual(second.records[keyA]?.openPorts, [22, 445])
+        XCTAssertEqual(second.records[keyA]?.name, "Alpha NAS")
+        XCTAssertEqual(second.records[keyB]?.seenCount, 1)
+        XCTAssertNil(second.addedPorts[keyC])
+
+        // Third scan: beta comes back after being absent for one scan.
+        let third = DeviceHistory.update(history: second.records, devices: [a2, b, c], previousScanKeys: second.currentKeys, subnet: "192.168.1.0/24", now: t0.addingTimeInterval(120))
+        XCTAssertEqual(third.returningKeys, [keyB])
+        XCTAssertTrue(third.newKeys.isEmpty)
+        XCTAssertTrue(third.offline.isEmpty)
+        XCTAssertNil(third.addedPorts[keyA], "Ports already recorded last time are not new again")
+        XCTAssertEqual(third.records[keyB]?.seenCount, 2)
+
+        // Offline detection is scoped to the scanned subnet.
+        let otherSubnet = DeviceHistory.update(history: second.records, devices: [a2], previousScanKeys: second.currentKeys, subnet: "10.0.0.0/24", now: t0.addingTimeInterval(180))
+        XCTAssertTrue(otherSubnet.offline.isEmpty)
+
+        // A fresh scan without previous keys never marks existing devices as returning.
+        let afterClear = DeviceHistory.update(history: second.records, devices: [b], previousScanKeys: [], subnet: "192.168.1.0/24", now: t0.addingTimeInterval(240))
+        XCTAssertTrue(afterClear.returningKeys.isEmpty)
+        XCTAssertTrue(afterClear.newKeys.isEmpty)
+        XCTAssertEqual(afterClear.offline.map(\.key).sorted(), [keyA, keyC])
+
+        // History size is capped by most-recently-seen records.
+        let capped = DeviceHistory.update(history: third.records, devices: [a2, b, c], previousScanKeys: third.currentKeys, subnet: "192.168.1.0/24", now: t0.addingTimeInterval(300), maxRecords: 2)
+        XCTAssertEqual(capped.records.count, 2)
+
+        let forgotten = DeviceHistory.forgetting(keyB, in: third.records)
+        XCTAssertNil(forgotten[keyB])
+        XCTAssertEqual(forgotten.count, 2)
+    }
+
+    func testDeviceHistoryStoreRoundTrip() {
+        let suiteName = "RetiliumTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        XCTAssertTrue(DeviceHistoryStore.load(from: defaults).isEmpty)
+
+        let record = KnownDeviceRecord(
+            key: "mac:AA:BB:CC:DD:EE:FF", name: "NAS", lastIP: "192.168.31.9",
+            macAddress: "AA:BB:CC:DD:EE:FF", vendor: "Acme",
+            firstSeen: Date(timeIntervalSince1970: 1_700_000_000),
+            lastSeen: Date(timeIntervalSince1970: 1_700_000_100),
+            seenCount: 3, openPorts: [22, 445], subnet: "192.168.31.0/24"
+        )
+        DeviceHistoryStore.save([record.key: record], to: defaults)
+        XCTAssertEqual(DeviceHistoryStore.load(from: defaults), [record.key: record])
+        DeviceHistoryStore.clear(from: defaults)
+        XCTAssertTrue(DeviceHistoryStore.load(from: defaults).isEmpty)
+    }
+
     func testSettingsPersistLanguageAndTheme() {
         let suiteName = "RetiliumTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

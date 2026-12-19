@@ -66,6 +66,12 @@ final class LANScannerViewModel {
     /// Transient status line shown after quick actions (e.g. Wake-on-LAN sent, text copied).
     var actionNotice: String?
     var hasAutoScanned = false
+    /// Known-device history change markers for the latest scan.
+    var newDeviceKeys: Set<String> = []
+    var returningDeviceKeys: Set<String> = []
+    var addedPortsByKey: [String: [Int]] = [:]
+    /// Previously seen devices on the current subnet that were absent from the latest scan.
+    var offlineDevices: [KnownDeviceRecord] = []
     /// Inferred Local Network privacy status (macOS 15+). `unknown` means the system has not
     /// decided yet, e.g. the prompt is still showing.
     var localNetworkStatus: LocalNetworkAuthorization = .unknown
@@ -94,6 +100,8 @@ final class LANScannerViewModel {
     @ObservationIgnored private var localNetworkMonitor: LocalNetworkMonitor?
     @ObservationIgnored private var rescanAfterLocalNetworkGrant = false
     @ObservationIgnored private var actionNoticeTask: Task<Void, Never>?
+    @ObservationIgnored private var historyRecords: [String: KnownDeviceRecord] = DeviceHistoryStore.load()
+    @ObservationIgnored private var previousScanKeys: Set<String> = []
     /// Persisted custom display names keyed by `DiscoveredDevice.aliasKey` (MAC or IP).
     @ObservationIgnored private var aliases: [String: String] = LANScannerViewModel.storedAliases()
 
@@ -242,6 +250,11 @@ final class LANScannerViewModel {
         progress = 0
         progressMessage = ""
         errorMessage = nil
+        previousScanKeys = []
+        newDeviceKeys = []
+        returningDeviceKeys = []
+        addedPortsByKey = [:]
+        offlineDevices = []
         if selectedInterface?.isSupported == true {
             startScan()
         } else if let selected = selectedInterface {
@@ -353,6 +366,20 @@ final class LANScannerViewModel {
         // publish only the devices allowed by the persisted "Include This Mac" option.
         lastScan = result
         devices = visibleDevices(result.devices)
+        let historyUpdate = DeviceHistory.update(
+            history: historyRecords,
+            devices: result.devices,
+            previousScanKeys: previousScanKeys,
+            subnet: result.interface.network.cidr,
+            now: result.scannedAt
+        )
+        historyRecords = historyUpdate.records
+        DeviceHistoryStore.save(historyRecords)
+        newDeviceKeys = historyUpdate.newKeys
+        returningDeviceKeys = historyUpdate.returningKeys
+        addedPortsByKey = historyUpdate.addedPorts
+        offlineDevices = historyUpdate.offline
+        previousScanKeys = historyUpdate.currentKeys
         isScanning = false
         progress = 1
         progressMessage = L("扫描完成", "Scan complete")
@@ -416,6 +443,50 @@ final class LANScannerViewModel {
         progressMessage = ""
         errorMessage = nil
         rescanAfterLocalNetworkGrant = false
+        previousScanKeys = []
+        newDeviceKeys = []
+        returningDeviceKeys = []
+        addedPortsByKey = [:]
+        offlineDevices = []
+    }
+
+    // MARK: Known-device history
+
+    func isNewDevice(_ device: DiscoveredDevice) -> Bool {
+        newDeviceKeys.contains(device.aliasKey)
+    }
+
+    func isReturningDevice(_ device: DiscoveredDevice) -> Bool {
+        returningDeviceKeys.contains(device.aliasKey)
+    }
+
+    func historyRecord(for device: DiscoveredDevice) -> KnownDeviceRecord? {
+        historyRecords[device.aliasKey]
+    }
+
+    func addedPorts(for device: DiscoveredDevice) -> Set<Int> {
+        Set(addedPortsByKey[device.aliasKey] ?? [])
+    }
+
+    /// Removes one device from the known-device history (offline list and change markers).
+    func forgetDeviceFromHistory(_ key: String) {
+        historyRecords = DeviceHistory.forgetting(key, in: historyRecords)
+        DeviceHistoryStore.save(historyRecords)
+        offlineDevices.removeAll { $0.key == key }
+        newDeviceKeys.remove(key)
+        returningDeviceKeys.remove(key)
+        addedPortsByKey.removeValue(forKey: key)
+    }
+
+    /// Clears the entire known-device history while keeping custom names and scan results.
+    func clearDeviceHistory() {
+        historyRecords = [:]
+        DeviceHistoryStore.clear()
+        offlineDevices = []
+        newDeviceKeys = []
+        returningDeviceKeys = []
+        addedPortsByKey = [:]
+        previousScanKeys = []
     }
 
     /// Renames a device for display. Empty / whitespace-only names remove the custom alias.

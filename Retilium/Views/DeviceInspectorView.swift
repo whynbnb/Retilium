@@ -46,6 +46,7 @@ private struct DeviceInspectorContent: View {
                 actionsSection
                 factsRow
                 latencySection
+                historySection
                 infoSection
                 if !device.bonjourServices.isEmpty {
                     bonjourSection
@@ -272,6 +273,31 @@ private struct DeviceInspectorContent: View {
         }
     }
 
+    @ViewBuilder
+    private var historySection: some View {
+        if let record = model.historyRecord(for: device) {
+            let addedPorts = model.addedPortsByKey[device.aliasKey] ?? []
+            InspectorCard(
+                title: L("发现历史", "Discovery History"),
+                symbol: "clock.arrow.circlepath",
+                tint: Theme.blue,
+                trailing: model.isNewDevice(device) ? L("新设备", "New") : (model.isReturningDevice(device) ? L("重新上线", "Returning") : nil)
+            ) {
+                VStack(spacing: 8) {
+                    InfoRow(label: L("首次发现", "First Seen"), value: TimestampFormatter.dateTime(record.firstSeen), mono: true)
+                    InfoRow(label: L("最近发现", "Last Seen"), value: TimestampFormatter.dateTime(record.lastSeen), mono: true)
+                    InfoRow(label: L("累计发现", "Times Seen"), value: L("\(record.seenCount) 次", "\(record.seenCount)×"), mono: true)
+                    InfoRow(
+                        label: L("新增端口", "New Ports"),
+                        value: addedPorts.isEmpty ? L("无", "None") : addedPorts.sorted().map(String.init).joined(separator: ", "),
+                        mono: !addedPorts.isEmpty,
+                        valueColor: addedPorts.isEmpty ? .secondary : Theme.green
+                    )
+                }
+            }
+        }
+    }
+
     private func latencyText(_ value: Double?) -> String {
         guard let value else { return "—" }
         return String(format: "%.1f ms", value)
@@ -422,6 +448,9 @@ private struct DeviceInspectorContent: View {
                                 Text(String(format: "%.1f ms", latency))
                                     .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                                     .foregroundStyle(.secondary)
+                            }
+                            if model.addedPorts(for: device).contains(port.port) {
+                                TagView(text: L("新增", "New"), color: Theme.green, icon: "sparkles")
                             }
                             TagView(text: "TCP", color: Theme.accent)
                         }

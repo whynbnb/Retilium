@@ -46,6 +46,9 @@ struct LANScannerView: View {
                         rescanProgress
                     }
                     content
+                    if !model.isScanning, !model.offlineDevices.isEmpty {
+                        offlineHistorySection
+                    }
                 }
                 .padding(.horizontal, 28)
                 .padding(.top, 14)
@@ -380,8 +383,82 @@ struct LANScannerView: View {
             inlineStat("Bonjour", value: "\(model.devices.reduce(0) { $0 + $1.bonjourServices.count })")
             summaryDivider
             inlineStat(L("耗时", "Time"), value: model.lastScan.map { String(format: "%.2f s", $0.duration) } ?? "—")
+            let newCount = model.devices.filter { model.newDeviceKeys.contains($0.aliasKey) }.count
+            if newCount > 0 {
+                summaryDivider
+                inlineStat(L("新设备", "New"), value: "\(newCount)")
+            }
         }
         .fixedSize()
+    }
+
+    // MARK: Offline known devices
+
+    private var offlineHistorySection: some View {
+        GlassCard(padding: 14, radius: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    Text(L("本次未发现的历史设备", "Known Devices Not Seen in This Scan"))
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("\(model.offlineDevices.count)")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.primary.opacity(0.07)))
+                    Spacer(minLength: 8)
+                    Button(L("清空历史记录", "Clear History")) {
+                        model.clearDeviceHistory()
+                    }
+                    .buttonStyle(SecondaryButtonStyle(compact: true))
+                    .help(L("清空所有已知设备记录（不影响自定义名称与当前结果）", "Clear all known-device records (custom names and current results are kept)"))
+                }
+                ForEach(Array(model.offlineDevices.prefix(12).enumerated()), id: \.element.id) { index, record in
+                    if index > 0 { Divider().opacity(0.5) }
+                    HStack(spacing: 8) {
+                        Image(systemName: "circle.dashed")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary.opacity(0.7))
+                        Text(record.name)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .lineLimit(1)
+                        Text(record.lastIP)
+                            .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(Theme.accent)
+                        if let mac = record.macAddress {
+                            Text(mac)
+                                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 8)
+                        Text(L("上次发现 \(TimestampFormatter.dateTime(record.lastSeen)) · 累计 \(record.seenCount) 次", "Last seen \(TimestampFormatter.dateTime(record.lastSeen)) · seen \(record.seenCount)×"))
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        Button {
+                            model.forgetDeviceFromHistory(record.key)
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 9.5, weight: .bold))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 20, height: 20)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(L("从历史记录中移除", "Remove from history"))
+                    }
+                }
+                if model.offlineDevices.count > 12 {
+                    Text(L("还有 \(model.offlineDevices.count - 12) 台历史设备未显示", "\(model.offlineDevices.count - 12) more known devices not shown"))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
     }
 
     private func inlineStat(_ label: String, value: String) -> some View {
@@ -675,6 +752,7 @@ struct LANDeviceCard: View {
     let isSelected: Bool
     let action: () -> Void
 
+    @Environment(LANScannerViewModel.self) private var model
     @State private var hovering = false
 
     private var tint: Color {
@@ -707,6 +785,11 @@ struct LANDeviceCard: View {
                                 }
                                 if device.isGateway {
                                     TagView(text: L("网关", "Gateway"), color: Theme.amber, icon: "arrow.triangle.branch")
+                                }
+                                if model.isNewDevice(device) {
+                                    TagView(text: L("新设备", "New"), color: Theme.green, icon: "sparkles")
+                                } else if model.isReturningDevice(device) {
+                                    TagView(text: L("重新上线", "Back"), color: Theme.blue, icon: "arrow.uturn.left")
                                 }
                             }
                             HStack(spacing: 5) {
@@ -840,6 +923,7 @@ private struct LANDeviceListRow: View {
     let device: DiscoveredDevice
     let isSelected: Bool
     let action: () -> Void
+    @Environment(LANScannerViewModel.self) private var model
     @State private var hovering = false
 
     private var tint: Color {
@@ -872,6 +956,11 @@ private struct LANDeviceListRow: View {
                             }
                             if device.isGateway {
                                 TagView(text: L("网关", "Gateway"), color: Theme.amber, icon: "arrow.triangle.branch")
+                            }
+                            if model.isNewDevice(device) {
+                                TagView(text: L("新设备", "New"), color: Theme.green, icon: "sparkles")
+                            } else if model.isReturningDevice(device) {
+                                TagView(text: L("重新上线", "Back"), color: Theme.blue, icon: "arrow.uturn.left")
                             }
                         }
                         HStack(spacing: 5) {

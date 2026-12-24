@@ -16,7 +16,7 @@ Retilium brings local network details, LAN discovery, port ownership, Wi-Fi and 
 ## Features
 
 - **Dashboard & report** — local IP, gateway, DNS, subnet, Wi-Fi state, live throughput, LAN devices, ports, BLE devices and Apple Silicon specs at a glance; open a Quick Look diagnostics report with `⇧⌘P`.
-- **LAN scanner** — ARP priming, ICMP/ICMPv6 sweeps, non-blocking TCP probes, Bonjour, reverse DNS, NetBIOS and IPv6 in parallel (a `/24` typically finishes in 4–5 s). Device inspector, service fingerprints, custom names, quick actions and Wake-on-LAN, with optional inclusion of this Mac.
+- **LAN scanner** — ARP priming, ICMP/ICMPv6 sweeps, non-blocking TCP probes, Bonjour, reverse DNS, NetBIOS and IPv6 in parallel (a `/24` typically finishes in 2–3 s). Device inspector, service fingerprints, custom names, quick actions and Wake-on-LAN, with optional inclusion of this Mac.
 - **Watch, history & export** — scheduled rescans with local notifications, known-device history, CSV/JSON export, saved snapshots and snapshot comparison.
 - **Local ports** — TCP listeners and bound UDP sockets via `lsof` with process details; optional one-shot admin scan, grouping by process and refresh-to-refresh diff.
 - **Wi-Fi & Bluetooth LE** — live RSSI/SNR, channel occupancy analysis, roaming history and nearby-network scan; BLE advertisements with RSSI trends, filters, aliases and details.

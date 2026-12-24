@@ -13,33 +13,16 @@ struct NetBIOSInfo: Hashable, Sendable {
 /// Windows PCs, Samba/NAS shares and macOS file sharing answer this single UDP datagram;
 /// hosts that do not run NetBIOS are skipped after a short per-host timeout.
 enum NetBIOSService {
-    /// Runs NBSTAT queries concurrently for the given IPv4 hosts, bounded by `timeout`.
+    /// Queries every host concurrently from a single UDP socket: one NBSTAT datagram is sent to
+    /// each address, then replies are collected in a poll loop until all hosts answered or the
+    /// deadline expires. This avoids thread-per-host blocking and covers large host lists within
+    /// a single timeout window instead of starving hosts behind slow worker slots.
     static func scan(hosts: [String], timeout: TimeInterval = 0.7) async -> [String: NetBIOSInfo] {
         let unique = Set(hosts).sorted()
         guard !unique.isEmpty else { return [:] }
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                let state = QueryState(hosts: unique)
-                let group = DispatchGroup()
-                let queue = DispatchQueue(
-                    label: "me.whynbnb.retilium.netbios",
-                    qos: .userInitiated,
-                    attributes: .concurrent
-                )
-                let workerCount = min(24, unique.count)
-                for _ in 0..<workerCount {
-                    group.enter()
-                    queue.async {
-                        while let ip = state.nextHost() {
-                            if let info = querySync(ip: ip, timeout: timeout) {
-                                state.record(info, for: ip)
-                            }
-                        }
-                        group.leave()
-                    }
-                }
-                _ = group.wait(timeout: .now() + max(0.1, timeout + 0.15))
-                continuation.resume(returning: state.snapshot())
+                continuation.resume(returning: scanSync(hosts: unique, timeout: timeout))
             }
         }
     }
@@ -163,30 +146,36 @@ enum NetBIOSService {
         return Double(ts.tv_sec) + Double(ts.tv_nsec) / 1_000_000_000.0
     }
 
-    private static func querySync(ip: String, timeout: TimeInterval) -> NetBIOSInfo? {
+    private static func scanSync(hosts: [String], timeout: TimeInterval) -> [String: NetBIOSInfo] {
         let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
-        guard fd >= 0 else { return nil }
+        guard fd >= 0 else { return [:] }
         defer { close(fd) }
         _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK)
 
-        var address = sockaddr_in()
-        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        address.sin_family = sa_family_t(AF_INET)
-        address.sin_port = UInt16(137).bigEndian
-        guard inet_pton(AF_INET, ip, &address.sin_addr) == 1 else { return nil }
-
         let transactionID = UInt16.random(in: 1...UInt16.max)
         let query = [UInt8](makeQuery(transactionID: transactionID))
-        let sent = withUnsafePointer(to: &address) { pointer in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in
-                sendto(fd, query, query.count, 0, sockaddrPointer, socklen_t(MemoryLayout<sockaddr_in>.size))
+        var pending = Set<UInt32>()
+        var results: [String: NetBIOSInfo] = [:]
+
+        for ip in hosts {
+            var address = sockaddr_in()
+            address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            address.sin_family = sa_family_t(AF_INET)
+            address.sin_port = UInt16(137).bigEndian
+            guard inet_pton(AF_INET, ip, &address.sin_addr) == 1 else { continue }
+            let hostValue = UInt32(bigEndian: address.sin_addr.s_addr)
+            let sent = withUnsafePointer(to: &address) { pointer in
+                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in
+                    sendto(fd, query, query.count, 0, sockaddrPointer, socklen_t(MemoryLayout<sockaddr_in>.size))
+                }
             }
+            if sent > 0 { pending.insert(hostValue) }
         }
-        guard sent > 0 else { return nil }
+        guard !pending.isEmpty else { return [:] }
 
         let deadline = monotonicNow() + max(0.05, timeout)
         var buffer = [UInt8](repeating: 0, count: 1024)
-        while true {
+        while !pending.isEmpty {
             let remaining = deadline - monotonicNow()
             if remaining <= 0 { break }
             var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
@@ -195,53 +184,36 @@ enum NetBIOSService {
                 if errno == EINTR { continue }
                 break
             }
-            if polled == 0 { continue }
+            guard polled > 0 else { continue }
 
-            var source = sockaddr_in()
-            var sourceLength = socklen_t(MemoryLayout<sockaddr_in>.size)
-            let count = withUnsafeMutablePointer(to: &source) { pointer in
-                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in
-                    recvfrom(fd, &buffer, buffer.count, 0, sockaddrPointer, &sourceLength)
+            while true {
+                var source = sockaddr_in()
+                var sourceLength = socklen_t(MemoryLayout<sockaddr_in>.size)
+                let count = withUnsafeMutablePointer(to: &source) { pointer in
+                    pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in
+                        recvfrom(fd, &buffer, buffer.count, 0, sockaddrPointer, &sourceLength)
+                    }
                 }
-            }
-            guard count > 0 else { continue }
-            let data = Data(buffer[0..<count])
-            if let info = parseResponse(data, transactionID: transactionID), info.name != nil || info.domain != nil {
-                return info
+                if count <= 0 {
+                    if count < 0 {
+                        let code = errno
+                        if code != EAGAIN, code != EWOULDBLOCK, code != EINTR,
+                           code != ECONNREFUSED, code != EHOSTUNREACH, code != ENETUNREACH {
+                            return results
+                        }
+                    }
+                    break
+                }
+                let sourceIP = UInt32(bigEndian: source.sin_addr.s_addr)
+                guard pending.contains(sourceIP) else { continue }
+                let data = Data(buffer[0..<count])
+                guard let info = parseResponse(data, transactionID: transactionID),
+                      info.name != nil || info.domain != nil else { continue }
+                results[IPv4.string(sourceIP)] = info
+                pending.remove(sourceIP)
+                if pending.isEmpty { break }
             }
         }
-        return nil
-    }
-}
-
-private final class QueryState: @unchecked Sendable {
-    private let lock = NSLock()
-    private let hosts: [String]
-    private var nextIndex = 0
-    private var results: [String: NetBIOSInfo] = [:]
-
-    init(hosts: [String]) {
-        self.hosts = hosts
-    }
-
-    func nextHost() -> String? {
-        lock.lock()
-        defer { lock.unlock() }
-        guard nextIndex < hosts.count else { return nil }
-        let host = hosts[nextIndex]
-        nextIndex += 1
-        return host
-    }
-
-    func record(_ info: NetBIOSInfo, for ip: String) {
-        lock.lock()
-        results[ip] = info
-        lock.unlock()
-    }
-
-    func snapshot() -> [String: NetBIOSInfo] {
-        lock.lock()
-        defer { lock.unlock() }
         return results
     }
 }

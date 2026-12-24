@@ -95,6 +95,52 @@ enum ARPService {
         return entries
     }
 
+    /// Waits briefly for ARP resolutions triggered by priming to settle, then returns the table.
+    /// It exits early when the table stays empty (neighbour table unavailable / virtualized
+    /// network) and falls back to one `arp -an` read, or once the entry count has been stable for
+    /// a short quiet window so late responders are included.
+    static func settledEntries(maxWait: TimeInterval) async -> [ARPEntry] {
+        let kernelEntries: [ARPEntry] = await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let start = Date()
+                let deadline = start.addingTimeInterval(max(0.02, maxWait))
+                let emptyCutoff = start.addingTimeInterval(min(0.12, maxWait))
+                var entries = readTable()
+                var lastCount = entries.count
+                var lastChange = start
+                while Date() < deadline {
+                    if entries.isEmpty {
+                        if Date() >= emptyCutoff { break }
+                    } else if Date().timeIntervalSince(lastChange) >= 0.06 {
+                        break
+                    }
+                    usleep(20_000)
+                    let current = readTable()
+                    if current.count != lastCount {
+                        lastCount = current.count
+                        lastChange = Date()
+                    }
+                    entries = current
+                }
+                continuation.resume(returning: entries)
+            }
+        }
+        if !kernelEntries.isEmpty { return kernelEntries }
+        return await readViaCommand()
+    }
+
+    /// Combines ARP snapshots, preferring the newer entry when an IP appears in both.
+    static func mergeEntries(_ initial: [ARPEntry], _ latest: [ARPEntry]) -> [ARPEntry] {
+        var byKey: [String: ARPEntry] = [:]
+        for entry in initial {
+            byKey["\(entry.ip)|\(entry.interfaceName ?? "")"] = entry
+        }
+        for entry in latest {
+            byKey["\(entry.ip)|\(entry.interfaceName ?? "")"] = entry
+        }
+        return Array(byKey.values)
+    }
+
     static func parseARPOutput(_ output: String) -> [ARPEntry] {
         var results: [ARPEntry] = []
         let classic = try? NSRegularExpression(

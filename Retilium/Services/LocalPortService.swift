@@ -25,13 +25,15 @@ enum LocalPortError: LocalizedError {
 /// structured `lsof -F` output. Optionally runs lsof as root (via the standard macOS authorization
 /// prompt) so sockets owned by system daemons are included as well.
 enum LocalPortService {
-    private static let lsofArguments = ["-nP", "-iTCP", "-iUDP", "-FpRcLPfnT"]
+    // `-sTCP:LISTEN` filters established TCP connections at the source (UDP sockets remain
+    // included), shrinking lsof's output and runtime without changing what is reported.
+    private static let lsofArguments = ["-nP", "-iTCP", "-iUDP", "-sTCP:LISTEN", "-FpRcLPfnT"]
     private static let lsofPath = "/usr/sbin/lsof"
 
     static func scan(includeSystemProcesses: Bool) async throws -> LocalPortScanResult {
         let output: String
         if includeSystemProcesses {
-            let script = "do shell script \"\(lsofPath) -nP -iTCP -iUDP -FpRcLPfnT || true\" with administrator privileges"
+            let script = "do shell script \"\(lsofPath) -nP -iTCP -iUDP -sTCP:LISTEN -FpRcLPfnT || true\" with administrator privileges"
             let result: ProcessResult
             do {
                 result = try await ProcessRunner.run(executable: "/usr/bin/osascript", arguments: ["-e", script], timeout: 90)

@@ -137,6 +137,56 @@ final class RetiliumIntegrationTests: XCTestCase {
         if let rtt { XCTAssertGreaterThanOrEqual(rtt, 0) }
     }
 
+    func testICMPEchoRequestSequenceAndReplyParsing() {
+        let request = ICMPPinger.makeEchoRequest(sequence: 0x1234)
+        XCTAssertEqual(request[0], 8, "Echo request type")
+        XCTAssertEqual((UInt16(request[6]) << 8) | UInt16(request[7]), 0x1234, "Sequence belongs in bytes 6–7")
+        // Verify the ICMP checksum sums to 0xFFFF.
+        var sum: UInt32 = 0
+        var index = 0
+        while index + 1 < request.count {
+            sum += (UInt32(request[index]) << 8) | UInt32(request[index + 1])
+            index += 2
+        }
+        while (sum >> 16) != 0 { sum = (sum & 0xFFFF) + (sum >> 16) }
+        XCTAssertEqual(sum & 0xFFFF, 0xFFFF)
+
+        var reply = [UInt8](repeating: 0, count: 8)
+        reply[0] = 0 // echo reply
+        reply[6] = 0xAB
+        reply[7] = 0xCD
+        reply.withUnsafeBufferPointer { buffer in
+            XCTAssertEqual(ICMPPinger.parseEchoReply(buffer), 0xABCD)
+        }
+        var framed = [UInt8](repeating: 0, count: 28)
+        framed[0] = 0x45 // IPv4, 20-byte header
+        framed[20] = 0
+        framed[26] = 0x12
+        framed[27] = 0x34
+        framed.withUnsafeBufferPointer { buffer in
+            XCTAssertEqual(ICMPPinger.parseEchoReply(buffer), 0x1234)
+        }
+        var requestReply = reply
+        requestReply[0] = 8 // echo request, not a reply
+        requestReply.withUnsafeBufferPointer { buffer in
+            XCTAssertNil(ICMPPinger.parseEchoReply(buffer))
+        }
+    }
+
+    func testLiveICMPSweepMatchesMultipleHostsBySequence() async {
+        let snapshot = await NetworkInfoService.load()
+        let loopback = IPv4.parse("127.0.0.1")!
+        var hosts = [loopback]
+        if let local = snapshot.activeInterfaces.compactMap({ $0.primaryIPv4?.address }).first, local != loopback {
+            hosts.append(local)
+        }
+        let results = await ICMPPinger.sweep(hosts: hosts, timeout: 1.0)
+        XCTAssertNotNil(results[loopback], "Loopback must answer")
+        if hosts.count > 1 {
+            XCTAssertNotNil(results[hosts[1]], "The second host must match its own sequence instead of the first host's entry")
+        }
+    }
+
     func testLiveLocalPortScanFindsOwnListener() async throws {
         let listener = try TestListener()
         defer { listener.close() }
@@ -297,6 +347,73 @@ final class LANMergeTests: XCTestCase {
         XCTAssertNil(devices.first { $0.ip == "192.168.50.30" })
         XCTAssertNil(devices.first { $0.ip == "192.168.50.40" }?.hostname)
         XCTAssertEqual(devices.first { $0.ip == "192.168.50.40" }?.displayName, "未知设备")
+    }
+
+    func testTCPProbeHostsGatesByARPAndPingWithSafeFallback() {
+        let interface = makeInterface(gateway: "192.168.50.1")
+        let hosts = (1...10).compactMap { IPv4.parse("192.168.50.\($0)") }
+        let arp = [
+            ARPEntry(ip: "192.168.50.1", mac: "D0:11:E5:AA:BB:CC", interfaceName: "en0"),
+            ARPEntry(ip: "192.168.50.2", mac: "D0:11:E5:00:00:01", interfaceName: "en0"),
+            ARPEntry(ip: "192.168.50.3", mac: "D0:11:E5:00:00:02", interfaceName: "en1"),
+            ARPEntry(ip: "192.168.51.5", mac: "D0:11:E5:00:00:03", interfaceName: "en0")
+        ]
+        let ping: [UInt32: Double] = [
+            IPv4.parse("192.168.50.4")!: 1.0,
+            IPv4.parse("192.168.50.99")!: 1.0
+        ]
+        let gated = LANScanner.tcpProbeHosts(
+            probeHosts: hosts,
+            includedLocalIPs: ["192.168.50.5"],
+            ping: ping,
+            arpEntries: arp,
+            interface: interface
+        )
+        XCTAssertEqual(
+            gated.map(IPv4.string),
+            ["192.168.50.1", "192.168.50.2", "192.168.50.4", "192.168.50.5"],
+            "Only ARP/ICMP confirmed hosts on this interface, the gateway and included local addresses are probed"
+        )
+
+        // An empty or unreadable ARP table keeps the complete host list.
+        XCTAssertEqual(
+            LANScanner.tcpProbeHosts(probeHosts: hosts, includedLocalIPs: [], ping: ping, arpEntries: [], interface: interface),
+            hosts
+        )
+        // ARP entries only on another interface do not count as readable entries for this subnet.
+        let otherInterface = [ARPEntry(ip: "192.168.50.2", mac: "D0:11:E5:00:00:01", interfaceName: "en1")]
+        XCTAssertEqual(
+            LANScanner.tcpProbeHosts(probeHosts: hosts, includedLocalIPs: [], ping: [:], arpEntries: otherInterface, interface: interface),
+            hosts
+        )
+        // If ARP only confirms a host that was excluded from probing (and there is no gateway
+        // to probe), fall back to the full list instead of scanning nothing.
+        let localOnly = [ARPEntry(ip: "192.168.50.10", mac: "AA:BB:CC:DD:EE:FF", interfaceName: "en0")]
+        let excludedLocalHosts = hosts.filter { $0 != IPv4.parse("192.168.50.10")! }
+        XCTAssertEqual(
+            LANScanner.tcpProbeHosts(
+                probeHosts: excludedLocalHosts, includedLocalIPs: [], ping: [:], arpEntries: localOnly,
+                interface: makeInterface(gateway: nil)
+            ),
+            excludedLocalHosts
+        )
+    }
+
+    func testMergeAttachesUnresolvedBonjourServicesByHostname() {
+        let interface = makeInterface(gateway: "192.168.50.1")
+        let ping: [UInt32: Double] = [IPv4.parse("192.168.50.20")!: 1.0]
+        let bonjour = [
+            BonjourRecord(ip: "192.168.50.20", serviceName: "Living Room", type: "_airplay._tcp", port: 7000, hostname: "LivingRoom.local", txt: [:]),
+            BonjourRecord(ip: nil, serviceName: "Living Room", type: "_raop._tcp", port: 7000, hostname: "LivingRoom.local.", txt: ["am": "AppleTV6,2"]),
+            BonjourRecord(ip: nil, serviceName: "Ghost", type: "_ssh._tcp", port: 22, hostname: "Unknown.local", txt: [:])
+        ]
+        let devices = LANScanner.merge(
+            interface: interface, localIPs: [], ping: ping, tcpResults: [], arpEntries: [], bonjourRecords: bonjour
+        )
+        XCTAssertEqual(devices.count, 1)
+        XCTAssertEqual(devices[0].bonjourServices.map(\.type).sorted(), ["_airplay._tcp", "_raop._tcp"])
+        XCTAssertEqual(devices[0].mdnsName, "LivingRoom.local")
+        XCTAssertTrue(devices[0].discoveryMethods.contains(.bonjour))
     }
 
     func testReverseDNSHostnameParsing() {

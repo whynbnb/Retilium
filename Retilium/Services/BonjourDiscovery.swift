@@ -60,10 +60,23 @@ final class BonjourDiscovery: @unchecked Sendable {
         return finish()
     }
 
+    /// Service types browsed proactively alongside the `_services._dns-sd._udp` meta query.
+    /// Some devices answer a direct type query more reliably than the meta listing, and starting
+    /// these in parallel resolves their instances sooner.
+    static let commonServiceTypes: [String] = [
+        "_airplay._tcp", "_raop._tcp", "_companion-link._tcp", "_device-info._tcp",
+        "_workstation._tcp", "_smb._tcp", "_afpovertcp._tcp", "_ipp._tcp",
+        "_googlecast._tcp", "_hap._tcp", "_matter._tcp", "_touch-able._tcp",
+        "_apple-mobdev2._tcp"
+    ]
+
     func start() {
         queue.sync {
             guard refs.isEmpty else { return }
             browseMeta()
+            for type in Self.commonServiceTypes {
+                startBrowsing(type: type)
+            }
         }
     }
 
@@ -163,14 +176,19 @@ final class BonjourDiscovery: @unchecked Sendable {
                 discovery.services[key] = ResolvedService(
                     name: box.name, type: serviceType, port: portNumber, hostname: cleanedHost, txt: txt
                 )
-                discovery.resolveAddress(host: host, interfaceIndex: interfaceIndex)
             }
+            // Resolve even when the service was already seen on another interface: a multi-homed
+            // host can have a different IPv4 address per interface, and the scanned subnet should
+            // match the address on its own link.
+            discovery.resolveAddress(host: host, interfaceIndex: interfaceIndex)
         }, context)
         if error == kDNSServiceErr_NoError { addReference(ref) } 
     }
 
     private func resolveAddress(host: String, interfaceIndex: UInt32) {
-        let key = host.lowercased()
+        var hostKey = host.lowercased()
+        while hostKey.hasSuffix(".") { hostKey.removeLast() }
+        let key = "\(hostKey)|\(interfaceIndex)"
         guard seenAddressHosts.insert(key).inserted else { return }
         var ref: DNSServiceRef?
         let context = Unmanaged.passUnretained(self).toOpaque()

@@ -59,12 +59,29 @@ enum LANScanner {
 
         let bonjour = BonjourDiscovery()
         let bonjourTask = Task { await bonjour.run(duration: profile.bonjourDuration) }
-        async let pingValues = ICMPPinger.sweep(hosts: probeHosts, timeout: profile.pingTimeout)
+        async let pingValues = ICMPPinger.sweep(
+            hosts: probeHosts,
+            timeout: profile.pingTimeout,
+            cancellation: cancellation
+        )
 
-        let targets = PortTargetMatrix(hosts: probeHosts, ports: profile.discoveryPorts)
+        // ARP priming resolves link-layer addresses while the ICMP sweep runs. Waiting briefly for
+        // that table to settle lets us restrict TCP probes to confirmed hosts, avoiding a full
+        // connect timeout on every port of offline addresses; when the table stays empty
+        // (unavailable / virtualized network) tcpProbeHosts falls back to probing all hosts.
+        let settledARP = await ARPService.settledEntries(maxWait: min(0.25, profile.pingTimeout * 0.5))
+        var arpEntries = settledARP
+        let initialProbeHosts = tcpProbeHosts(
+            probeHosts: probeHosts,
+            includedLocalIPs: includedLocalIPs,
+            ping: [:],
+            arpEntries: arpEntries,
+            interface: interface
+        )
+        let initialTargets = PortTargetMatrix(hosts: initialProbeHosts, ports: profile.discoveryPorts)
         let tcpTask = Task {
-            let found = await PortScanner.scan(
-                targets: targets,
+            await PortScanner.scan(
+                targets: initialTargets,
                 timeout: profile.connectTimeout,
                 concurrency: profile.concurrency,
                 cancellation: cancellation,
@@ -72,26 +89,84 @@ enum LANScanner {
                     Task { await tracker.updateTCP(done: done, total: total) }
                 }
             )
-            await tracker.finishTCP()
-            return found
         }
-
         let ping = await pingValues
         await tracker.finishPing()
-        let tcpResults = await tcpTask.value
-        let bonjourRecords = await bonjourTask.value
-        await tracker.finishBonjour()
-
         if cancellation.isCancelled {
-            return LANScanResult(
-                devices: [], duration: Date().timeIntervalSince(start), totalHosts: totalHosts,
-                arpDeviceCount: 0, bonjourRecordCount: 0, scannedAt: Date(), interface: interface
+            tcpTask.cancel()
+            bonjourTask.cancel()
+            return cancelledResult(interface: interface, totalHosts: totalHosts, start: start)
+        }
+
+        // Pick up neighbours that answered the ICMP sweep / late ARP requests, plus any hosts
+        // confirmed by ICMP, and run a small supplemental TCP pass for any host the initial
+        // gate did not cover.
+        arpEntries = ARPService.mergeEntries(arpEntries, ARPService.readTable())
+        let desiredProbeHosts = tcpProbeHosts(
+            probeHosts: probeHosts,
+            includedLocalIPs: includedLocalIPs,
+            ping: ping,
+            arpEntries: arpEntries,
+            interface: interface
+        )
+        let initiallyProbed = Set(initialProbeHosts)
+        let lateHosts = desiredProbeHosts.filter { !initiallyProbed.contains($0) }
+        let lateTCPTask: Task<[OpenPortResult], Never>? = lateHosts.isEmpty ? nil : Task {
+            let lateTargets = PortTargetMatrix(hosts: lateHosts, ports: profile.discoveryPorts)
+            return await PortScanner.scan(
+                targets: lateTargets,
+                timeout: profile.connectTimeout,
+                concurrency: profile.concurrency,
+                cancellation: cancellation
+            )
+        }
+        let mainTCPResults = await tcpTask.value
+        let lateTCPResults = await lateTCPTask?.value ?? []
+        await tracker.finishTCP()
+        let tcpResults = mainTCPResults + lateTCPResults
+        if cancellation.isCancelled {
+            bonjourTask.cancel()
+            return cancelledResult(interface: interface, totalHosts: totalHosts, start: start)
+        }
+
+        // Merge the base host list (ping, TCP, ARP, local) while Bonjour is still collecting, so
+        // PTR, NetBIOS and ICMPv6 probes overlap the remainder of the Bonjour window.
+        let baseDevices = merge(
+            interface: interface,
+            localIPs: localIPs,
+            ping: ping,
+            tcpResults: tcpResults,
+            arpEntries: arpEntries,
+            bonjourRecords: [],
+            localHosts: scopedLocalHosts
+        )
+        let baseIPs = baseDevices.map(\.ip)
+        let baseIPSet = Set(baseIPs)
+        let knownMACs = baseDevices.compactMap(\.macAddress)
+        let reverseDNSTask = Task {
+            await ReverseDNS.lookup(hosts: baseIPs, timeout: profile.reverseDNSTimeout)
+        }
+        let netbiosTask = Task {
+            await NetBIOSService.scan(hosts: baseIPs, timeout: profile.netbiosTimeout)
+        }
+        let ipv6RepliesTask = Task {
+            await IPv6Discovery.probeLinkLocal(
+                interfaceIndex: interface.index,
+                macs: knownMACs,
+                timeout: profile.ipv6ProbeTimeout
             )
         }
 
-        await tracker.beginMerging()
-        let arpEntries = await ARPService.allEntries()
-        let discovered = merge(
+        let bonjourRecords = await bonjourTask.value
+        await tracker.finishBonjour()
+        if cancellation.isCancelled {
+            return cancelledResult(interface: interface, totalHosts: totalHosts, start: start)
+        }
+        await tracker.beginEnriching()
+
+        // Devices seen only through Bonjour (rare when ARP is available) still get a short
+        // supplemental lookup so no enrichment is skipped for them.
+        let withBonjour = merge(
             interface: interface,
             localIPs: localIPs,
             ping: ping,
@@ -100,22 +175,28 @@ enum LANScanner {
             bonjourRecords: bonjourRecords,
             localHosts: scopedLocalHosts
         )
-
-        // Enrichment runs concurrently after the base host list is known: PTR names, NetBIOS/SMB
-        // identity, and ICMPv6 / NDP / AAAA address discovery, all bounded by short deadlines.
-        await tracker.beginEnriching()
-        let allIPs = discovered.map(\.ip)
-        let knownMACs = discovered.compactMap(\.macAddress)
-        async let reverseDNSTask = ReverseDNS.lookup(hosts: allIPs, timeout: profile.reverseDNSTimeout)
-        async let netbiosTask = NetBIOSService.scan(hosts: allIPs, timeout: profile.netbiosTimeout)
-        async let ipv6RepliesTask = IPv6Discovery.probeLinkLocal(interfaceIndex: interface.index, macs: knownMACs, timeout: profile.ipv6ProbeTimeout)
-        let reverseDNS = await reverseDNSTask
-        let netbios = await netbiosTask
-        let ipv6Replies = await ipv6RepliesTask
+        let bonjourOnlyIPs = withBonjour.map(\.ip).filter { !baseIPSet.contains($0) }
+        var reverseDNS: [String: String]
+        var netbios: [String: NetBIOSInfo]
+        if bonjourOnlyIPs.isEmpty {
+            reverseDNS = await reverseDNSTask.value
+            netbios = await netbiosTask.value
+        } else {
+            async let extraDNS = ReverseDNS.lookup(hosts: bonjourOnlyIPs, timeout: min(profile.reverseDNSTimeout, 0.5))
+            async let extraNetBIOS = NetBIOSService.scan(hosts: bonjourOnlyIPs, timeout: min(profile.netbiosTimeout, 0.5))
+            reverseDNS = await reverseDNSTask.value
+            netbios = await netbiosTask.value
+            for (ip, name) in await extraDNS { reverseDNS[ip] = name }
+            for (ip, info) in await extraNetBIOS { netbios[ip] = info }
+        }
+        let ipv6Replies = await ipv6RepliesTask.value
         let neighbors = await IPv6Discovery.readNeighborTable()
+        if cancellation.isCancelled {
+            return cancelledResult(interface: interface, totalHosts: totalHosts, start: start)
+        }
 
         var nameCandidates = Set<String>()
-        for device in discovered {
+        for device in withBonjour {
             if let hostname = device.hostname { nameCandidates.insert(hostname) }
             if let mdnsName = device.mdnsName { nameCandidates.insert(mdnsName) }
         }
@@ -169,6 +250,49 @@ enum LANScanner {
             scannedAt: Date(),
             interface: interface
         )
+    }
+
+    private static func cancelledResult(interface: LANInterface, totalHosts: Int, start: Date) -> LANScanResult {
+        LANScanResult(
+            devices: [], duration: Date().timeIntervalSince(start), totalHosts: totalHosts,
+            arpDeviceCount: 0, bonjourRecordCount: 0, scannedAt: Date(), interface: interface
+        )
+    }
+
+    /// Chooses which hosts receive TCP port probes. When ARP entries exist on the scanned
+    /// interface/subnet, live hosts are known (ARP respondents + ICMP replies + local/gateway
+    /// addresses); probing only those keeps sparse /24 scans fast. An empty ARP table falls back
+    /// to the full host list so environments where the neighbour table is unavailable or
+    /// virtualized keep complete coverage.
+    static func tcpProbeHosts(
+        probeHosts: [UInt32],
+        includedLocalIPs: Set<String>,
+        ping: [UInt32: Double],
+        arpEntries: [ARPEntry],
+        interface: LANInterface
+    ) -> [UInt32] {
+        let network = interface.network
+        let probeSet = Set(probeHosts)
+        var confirmed = Set<UInt32>()
+        var arpOnSubnet = 0
+        for entry in arpEntries {
+            if let name = entry.interfaceName, name != interface.name { continue }
+            guard let value = IPv4.parse(entry.ip) else { continue }
+            guard IPv4.contains(ip: value, network: network.networkAddress, prefix: network.prefixLength) else { continue }
+            arpOnSubnet += 1
+            if probeSet.contains(value) { confirmed.insert(value) }
+        }
+        guard arpOnSubnet > 0 else { return probeHosts }
+        for value in ping.keys where probeSet.contains(value) {
+            confirmed.insert(value)
+        }
+        if let gateway = interface.gateway, let value = IPv4.parse(gateway), probeSet.contains(value) {
+            confirmed.insert(value)
+        }
+        for host in probeHosts where includedLocalIPs.contains(IPv4.string(host)) {
+            confirmed.insert(host)
+        }
+        return confirmed.isEmpty ? probeHosts : confirmed.sorted()
     }
 
     // MARK: Merging
@@ -283,10 +407,16 @@ enum LANScanner {
             }
         }
 
-        // 4. Bonjour services.
+        // 4. Bonjour services. Records whose A record did not resolve (no IP) are attached to an
+        // already-known device when their SRV hostname matches a hostname / mDNS name.
         var servicesByIP: [String: [BonjourService]] = [:]
+        var unresolvedRecords: [BonjourRecord] = []
         for record in bonjourRecords {
-            guard let ip = record.ip, let value = IPv4.parse(ip), !isExcluded(ip),
+            guard let ip = record.ip else {
+                unresolvedRecords.append(record)
+                continue
+            }
+            guard let value = IPv4.parse(ip), !isExcluded(ip),
                   IPv4.contains(ip: value, network: network.networkAddress, prefix: network.prefixLength) else { continue }
             let service = record.asService
             var list = servicesByIP[ip] ?? []
@@ -297,6 +427,42 @@ enum LANScanner {
                 if let hostname = record.hostname, !hostname.isEmpty {
                     if device.mdnsName == nil { device.mdnsName = hostname }
                     if device.hostname == nil { device.hostname = hostname }
+                }
+            }
+        }
+        if !unresolvedRecords.isEmpty {
+            var hostIndex: [String: String] = [:]
+            func hostKeys(_ raw: String) -> [String] {
+                var key = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                while key.hasSuffix(".") { key.removeLast() }
+                guard !key.isEmpty else { return [] }
+                var keys = [key]
+                if key.hasSuffix(".local") {
+                    let bare = String(key.dropLast(6))
+                    if !bare.isEmpty { keys.append(bare) }
+                }
+                return keys
+            }
+            for (ip, device) in devices {
+                for raw in [device.mdnsName, device.hostname, device.dnsName] {
+                    guard let raw else { continue }
+                    for key in hostKeys(raw) where hostIndex[key] == nil {
+                        hostIndex[key] = ip
+                    }
+                }
+            }
+            for record in unresolvedRecords {
+                guard let rawHost = record.hostname,
+                      let ip = hostKeys(rawHost).compactMap({ hostIndex[$0] }).first else { continue }
+                let service = record.asService
+                var list = servicesByIP[ip] ?? []
+                if !list.contains(service) { list.append(service) }
+                servicesByIP[ip] = list
+                mutate(ip) { device in
+                    device.discoveryMethods.insert(.bonjour)
+                    if device.mdnsName == nil, let hostname = record.hostname, !hostname.isEmpty {
+                        device.mdnsName = hostname
+                    }
                 }
             }
         }

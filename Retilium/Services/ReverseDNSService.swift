@@ -24,7 +24,7 @@ enum ReverseDNS {
                     qos: .userInitiated,
                     attributes: .concurrent
                 )
-                let workerCount = min(24, unique.count)
+                let workerCount = min(32, unique.count)
                 for _ in 0..<workerCount {
                     group.enter()
                     queue.async {
@@ -37,6 +37,9 @@ enum ReverseDNS {
                     }
                 }
                 _ = group.wait(timeout: .now() + max(0.05, timeout))
+                // In-flight getnameinfo calls cannot be cancelled, but stop workers from picking
+                // up additional hosts after the deadline so nothing lingers into the next scan.
+                state.stop()
                 continuation.resume(returning: state.snapshot())
             }
         }
@@ -86,16 +89,23 @@ private final class LookupState: @unchecked Sendable {
     private let lock = NSLock()
     private let hosts: [String]
     private var nextIndex = 0
+    private var stopped = false
     private var results: [String: String] = [:]
 
     init(hosts: [String]) {
         self.hosts = hosts
     }
 
+    func stop() {
+        lock.lock()
+        stopped = true
+        lock.unlock()
+    }
+
     func nextHost() -> String? {
         lock.lock()
         defer { lock.unlock() }
-        guard nextIndex < hosts.count else { return nil }
+        guard !stopped, nextIndex < hosts.count else { return nil }
         let host = hosts[nextIndex]
         nextIndex += 1
         return host

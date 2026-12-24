@@ -10,11 +10,15 @@ enum ICMPPinger {
         let rttMilliseconds: Double
     }
 
-    static func sweep(hosts: [UInt32], timeout: TimeInterval) async -> [UInt32: Double] {
+    static func sweep(
+        hosts: [UInt32],
+        timeout: TimeInterval,
+        cancellation: ScanCancellation? = nil
+    ) async -> [UInt32: Double] {
         guard !hosts.isEmpty else { return [:] }
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(returning: sweepSync(hosts: hosts, timeout: timeout))
+                continuation.resume(returning: sweepSync(hosts: hosts, timeout: timeout, cancellation: cancellation))
             }
         }
     }
@@ -38,6 +42,35 @@ enum ICMPPinger {
         return Double(ts.tv_sec) + Double(ts.tv_nsec) / 1_000_000_000.0
     }
 
+    /// Builds an ICMPv4 echo request with the sequence number in the standard sequence field
+    /// (bytes 6–7). The identifier is left zero because unprivileged ping sockets let the kernel
+    /// rewrite it; replies are matched by sequence + source address.
+    static func makeEchoRequest(sequence: UInt16) -> [UInt8] {
+        var packet = [UInt8](repeating: 0, count: 32)
+        packet[0] = 8 // ICMP echo request
+        packet[1] = 0
+        packet[6] = UInt8(sequence >> 8)
+        packet[7] = UInt8(sequence & 0xFF)
+        let sum = checksum(packet)
+        packet[2] = UInt8(sum >> 8)
+        packet[3] = UInt8(sum & 0xFF)
+        return packet
+    }
+
+    /// Parses an ICMPv4 echo reply (with or without a leading IPv4 header) and returns its
+    /// sequence number. Returns nil for other ICMP message types.
+    static func parseEchoReply(_ bytes: UnsafeBufferPointer<UInt8>) -> UInt16? {
+        guard let base = bytes.baseAddress, bytes.count >= 8 else { return nil }
+        var offset = 0
+        if bytes.count >= 20, (base[0] >> 4) == 4 {
+            let headerLength = Int(base[0] & 0x0F) * 4
+            guard headerLength >= 20 else { return nil }
+            offset = headerLength
+        }
+        guard offset >= 0, bytes.count >= offset + 8, base[offset] == 0 else { return nil } // echo reply
+        return (UInt16(base[offset + 6]) << 8) | UInt16(base[offset + 7])
+    }
+
     private static func checksum(_ bytes: [UInt8]) -> UInt16 {
         var sum: UInt32 = 0
         var index = 0
@@ -54,7 +87,7 @@ enum ICMPPinger {
         return ~UInt16(sum & 0xFFFF)
     }
 
-    private static func sweepSync(hosts: [UInt32], timeout: TimeInterval) -> [UInt32: Double] {
+    private static func sweepSync(hosts: [UInt32], timeout: TimeInterval, cancellation: ScanCancellation?) -> [UInt32: Double] {
         let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_ICMP)
         guard fd >= 0 else { return [:] }
         defer { close(fd) }
@@ -75,17 +108,7 @@ enum ICMPPinger {
         func transmit(to host: UInt32, now: Double) {
             sequence &+= 1
             if sequence == 0 { sequence = 1 }
-            var packet = [UInt8](repeating: 0, count: 32)
-            packet[0] = 8 // ICMP echo request
-            packet[1] = 0
-            // The kernel rewrites the identifier for unprivileged ping sockets; we match on sequence + source.
-            packet[4] = UInt8(sequence >> 8)
-            packet[5] = UInt8(sequence & 0xFF)
-            packet[6] = 0
-            packet[7] = 1
-            let sum = checksum(packet)
-            packet[2] = UInt8(sum >> 8)
-            packet[3] = UInt8(sum & 0xFF)
+            let packet = makeEchoRequest(sequence: sequence)
 
             var address = sockaddr_in()
             address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
@@ -103,10 +126,11 @@ enum ICMPPinger {
         }
 
         // Spread large sweeps over a few short windows so Wi-Fi drivers and ARP queues are not flooded.
-        let windowSize = uniqueHosts.count > 1024 ? 512 : 96
-        let windowPause: Double = uniqueHosts.count > 1024 ? 0.012 : 0.035
+        let windowSize = uniqueHosts.count > 1024 ? 512 : 128
+        let windowPause: Double = uniqueHosts.count > 1024 ? 0.012 : 0.02
         var index = 0
         while index < uniqueHosts.count {
+            if cancellation?.isCancelled == true { return results }
             let end = min(index + windowSize, uniqueHosts.count)
             let now = monotonicNow()
             for host in uniqueHosts[index..<end] {
@@ -122,28 +146,45 @@ enum ICMPPinger {
 
         var resent = false
         let resendAt = start + timeout * 0.42
-        let allowResend = uniqueHosts.count <= 1024
         var buffer = [UInt8](repeating: 0, count: 2048)
 
         while true {
+            if cancellation?.isCancelled == true { break }
             let now = monotonicNow()
-            if now >= deadline { break }
+            if now >= deadline || results.count == uniqueHosts.count { break }
 
-            if allowResend, !resent, now >= resendAt {
+            if !resent, now >= resendAt {
                 resent = true
                 // Retry hosts that have not answered yet (UDP-like ICMP can drop under load).
-                var unanswered = Set<UInt32>()
+                var unanswered: [UInt32] = []
+                var seen = Set<UInt32>()
                 for item in pending.values where results[item.host] == nil {
-                    unanswered.insert(item.host)
+                    if seen.insert(item.host).inserted { unanswered.append(item.host) }
                 }
-                for host in unanswered {
-                    transmit(to: host, now: now)
+                var cursor = 0
+                while cursor < unanswered.count {
+                    if cancellation?.isCancelled == true { break }
+                    let remaining = deadline - monotonicNow()
+                    if remaining <= 0.02 { break }
+                    let end = min(cursor + windowSize, unanswered.count)
+                    let batchNow = monotonicNow()
+                    for host in unanswered[cursor..<end] {
+                        transmit(to: host, now: batchNow)
+                    }
+                    cursor = end
+                    if cursor < unanswered.count {
+                        usleep(useconds_t(min(windowPause, max(0, deadline - monotonicNow())) * 1_000_000))
+                    }
                 }
             }
 
             var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
             let waitMilliseconds = Int32(max(1, min(20, (deadline - now) * 1000)))
             let polled = poll(&descriptor, 1, waitMilliseconds)
+            if polled < 0 {
+                if errno == EINTR { continue }
+                break
+            }
             guard polled > 0 else { continue }
 
             while true {
@@ -157,14 +198,10 @@ enum ICMPPinger {
                 if count <= 0 { break }
 
                 let sourceIP = UInt32(bigEndian: source.sin_addr.s_addr)
-                var offset = 0
-                if count >= 20, (buffer[0] >> 4) == 4 {
-                    offset = Int(buffer[0] & 0x0F) * 4
+                let replySequence = buffer.withUnsafeBufferPointer { pointer in
+                    parseEchoReply(UnsafeBufferPointer(start: pointer.baseAddress, count: count))
                 }
-                guard count >= offset + 8 else { continue }
-                guard buffer[offset] == 0 else { continue } // echo reply only
-                let replySequence = (UInt16(buffer[offset + 6]) << 8) | UInt16(buffer[offset + 7])
-                guard let item = pending[replySequence], item.host == sourceIP else { continue }
+                guard let replySequence, let item = pending[replySequence], item.host == sourceIP else { continue }
                 if results[sourceIP] == nil {
                     results[sourceIP] = max(0, (monotonicNow() - item.sentAt) * 1000)
                 }

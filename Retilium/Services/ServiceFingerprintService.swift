@@ -54,6 +54,15 @@ struct HTTPBanner: Equatable, Sendable {
 /// Pure parsers for fingerprint responses (exposed for tests).
 enum FingerprintParser {
     static func parseHTTP(_ data: Data) -> HTTPBanner? {
+        parseResponse(data, prefix: "HTTP/", extractTitle: true)
+    }
+
+    /// Parses an RTSP response head (`RTSP/1.0 200 OK`, `Server: …`) from cameras / NVRs.
+    static func parseRTSP(_ data: Data) -> HTTPBanner? {
+        parseResponse(data, prefix: "RTSP/", extractTitle: false)
+    }
+
+    private static func parseResponse(_ data: Data, prefix: String, extractTitle: Bool) -> HTTPBanner? {
         guard !data.isEmpty else { return nil }
         let text = String(data: data, encoding: .utf8)
             ?? String(data: data, encoding: .isoLatin1)
@@ -62,7 +71,7 @@ enum FingerprintParser {
         let sections = normalized.components(separatedBy: "\n\n")
         let headerLines = (sections.first ?? normalized).components(separatedBy: "\n")
         guard let first = headerLines.first?.trimmingCharacters(in: .whitespaces),
-              first.uppercased().hasPrefix("HTTP/") else { return nil }
+              first.uppercased().hasPrefix(prefix) else { return nil }
         var server: String?
         for line in headerLines.dropFirst() {
             if line.lowercased().hasPrefix("server:") {
@@ -71,8 +80,7 @@ enum FingerprintParser {
             }
         }
         if server?.isEmpty == true { server = nil }
-        let body = sections.dropFirst().joined(separator: "\n\n")
-        let title = extractTitle(from: body)
+        let title = extractTitle ? FingerprintParser.extractTitle(from: sections.dropFirst().joined(separator: "\n\n")) : nil
         return HTTPBanner(statusLine: first, server: server, title: title)
     }
 
@@ -124,8 +132,16 @@ enum FingerprintParser {
 enum ServiceFingerprintService {
     /// Ports that never speak a useful text banner and would only waste the probe timeout.
     static let skippedPorts: Set<Int> = [53, 137, 138, 139, 445, 548, 1883, 3389, 5353, 9100, 62078]
-    static let httpPorts: Set<Int> = [80, 3000, 5000, 631, 8000, 8008, 8080, 8888, 9000, 5985]
-    static let tlsPorts: Set<Int> = [443, 8443, 9443, 4443, 5001, 5986]
+    static let httpPorts: Set<Int> = [
+        80, 81, 631, 3000, 3001, 5000, 5985, 8000, 8001, 8002, 8008, 8080, 8081, 8082, 8083,
+        8088, 8090, 8123, 8265, 8880, 8888, 8889, 9000, 9001, 9090, 9091, 2375, 7860, 11434,
+        32400, 10000
+    ]
+    static let rtspPorts: Set<Int> = [554, 8554]
+    static let tlsPorts: Set<Int> = [
+        443, 465, 636, 853, 993, 995, 2376, 4443, 5001, 5061, 5671, 5986, 6443, 8443, 8444,
+        8883, 9443
+    ]
 
     /// Fingerprints all open ports on `ip` with bounded concurrency. Ports that return nothing
     /// recognizable are omitted from the result.
@@ -134,7 +150,7 @@ enum ServiceFingerprintService {
         let targets = Array(Set(ports)).filter { !skippedPorts.contains($0) }.sorted()
         guard !targets.isEmpty else { return [] }
         var fingerprints: [ServiceFingerprint] = []
-        let windowSize = 8
+        let windowSize = 16
         var index = 0
         while index < targets.count {
             let chunk = Array(targets[index..<min(index + windowSize, targets.count)])
@@ -171,6 +187,7 @@ enum ServiceFingerprintService {
 
     enum ProbeMode: Sendable {
         case http
+        case rtsp
         case tls
         case passive
     }
@@ -189,6 +206,8 @@ enum ServiceFingerprintService {
             mode = modeOverride
         } else if tlsPorts.contains(port) {
             mode = .tls
+        } else if rtspPorts.contains(port) {
+            mode = .rtsp
         } else if httpPorts.contains(port) {
             mode = .http
         } else {
@@ -210,6 +229,12 @@ enum ServiceFingerprintService {
             }
             return fingerprint.hasContent ? fingerprint : nil
 
+        case .rtsp:
+            guard let request = rtspRequest(ip: ip, port: port),
+                  let data = plainExchange(ip: ip, port: port, request: request, timeout: timeout, headersOnly: true),
+                  let rtsp = FingerprintParser.parseRTSP(data) else { return nil }
+            return ServiceFingerprint(port: port, banner: rtsp.statusLine, server: rtsp.server, title: rtsp.title)
+
         case .http:
             guard let request = httpRequest(ip: ip, port: port, tls: false) else { return nil }
             guard let data = plainExchange(ip: ip, port: port, request: request, timeout: timeout),
@@ -229,8 +254,19 @@ enum ServiceFingerprintService {
         return request.data(using: .utf8)
     }
 
+    private static func rtspRequest(ip: String, port: Int) -> Data? {
+        let request = "OPTIONS rtsp://\(ip):\(port)/ RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: Retilium/1.0\r\n\r\n"
+        return request.data(using: .utf8)
+    }
+
     /// Non-blocking TCP connect, optional request write and bounded response read.
-    private static func plainExchange(ip: String, port: Int, request: Data?, timeout: TimeInterval) -> Data? {
+    private static func plainExchange(
+        ip: String,
+        port: Int,
+        request: Data?,
+        timeout: TimeInterval,
+        headersOnly: Bool = false
+    ) -> Data? {
         guard let ipValue = IPv4.parse(ip), let portValue = UInt16(exactly: port) else { return nil }
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
@@ -285,6 +321,7 @@ enum ServiceFingerprintService {
                 // once the header terminator is present; waiting for close would waste timeout.
                 if request != nil, let text = String(data: response, encoding: .isoLatin1),
                    text.contains("\r\n\r\n") {
+                    if headersOnly { break }
                     let body = text.components(separatedBy: "\r\n\r\n").dropFirst().joined(separator: "\r\n\r\n")
                     if body.count >= 64 || text.lowercased().contains("</html") || text.lowercased().contains("</title>") {
                         break

@@ -123,7 +123,10 @@ enum PortScanner {
                 close(fd)
                 return (fd, true)
             }
-            if errno == EINPROGRESS {
+            let code = errno
+            // Non-blocking connects report completion via POLLOUT + SO_ERROR. EINTR/EALREADY/
+            // EWOULDBLOCK mean the handshake is still in progress and must not be treated as closed.
+            if code == EINPROGRESS || code == EINTR || code == EALREADY || code == EWOULDBLOCK {
                 return (fd, false)
             }
             close(fd)
@@ -163,10 +166,14 @@ enum PortScanner {
                 pollDescriptors.append(pollfd(fd: fd, events: Int16(POLLOUT), revents: 0))
                 if flight.deadline < nearestDeadline { nearestDeadline = flight.deadline }
             }
-            let waitSeconds = max(0, min(0.02, nearestDeadline - monotonicNow()))
+            let waitSeconds = max(0, min(0.05, nearestDeadline - monotonicNow()))
             let waitMilliseconds = Int32(max(1, waitSeconds * 1000))
             let ready = poll(&pollDescriptors, nfds_t(pollDescriptors.count), waitMilliseconds)
             let after = monotonicNow()
+            if ready < 0 {
+                if errno == EINTR { continue }
+                break
+            }
 
             if ready > 0 {
                 for descriptor in pollDescriptors {
@@ -192,8 +199,13 @@ enum PortScanner {
             }
 
             // Reap sockets that did not answer within the timeout (filtered / offline).
-            if !flights.isEmpty {
-                let expired = flights.filter { $0.value.deadline <= after }.map(\.key)
+            // Skipping the scan when the earliest deadline has not passed avoids rebuilding an
+            // array on every poll wakeup during large scans.
+            if !flights.isEmpty, after >= nearestDeadline {
+                var expired: [Int32] = []
+                for (fd, flight) in flights where flight.deadline <= after {
+                    expired.append(fd)
+                }
                 for fd in expired {
                     closeFlight(fd)
                     completed += 1

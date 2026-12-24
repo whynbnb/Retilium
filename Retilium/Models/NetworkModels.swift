@@ -514,9 +514,9 @@ enum ScanProfile: String, CaseIterable, Identifiable, Sendable {
 
     var subtitle: String {
         switch self {
-        case .quick: L("约 2–3 秒 · 快速了解网络", "~2–3 s · Fast overview")
-        case .balanced: L("约 4–5 秒 · 推荐", "~4–5 s · Recommended")
-        case .deep: L("约 5–7 秒 · 更多端口", "~5–7 s · More ports")
+        case .quick: L("约 1–2 秒 · 快速了解网络", "~1–2 s · Fast overview")
+        case .balanced: L("约 2–3 秒 · 推荐", "~2–3 s · Recommended")
+        case .deep: L("约 3–5 秒 · 更多端口", "~3–5 s · More ports")
         }
     }
 

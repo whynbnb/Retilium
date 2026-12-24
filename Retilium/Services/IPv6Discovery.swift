@@ -125,31 +125,42 @@ enum IPv6Discovery {
         for target in extraTargets where !targets.contains(target) {
             targets.append(target)
         }
+        let targetSet = Set(targets)
 
-        func transmitAll(sequence: UInt16) {
+        func makeEchoRequest(sequence: UInt16) -> [UInt8] {
             var packet = [UInt8](repeating: 0, count: 16)
             packet[0] = 128 // ICMPv6 echo request
             packet[4] = 0x52
             packet[5] = 0x54
             packet[6] = UInt8(sequence >> 8)
             packet[7] = UInt8(sequence & 0xFF)
-            for target in targets {
-                var destination = sockaddr_in6()
-                destination.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
-                destination.sin6_family = sa_family_t(AF_INET6)
-                destination.sin6_scope_id = interfaceIndex
-                guard inet_pton(AF_INET6, target, &destination.sin6_addr) == 1 else { continue }
-                _ = withUnsafePointer(to: &destination) { pointer in
-                    pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in
-                        sendto(fd, packet, packet.count, 0, sockaddrPointer, socklen_t(MemoryLayout<sockaddr_in6>.size))
-                    }
+            return packet
+        }
+
+        func send(_ packet: [UInt8], to target: String) {
+            var destination = sockaddr_in6()
+            destination.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+            destination.sin6_family = sa_family_t(AF_INET6)
+            destination.sin6_scope_id = interfaceIndex
+            guard inet_pton(AF_INET6, target, &destination.sin6_addr) == 1 else { return }
+            _ = withUnsafePointer(to: &destination) { pointer in
+                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in
+                    sendto(fd, packet, packet.count, 0, sockaddrPointer, socklen_t(MemoryLayout<sockaddr_in6>.size))
                 }
             }
+        }
+
+        func transmitAll(sequence: UInt16) {
+            let packet = makeEchoRequest(sequence: sequence)
+            for target in targets { send(packet, to: target) }
         }
 
         let start = monotonicNow()
         let deadline = start + max(0.1, timeout)
         let resendAt = start + max(0.05, timeout) * 0.45
+        let unicastPacket = makeEchoRequest(sequence: 3)
+        var unicastProbed = Set<String>()
+        let maxUnicastProbes = 128
         transmitAll(sequence: 1)
         var resent = false
         var results = Set<String>()
@@ -165,6 +176,10 @@ enum IPv6Discovery {
             var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
             let waitMilliseconds = Int32(max(1, min(20, (deadline - now) * 1000)))
             let polled = poll(&descriptor, 1, waitMilliseconds)
+            if polled < 0 {
+                if errno == EINTR { continue }
+                break
+            }
             guard polled > 0 else { continue }
 
             while true {
@@ -175,20 +190,32 @@ enum IPv6Discovery {
                         recvfrom(fd, &buffer, buffer.count, 0, sockaddrPointer, &sourceLength)
                     }
                 }
-                if count <= 0 { break }
-                let bytes = Array(buffer[0..<count])
-                var offset = 0
-                if bytes.count >= 40, (bytes[0] >> 4) == 6 { offset = 40 }
-                guard bytes.count >= offset + 8, bytes[offset] == 129 else { continue } // echo reply
+                if count <= 0 {
+                    if count < 0, errno != EAGAIN, errno != EWOULDBLOCK, errno != EINTR { return results }
+                    break
+                }
+                let isEchoReply = buffer.withUnsafeBufferPointer { pointer -> Bool in
+                    guard pointer.count >= 8, let base = pointer.baseAddress else { return false }
+                    var offset = 0
+                    if count >= 40, (base[0] >> 4) == 6 { offset = 40 }
+                    return count >= offset + 8 && base[offset] == 129
+                }
+                guard isEchoReply else { continue }
                 var address = source.sin6_addr
-                if let formatted = format(&address) {
-                    results.insert(formatted)
+                guard let formatted = format(&address) else { continue }
+                if results.insert(formatted).inserted,
+                   !targetSet.contains(formatted), isLinkLocal(formatted),
+                   unicastProbed.count < maxUnicastProbes {
+                    // Sending a unicast echo forces the kernel to resolve the peer's link-layer
+                    // address, so privacy / random link-local addresses also land in the NDP cache
+                    // and can be matched back to a device by MAC.
+                    unicastProbed.insert(formatted)
+                    send(unicastPacket, to: formatted)
                 }
             }
         }
         return results
     }
-
     // MARK: Kernel NDP neighbour cache
 
     /// Reads the IPv6 neighbour cache from the kernel routing table (`NET_RT_FLAGS` + `RTF_LLINFO`).
@@ -319,6 +346,7 @@ enum IPv6Discovery {
                     }
                 }
                 _ = group.wait(timeout: .now() + max(0.05, timeout))
+                state.stop()
                 continuation.resume(returning: state.snapshot())
             }
         }
@@ -435,16 +463,23 @@ private final class NameState: @unchecked Sendable {
     private let lock = NSLock()
     private let names: [String]
     private var nextIndex = 0
+    private var stopped = false
     private var results: [String: [String]] = [:]
 
     init(names: [String]) {
         self.names = names
     }
 
+    func stop() {
+        lock.lock()
+        stopped = true
+        lock.unlock()
+    }
+
     func nextName() -> String? {
         lock.lock()
         defer { lock.unlock() }
-        guard nextIndex < names.count else { return nil }
+        guard !stopped, nextIndex < names.count else { return nil }
         let name = names[nextIndex]
         nextIndex += 1
         return name

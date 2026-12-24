@@ -30,6 +30,16 @@ final class ServiceFingerprintTests: XCTestCase {
         XCTAssertNil(FingerprintParser.parseHTTP(Data([0x16, 0x03, 0x01, 0x00, 0xFF])))
     }
 
+    func testFingerprintRTSPParser() {
+        let response = "RTSP/1.0 200 OK\r\nCSeq: 1\r\nServer: CameraFW/2.1\r\nPublic: OPTIONS, DESCRIBE, SETUP\r\n\r\n"
+        let banner = FingerprintParser.parseRTSP(Data(response.utf8))
+        XCTAssertEqual(banner?.statusLine, "RTSP/1.0 200 OK")
+        XCTAssertEqual(banner?.server, "CameraFW/2.1")
+        XCTAssertNil(banner?.title)
+        XCTAssertNil(FingerprintParser.parseRTSP(Data("HTTP/1.1 200 OK\r\n\r\n".utf8)))
+        XCTAssertNil(FingerprintParser.parseRTSP(Data()))
+    }
+
     func testFingerprintBannerParser() {
         XCTAssertEqual(FingerprintParser.parseBanner(Data("SSH-2.0-OpenSSH_9.6\r\n".utf8)), "SSH-2.0-OpenSSH_9.6")
         XCTAssertEqual(FingerprintParser.parseBanner(Data("RFB 003.008\n".utf8)), "RFB 003.008")
@@ -152,6 +162,18 @@ final class ServiceFingerprintTests: XCTestCase {
         XCTAssertEqual(found.server, "RetiliumTest/1.0")
         XCTAssertEqual(found.title, "Retilium & Test")
         XCTAssertFalse(found.isTLS)
+    }
+
+    func testLiveRTSPFingerprintProbe() async throws {
+        let response = "RTSP/1.0 401 Unauthorized\r\nCSeq: 1\r\nServer: RetiliumCam/1.0\r\n\r\n"
+        let server = try XCTUnwrap(LocalTestServer(response: response, waitForRequest: true))
+        defer { server.stop() }
+
+        let fingerprint = await ServiceFingerprintService.probe(
+            ip: "127.0.0.1", port: Int(server.port), timeout: 1.2, modeOverride: .rtsp
+        )
+        XCTAssertEqual(fingerprint?.banner, "RTSP/1.0 401 Unauthorized")
+        XCTAssertEqual(fingerprint?.server, "RetiliumCam/1.0")
     }
 
     func testLivePassiveBannerProbe() async throws {

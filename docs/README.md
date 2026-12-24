@@ -40,7 +40,7 @@ Retilium brings local network details, LAN device discovery, port ownership insp
   - **Reverse DNS (DNS Name):** looks up PTR records for every discovered host through the system resolver, so names registered in the router's DHCP table (e.g. `oneplus-pad-pro`, `nx712j`, `xiaomi-15`, `ipad`, `debian`, `desktop-ai040fc`) appear on cards, in search, in the report and in details instead of “Unknown Device”. They are stored separately as **DNS Name**; when neither Bonjour nor the local host name provided a primary hostname they also fill it. Numeric placeholder answers are ignored, up to 24 worker threads run concurrently, and a short hard deadline per profile guarantees an unresponsive DNS server can never delay or drop a device.
   - **SMB / NetBIOS identity:** sends a single UDP/137 NBSTAT (node status) query to every discovered host and parses the answer for the **SMB Name** (server service 0x20 or workstation 0x00) and **SMB Domain** (workgroup / domain group 0x1E). Queries run concurrently with a short per-host timeout; hosts without NetBIOS are skipped.
   - **IPv6 addresses:** an unprivileged `SOCK_DGRAM` ICMPv6 probe sends echo requests to the all-nodes multicast address `ff02::1` and to the EUI-64 link-local address derived from each known MAC, then completes the picture from the kernel NDP neighbour cache (`NET_RT_FLAGS` + `RTF_LLINFO`) and AAAA answers resolved through the system resolver (mDNS `.local` names and DNS PTR names, scope-filtered to the scanned interface). Addresses are split into **IPv6 Link-Local** (`fe80::/10`) and **IPv6 Global** (global unicast and ULA), shown in the inspector and summarised in the report.
-  - **Device identification:** Apple model identifiers published in Bonjour TXT records (`_airplay._tcp`, `_raop._tcp`, `_device-info._tcp`, …) are mapped offline through a bundled table of 600+ identifiers (`apple-models.json`), e.g. `Mac16,10` → “Mac mini (M4, 2024)”; the local Mac uses `hw.model`, and other devices fall back to advertised `md` / `ty` / `product` / `usb_MDL` strings.
+  - **Device identification:** Apple model identifiers published in Bonjour TXT records (`_airplay._tcp`, `_raop._tcp`, `_device-info._tcp`, …) are mapped offline through a bundled compact table of 600+ identifiers (`apple-models.bin`), e.g. `Mac16,10` → “Mac mini (M4, 2024)”; the local Mac uses `hw.model`, and other devices fall back to advertised `md` / `ty` / `product` / `usb_MDL` strings.
 - **Include This Mac:** this Mac's own IPv4 addresses inside the scanned subnet (for example Ethernet and Wi-Fi when both share the same subnet) are probed like any other host and shown with a “This Mac” badge, their interface (`Ethernet (en0)`), interface MAC/vendor and local Bonjour hostname, and are never inferred as the gateway. A remembered checkbox **Include This Mac** (on by default, persisted as `settings.lan.includeLocal`) shows or hides these entries instantly without rescanning; turning it off returns the list and counts to remote devices only.
 - **Offline OUI vendor database:** bundles the IEEE MA-L registry (~40k prefixes); no network lookup is needed.
 - **Three profiles:** Quick (~2–3 s), Balanced (~4–5 s, recommended) and Deep (~5–7 s, more probe ports).
@@ -176,9 +176,9 @@ xcodebuild -project Retilium.xcodeproj -scheme Retilium \
   -derivedDataPath build/DerivedData test
 ```
 
-There are currently **112 tests**, all passing:
+There are currently **115 tests**, all passing:
 
-- IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input); NUL-terminated C buffer decoding for interface names and address strings.
+- IPv4 / subnet / host-range math; port-list parsing (lists, ranges, Chinese separators, invalid input); NUL-terminated C buffer decoding for interface names and address strings; `PortTarget` address formatting without stored per-target strings; `CompactStringMap` lookup, case sensitivity and corrupt/truncated payload rejection.
 - `lsof -F` and `arp -an` parsing (classic and newer tabular layouts), MAC normalization.
 - Offline OUI vendor database (40,000+ prefixes), Bonjour type/TXT parsing, device naming and kind inference.
 - LAN multi-channel merge logic (ICMP + ARP + TCP + Bonjour + reverse DNS + NetBIOS + IPv6; filtering local host, wrong interfaces and wrong subnets; gateway inference; PTR hostname trimming and placeholder rejection; separate DNS name / mDNS name / SMB name & domain / identification; IPv6 bucketing; optional local host inclusion with interface identity, “This Mac” flag and no gateway inference; remembered “Include This Mac” option defaulting to on; persisted custom aliases and Clear Results).
@@ -186,7 +186,7 @@ There are currently **112 tests**, all passing:
 - **Live local probes:** loopback listener discovery, 4096-port scan speed, cancellation responsiveness, ICMP loopback, real `lsof` discovery of a listener owned by the test process, live network interfaces and system snapshot, Bonjour execution.
 - **Localization and settings:** Chinese/English switching for models, BLE/Bonjour catalogs and the HTML report; `AppSettings` persistence of language and theme; WiFi authorization-status mapping and Local Network `PolicyDenied` error classification.
 - **About metadata:** repository/license URLs, copyright and the two-component version (`1.0`) exposed by `AppInfo` match the built bundle's `CFBundleShortVersionString`.
-- **Menu bar:** settings defaults and persistence (item visible by default, style persistence), rate formatting that always fits the fixed columns, constant rendered image size per style across value ranges, and icon-only template vs. colored states around the 1 KB/s activity threshold.
+- **Menu bar:** settings defaults and persistence (item visible by default, style persistence), rate formatting that always fits the fixed columns, constant rendered image size per style across value ranges, cached image reuse for identical formatted values, and icon-only template vs. colored states around the 1 KB/s activity threshold.
 - **Snapshots:** snapshot device keys and payload mapping, diffing (added/removed/changed, renamed hosts, added/removed ports, MAC moving to a new IP, identical snapshots), JSON store round-trip, retention pruning to the newest N files, corrupt-file tolerance, and view-model save/load/delete persistence.
 - **Quick actions / App Intents:** localized status and scan dialog formatting (connected/hidden SSID, errors, device-name truncation, English/Chinese) and a live network-status summary.
 - **Port enhancements:** grouping by PID with ordering and in-group sorting, scan diffing (added/closed entries, same-port/different-PID handling, ordering) and view-model visibility filters for grouped entries and change markers.
@@ -235,7 +235,7 @@ If you encounter a private service type outside the list, add it to the `NSBonjo
 ## Privacy
 
 - **Local only:** no analytics, telemetry, crash reporting or cloud services. Retilium never looks up your public IP address and has no online speed test; live throughput is calculated solely from local interface byte counters.
-- **Offline databases:** the OUI vendor registry (`oui.json`) and Apple model identifier table (`apple-models.json`) are bundled with the app.
+- **Offline databases:** the OUI vendor registry (`oui.bin`) and Apple model identifier table (`apple-models.bin`) are bundled with the app. Both are compact, read-only mapped tables generated locally from the JSON sources under `Scripts/`; no network lookup or runtime JSON parse is needed.
 - **Network activity is user-initiated:** traffic only happens when you run a diagnostic — LAN probes (ICMP, TCP, Bonjour, reverse DNS, NetBIOS, IPv6), ping/traceroute/DNS/TCP checks, an iperf3 test you start, or opening the repository/license links from the About window.
 - **No background privilege:** the optional Administrator port scan runs a single `lsof` request through the system authorization dialog. No helper tool, launch agent or daemon is installed, and Retilium does not keep anything running after you quit.
 
@@ -319,8 +319,8 @@ Retilium/
     ├── Info.plist                 # Usage descriptions, Bonjour allowlist, minimum OS
     ├── en.lproj/InfoPlist.strings # English permission usage descriptions
     ├── zh-Hans.lproj/InfoPlist.strings # Chinese permission usage descriptions
-    ├── oui.json                   # IEEE MA-L vendor database (~40k prefixes)
-    └── apple-models.json          # Apple model identifiers → marketing names (SOFA data, 600+ entries)
+    ├── oui.bin                    # IEEE MA-L vendor database (~40k prefixes), memory-mapped
+    └── apple-models.bin           # Apple model identifiers → marketing names (SOFA data, 600+ entries), memory-mapped
 RetiliumTests/
 ├── RetiliumCoreTests.swift        # Parsers, models, report generation
 ├── RetiliumIntegrationTests.swift # Live socket/system probes + merge logic
@@ -334,6 +334,9 @@ RetiliumTests/
 └── Iperf3Tests.swift              # iperf3 resolver, commands, parser, settings, live client/server
 Scripts/
 ├── make_icon.swift                # CoreGraphics-rendered 1024px app icon
+├── make_offline_dbs.py            # Builds oui.bin / apple-models.bin from the JSON sources below
+├── oui.json                       # Editable IEEE MA-L source data (input to make_offline_dbs.py)
+├── apple-models.json              # Editable Apple model identifier source data (input to make_offline_dbs.py)
 └── package_release.sh             # Release build, signature check and dist packaging
 ```
 
@@ -351,7 +354,8 @@ Scripts/
 
 - Calm, native surfaces: opaque card backgrounds with hairline borders, no backdrop materials, shadows or background gradients. Status hero panels are solid and appearance-aware: deep slate in dark mode, and a soft mint-tinted light panel with dark text in light mode, so they no longer read as a black block on a light page. This keeps scrolling smooth and avoids a flashy look.
 - Layout: every screen keeps a fixed operation panel at the top (title, primary actions, filters; the LAN page also folds its summary counts into the control row) with the content scrolling beneath it. List filters (LAN/Local Ports search bars, Wi-Fi band filter, Bluetooth toggles) stay pinned while the list scrolls. The LAN, Local Ports, Wi-Fi and Bluetooth screens share a floating overlay details sidebar over the trailing edge (fast 0.16 s slide, toggled from the native toolbar sidebar button or by selecting an item, dismissed by clicking blank space outside the panel) that leaves the main column width untouched.
-- Periodic polling and BLE flushes are deduplicated: unchanged readings are not published, the raw advertisement counter is only published on flush, and per-row lookups such as process icons are cached.
+- Periodic polling and BLE flushes are deduplicated: unchanged readings are not published, the raw advertisement counter is only published on flush, and per-row lookups such as process icons are cached (bounded to 128 entries).
+- Memory is kept lean without changing features: the ~40k-entry OUI registry and Apple model table are memory-mapped binary tables searched in place instead of decoded Swift dictionaries; LAN scan targets keep only numeric addresses and allocate text strings only for open ports; menu bar titles are cached per rendered value; overlapping network-info loads are coalesced so `/sbin/route` and `/usr/sbin/scutil` run once; and periodic Wi-Fi / throughput updates skip identical values.
 - Signal, port and PID values use monospaced digits to avoid layout jitter; port numbers and PIDs are rendered with `Text(verbatim:)` to avoid thousands separators.
 - Scanning shows a lightweight radar sweep and phased progress (ICMP / ARP / TCP / Bonjour / enrichment: reverse DNS, SMB, IPv6); the radar is rendered only while a scan is actually running. Completed scans show an interactive device grid, with clear empty states and next actions when no data is available.
 - Key actions have `.help` tooltips and shortcuts (`⌘R` rescan/refresh, `⇧⌘P` Quick Look report, `⇧⌘R` refresh system info).

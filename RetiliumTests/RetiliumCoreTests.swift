@@ -289,6 +289,37 @@ final class RetiliumCoreTests: XCTestCase {
         XCTAssertEqual(String(cBuffer: []), "")
         XCTAssertEqual(String(cBuffer: [0, 0]), "")
     }
+
+    func testCompactStringMapValidatesAndLooksUpBinaryTable() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "oui", withExtension: "bin"))
+        let data = try Data(contentsOf: url)
+        let map = try XCTUnwrap(CompactStringMap(data: data))
+        XCTAssertEqual(map.count, OUIStore.prefixCount)
+        XCTAssertGreaterThan(map.count, 40_000)
+        XCTAssertEqual(map.value(forKey: "D011E5"), "Apple")
+        XCTAssertNil(map.value(forKey: "d011e5"), "The raw table is case-sensitive; OUIStore normalizes")
+        XCTAssertNil(map.value(forKey: "FFFFFF"))
+        XCTAssertNil(map.value(forKey: ""))
+        XCTAssertEqual(OUIStore.vendor(prefix: "d011e5"), "Apple")
+
+        // Corrupt, truncated and empty payloads are rejected without trapping.
+        XCTAssertNil(CompactStringMap(data: Data()))
+        XCTAssertNil(CompactStringMap(data: data.prefix(data.count - 12)))
+        var badMagic = data
+        badMagic[0] = 0
+        XCTAssertNil(CompactStringMap(data: badMagic))
+        var truncatedCount = data.prefix(6)
+        truncatedCount.append(contentsOf: [0xFF, 0xFF, 0xFF, 0x7F])
+        XCTAssertNil(CompactStringMap(data: Data(truncatedCount)))
+    }
+
+    func testPortTargetFormatsAddressOnDemand() {
+        let target = PortTarget(ipValue: IPv4.parse("192.168.31.20")!, port: 443)
+        XCTAssertEqual(target.ip, "192.168.31.20")
+        XCTAssertEqual(target, PortTarget(ipValue: IPv4.parse("192.168.31.20")!, port: 443))
+        XCTAssertNotEqual(target, PortTarget(ipValue: IPv4.parse("192.168.31.20")!, port: 80))
+        XCTAssertEqual(target.port, 443)
+    }
 }
 
 
@@ -889,5 +920,25 @@ final class LocalizationAndSettingsTests: XCTestCase {
         let activeUploadOnly = MenuBarLabelRenderer.image(download: 0, upload: 2_000_000, style: .iconOnly)
         XCTAssertFalse(activeUploadOnly.isTemplate)
         XCTAssertTrue(MenuBarLabelRenderer.usesColor(download: 0, upload: 2_000_000, style: .iconOnly))
+    }
+
+    func testMenuBarImageCacheReusesRenderedImages() {
+        // Same formatted values (different raw rates within the same display bucket) reuse the image.
+        let first = MenuBarLabelRenderer.image(download: 5_000_000, upload: 1_000_000, style: .compact)
+        let sameBucket = MenuBarLabelRenderer.image(download: 5_000_100, upload: 1_000_000, style: .compact)
+        XCTAssertTrue(first === sameBucket)
+        let different = MenuBarLabelRenderer.image(download: 9_000_000, upload: 1_000_000, style: .compact)
+        XCTAssertFalse(first === different)
+
+        let idleIcon = MenuBarLabelRenderer.image(download: 0, upload: 0, style: .iconOnly)
+        let idleAgain = MenuBarLabelRenderer.image(download: 500, upload: 900, style: .iconOnly)
+        XCTAssertTrue(idleIcon === idleAgain)
+        XCTAssertTrue(idleIcon.isTemplate)
+
+        let busyIcon = MenuBarLabelRenderer.image(download: 2_000_000, upload: 0, style: .iconOnly)
+        let busyAgain = MenuBarLabelRenderer.image(download: 4_000_000, upload: 0, style: .iconOnly)
+        XCTAssertTrue(busyIcon === busyAgain)
+        XCTAssertFalse(busyIcon.isTemplate)
+        XCTAssertFalse(idleIcon === busyIcon)
     }
 }

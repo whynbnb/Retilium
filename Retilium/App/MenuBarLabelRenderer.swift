@@ -94,15 +94,60 @@ enum MenuBarLabelRenderer {
         style == .iconOnly && (isActive(download) || isActive(upload))
     }
 
+    /// Key for the small rendered-image cache. Compact/stacked only depend on the formatted
+    /// strings, while icon-only only depends on which arrows are active, so idle sampling and
+    /// repeated view updates reuse the same image instead of allocating a new one every second.
+    private struct CacheKey: Hashable {
+        let style: String
+        let downValue: String
+        let downUnit: String
+        let upValue: String
+        let upUnit: String
+        let downActive: Bool
+        let upActive: Bool
+    }
+
+    private static var cache: [CacheKey: NSImage] = [:]
+    private static var cacheOrder: [CacheKey] = []
+    private static let cacheLimit = 8
+
     static func image(download: Double, upload: Double, style: MenuBarStyle) -> NSImage {
+        let key: CacheKey
+        switch style {
+        case .compact, .stacked:
+            let down = rateComponents(download)
+            let up = rateComponents(upload)
+            key = CacheKey(
+                style: style.rawValue,
+                downValue: down.value, downUnit: down.unit,
+                upValue: up.value, upUnit: up.unit,
+                downActive: false, upActive: false
+            )
+        case .iconOnly:
+            key = CacheKey(
+                style: style.rawValue,
+                downValue: "", downUnit: "", upValue: "", upUnit: "",
+                downActive: isActive(download), upActive: isActive(upload)
+            )
+        }
+        if let cached = cache[key] { return cached }
+
+        let created: NSImage
         switch style {
         case .compact:
-            return compactImage(download: download, upload: upload)
+            created = compactImage(download: download, upload: upload)
         case .stacked:
-            return stackedImage(download: download, upload: upload)
+            created = stackedImage(download: download, upload: upload)
         case .iconOnly:
-            return iconImage(download: download, upload: upload)
+            created = iconImage(download: download, upload: upload)
         }
+        cache[key] = created
+        cacheOrder.append(key)
+        if cacheOrder.count > cacheLimit {
+            let oldest = cacheOrder.removeFirst()
+            cache.removeValue(forKey: oldest)
+        }
+        return created
     }
 
     // MARK: Compact: "↓ 43.9 KB/s  ↑ 12.8 MB/s"

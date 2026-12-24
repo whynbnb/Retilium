@@ -767,15 +767,30 @@ private struct PortRowView: View {
 enum ProcessIconCache {
     private static var icons: [Int32: NSImage] = [:]
     private static var missing: Set<Int32> = []
+    /// Long sessions see many short-lived PIDs; drop the cache instead of growing without bound.
+    private static let maxEntries = 128
 
     static func icon(for pid: Int32) -> NSImage? {
         if let cached = icons[pid] { return cached }
         if missing.contains(pid) { return nil }
         if let app = NSRunningApplication(processIdentifier: pid), let icon = app.icon {
+            if icons.count + missing.count >= maxEntries {
+                icons.removeAll(keepingCapacity: true)
+                missing.removeAll(keepingCapacity: true)
+            }
             icons[pid] = icon
             return icon
         }
+        if icons.count + missing.count >= maxEntries {
+            icons.removeAll(keepingCapacity: true)
+            missing.removeAll(keepingCapacity: true)
+        }
         missing.insert(pid)
         return nil
+    }
+
+    static func removeAll() {
+        icons.removeAll(keepingCapacity: true)
+        missing.removeAll(keepingCapacity: true)
     }
 }

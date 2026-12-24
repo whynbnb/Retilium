@@ -2,7 +2,12 @@ import Foundation
 
 /// Offline IEEE MA-L (OUI) vendor lookup. The bundled database contains ~40k 24-bit prefixes,
 /// so no network request is needed while identifying LAN devices.
+///
+/// The registry is shipped as a compact, memory-mapped binary table (`oui.bin`, generated from
+/// `Scripts/oui.json` by `Scripts/make_offline_dbs.py`) instead of a decoded Swift dictionary: it adds
+/// no heap objects, needs no JSON parse at launch and only faults in the pages a lookup touches.
 enum OUIStore {
+    /// Minimal list used only if the bundled database is missing or unreadable.
     private static let fallback: [String: String] = [
         "D011E5": "Apple", "F01898": "Apple", "3C22FB": "Apple", "001B63": "Apple",
         "001A11": "Google", "3C5AB4": "Google", "F4F5D8": "Google",
@@ -17,65 +22,25 @@ enum OUIStore {
         "00155D": "Microsoft Hyper-V", "080027": "Oracle VirtualBox", "525400": "QEMU Virtual NIC"
     ]
 
-    private static let map: [String: String] = {
-        guard let url = Bundle.main.url(forResource: "oui", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let raw = try? JSONDecoder().decode([String: String].self, from: data),
-              !raw.isEmpty else {
-            return fallback
+    private static let database: CompactStringMap? = {
+        guard let url = Bundle.main.url(forResource: "oui", withExtension: "bin"),
+              let data = try? Data(contentsOf: url, options: .mappedIfSafe) else {
+            return nil
         }
-        var cleaned: [String: String] = [:]
-        cleaned.reserveCapacity(raw.count)
-        for (key, value) in raw {
-            cleaned[key.uppercased()] = shorten(value)
-        }
-        return cleaned
+        return CompactStringMap(data: data)
     }()
 
-    static var prefixCount: Int { map.count }
+    static var prefixCount: Int { database?.count ?? fallback.count }
 
     static func vendor(forMAC mac: String) -> String? {
         let hex = mac.uppercased().filter { $0.isHexDigit }
         guard hex.count >= 6 else { return nil }
-        let prefix = String(hex.prefix(6))
-        return map[prefix]
+        return vendor(prefix: String(hex.prefix(6)))
     }
 
     static func vendor(prefix: String) -> String? {
-        map[prefix.uppercased()]
-    }
-
-    private static func shorten(_ raw: String) -> String {
-        var name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let exact: [String: String] = [
-            "Apple, Inc.": "Apple",
-            "Apple Inc.": "Apple",
-            "Google, Inc.": "Google",
-            "Google LLC": "Google",
-            "Microsoft Corporation": "Microsoft",
-            "Hewlett Packard": "HP",
-            "Hewlett-Packard Company": "HP",
-            "Intel Corporate": "Intel",
-            "Samsung Electronics Co.,Ltd": "Samsung",
-            "Samsung Electronics Co., Ltd.": "Samsung",
-            "Xiaomi Communications Co Ltd": "Xiaomi",
-            "HUAWEI TECHNOLOGIES CO.,LTD": "Huawei",
-            "Hangzhou Hikvision Digital Technology Co.,Ltd.": "Hikvision",
-            "Espressif Inc.": "Espressif"
-        ]
-        if let short = exact[name] { return short }
-        let suffixes = [
-            ", Inc.", " Inc.", ", LLC", " LLC", " Corporation", " Corp.", " Co., Ltd.", " Co.,Ltd.",
-            " Co., Ltd", " Co.,Ltd", " LTD.", " Ltd.", " Limited", " GmbH", " S.A.", " S.p.A.",
-            " Technologies Co., Ltd.", " Technology Co., Ltd."
-        ]
-        for suffix in suffixes where name.hasSuffix(suffix) {
-            name = String(name.dropLast(suffix.count))
-            break
-        }
-        if name.count > 42 {
-            name = String(name.prefix(40)) + "…"
-        }
-        return name
+        let key = prefix.uppercased()
+        if let value = database?.value(forKey: key) { return value }
+        return fallback[key]
     }
 }

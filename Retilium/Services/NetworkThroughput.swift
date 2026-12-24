@@ -122,9 +122,10 @@ final class NetworkThroughputMonitor {
         let elapsed = now.timeIntervalSince(lastDate)
         guard elapsed >= 0.2, elapsed <= maxGap else { return }
         let rates = NetworkThroughput.rates(previous: previous, current: counters, elapsed: elapsed)
-        downloadBytesPerSecond = rates.download
-        uploadBytesPerSecond = rates.upload
-        hasSample = true
+        // Publish only real changes so idle sampling does not re-render every observer each second.
+        if downloadBytesPerSecond != rates.download { downloadBytesPerSecond = rates.download }
+        if uploadBytesPerSecond != rates.upload { uploadBytesPerSecond = rates.upload }
+        if !hasSample { hasSample = true }
         history.append(ThroughputSample(date: now, downloadBytesPerSecond: rates.download, uploadBytesPerSecond: rates.upload))
         if history.count > maxSamples {
             history.removeFirst(history.count - maxSamples)

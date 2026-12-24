@@ -7,7 +7,14 @@ enum NetworkInfoService {
         var gateway: String?
     }
 
+    /// Coalesces overlapping loads (at launch the menu bar, LAN scanner and system page all ask
+    /// for the snapshot at the same moment) so `/sbin/route` and `/usr/sbin/scutil` run once
+    /// instead of once per caller. A completed load is not cached; the next call reads fresh data.
     static func load() async -> NetworkSnapshot {
+        await loadCoordinator.snapshot()
+    }
+
+    private static func loadFresh() async -> NetworkSnapshot {
         async let routeTask = defaultRoute()
         async let dnsTask = dnsConfiguration()
         let interfaces = readInterfaces()
@@ -21,6 +28,22 @@ enum NetworkInfoService {
             dnsServers: dns.servers,
             searchDomains: dns.searchDomains
         )
+    }
+
+    private static let loadCoordinator = SnapshotLoadCoordinator()
+
+    private actor SnapshotLoadCoordinator {
+        private var inFlight: (id: UUID, task: Task<NetworkSnapshot, Never>)?
+
+        func snapshot() async -> NetworkSnapshot {
+            if let inFlight { return await inFlight.task.value }
+            let id = UUID()
+            let task = Task { await NetworkInfoService.loadFresh() }
+            inFlight = (id, task)
+            let snapshot = await task.value
+            if inFlight?.id == id { inFlight = nil }
+            return snapshot
+        }
     }
 
     /// This Mac's Bonjour hostname (e.g. `Mac-mini.local`), used when the Mac itself is included

@@ -106,33 +106,37 @@ enum PortCatalog {
         localizedService(serviceMap[port] ?? "")
     }
 
+    private static let bonjourLabels: [String: (zh: String, en: String)] = [
+        "_http._tcp": ("HTTP 网页", "HTTP Web"), "_https._tcp": ("HTTPS 网页", "HTTPS Web"),
+        "_ssh._tcp": ("SSH 远程登录", "SSH Remote Login"),
+        "_sftp-ssh._tcp": ("SFTP 文件传输", "SFTP File Transfer"), "_smb._tcp": ("SMB 文件共享", "SMB File Sharing"),
+        "_afpovertcp._tcp": ("AFP 文件共享", "AFP File Sharing"),
+        "_airplay._tcp": ("AirPlay 投屏", "AirPlay Screen"), "_raop._tcp": ("AirPlay 音频", "AirPlay Audio"),
+        "_googlecast._tcp": ("Google Cast", "Google Cast"),
+        "_ipp._tcp": ("IPP 打印", "IPP Printing"), "_ipps._tcp": ("IPPS 打印", "IPPS Printing"),
+        "_printer._tcp": ("LPD 打印", "LPD Printing"),
+        "_pdl-datastream._tcp": ("打印数据流", "Print Data Stream"), "_homekit._tcp": ("HomeKit 配件", "HomeKit Accessory"),
+        "_hap._tcp": ("HomeKit 配件", "HomeKit Accessory"),
+        "_companion-link._tcp": ("Apple 连续互通", "Apple Continuity"), "_device-info._tcp": ("设备信息", "Device Info"),
+        "_workstation._tcp": ("工作站", "Workstation"),
+        "_rfb._tcp": ("屏幕共享 (VNC)", "Screen Sharing (VNC)"), "_nfs._tcp": ("NFS 文件共享", "NFS File Sharing"),
+        "_daap._tcp": ("音乐共享", "Music Sharing"),
+        "_dacp._tcp": ("遥控器服务", "Remote Control"), "_spotify-connect._tcp": ("Spotify Connect", "Spotify Connect"),
+        "_sonos._tcp": ("Sonos", "Sonos"),
+        "_miot-central._tcp": ("小米 IoT 中枢", "Xiaomi IoT Hub"), "_trim_media._tcp": ("媒体服务", "Media Service"),
+        "_matter._tcp": ("Matter 智能家居", "Matter Smart Home"),
+        "_amzn-wplay._tcp": ("Amazon 投屏", "Amazon Cast"), "_sleep-proxy._udp": ("睡眠代理", "Sleep Proxy"),
+        "_rdlink._tcp": ("远程桌面连接", "Remote Desktop"),
+        "_apple-mobdev2._tcp": ("Apple 移动设备", "Apple Mobile Device"), "_adisk._tcp": ("Time Machine 磁盘", "Time Machine Disk"),
+        "_meshcop._udp": ("Thread 边界路由器", "Thread Border Router"), "_esphomelib._tcp": ("ESPHome", "ESPHome"),
+        "_nut._tcp": ("UPS 监控", "UPS Monitor")
+    ]
+
     static func bonjourTypeLabel(_ type: String) -> String {
         let key = type.lowercased()
-        let mapping: [String: String] = [
-            "_http._tcp": L("HTTP 网页", "HTTP Web"), "_https._tcp": L("HTTPS 网页", "HTTPS Web"),
-            "_ssh._tcp": L("SSH 远程登录", "SSH Remote Login"),
-            "_sftp-ssh._tcp": L("SFTP 文件传输", "SFTP File Transfer"), "_smb._tcp": L("SMB 文件共享", "SMB File Sharing"),
-            "_afpovertcp._tcp": L("AFP 文件共享", "AFP File Sharing"),
-            "_airplay._tcp": L("AirPlay 投屏", "AirPlay Screen"), "_raop._tcp": L("AirPlay 音频", "AirPlay Audio"),
-            "_googlecast._tcp": "Google Cast",
-            "_ipp._tcp": L("IPP 打印", "IPP Printing"), "_ipps._tcp": L("IPPS 打印", "IPPS Printing"),
-            "_printer._tcp": L("LPD 打印", "LPD Printing"),
-            "_pdl-datastream._tcp": L("打印数据流", "Print Data Stream"), "_homekit._tcp": L("HomeKit 配件", "HomeKit Accessory"),
-            "_hap._tcp": L("HomeKit 配件", "HomeKit Accessory"),
-            "_companion-link._tcp": L("Apple 连续互通", "Apple Continuity"), "_device-info._tcp": L("设备信息", "Device Info"),
-            "_workstation._tcp": L("工作站", "Workstation"),
-            "_rfb._tcp": L("屏幕共享 (VNC)", "Screen Sharing (VNC)"), "_nfs._tcp": L("NFS 文件共享", "NFS File Sharing"),
-            "_daap._tcp": L("音乐共享", "Music Sharing"),
-            "_dacp._tcp": L("遥控器服务", "Remote Control"), "_spotify-connect._tcp": "Spotify Connect", "_sonos._tcp": "Sonos",
-            "_miot-central._tcp": L("小米 IoT 中枢", "Xiaomi IoT Hub"), "_trim_media._tcp": L("媒体服务", "Media Service"),
-            "_matter._tcp": L("Matter 智能家居", "Matter Smart Home"),
-            "_amzn-wplay._tcp": L("Amazon 投屏", "Amazon Cast"), "_sleep-proxy._udp": L("睡眠代理", "Sleep Proxy"),
-            "_rdlink._tcp": L("远程桌面连接", "Remote Desktop"),
-            "_apple-mobdev2._tcp": L("Apple 移动设备", "Apple Mobile Device"), "_adisk._tcp": L("Time Machine 磁盘", "Time Machine Disk"),
-            "_meshcop._udp": L("Thread 边界路由器", "Thread Border Router"), "_esphomelib._tcp": "ESPHome",
-            "_nut._tcp": L("UPS 监控", "UPS Monitor")
-        ]
-        if let label = mapping[key] { return label }
+        if let label = bonjourLabels[key] {
+            return L(label.zh, label.en)
+        }
         var cleaned = key
         if cleaned.hasPrefix("_") { cleaned.removeFirst() }
         for suffix in ["._tcp", "._udp", "._tcp.local.", "._udp.local."] where cleaned.hasSuffix(suffix) {
@@ -217,10 +221,35 @@ struct LocalPortEntry: Identifiable, Hashable, Sendable {
 
 // MARK: - Port scanning
 
+/// A single TCP probe target. The IPv4 address stays numeric so large host x port matrices do
+/// not allocate a String per entry; the dotted-quad text is only produced for open ports.
 struct PortTarget: Hashable, Sendable {
-    let ip: String
     let ipValue: UInt32
     let port: Int
+
+    var ip: String { IPv4.string(ipValue) }
+
+    init(ipValue: UInt32, port: Int) {
+        self.ipValue = ipValue
+        self.port = port
+    }
+}
+
+/// Host x port probe matrix generated on demand. Keeps a full-subnet deep scan (up to 4094
+/// hosts x 64 ports) from materializing hundreds of thousands of `PortTarget` structs up front.
+struct PortTargetMatrix: RandomAccessCollection, Sendable {
+    typealias Index = Int
+    typealias Element = PortTarget
+
+    let hosts: [UInt32]
+    let ports: [Int]
+
+    var startIndex: Int { 0 }
+    var endIndex: Int { hosts.count * ports.count }
+
+    subscript(position: Int) -> PortTarget {
+        PortTarget(ipValue: hosts[position / ports.count], port: ports[position % ports.count])
+    }
 }
 
 struct OpenPortResult: Hashable, Sendable {

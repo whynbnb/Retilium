@@ -61,7 +61,7 @@ enum LANScanner {
         let bonjourTask = Task { await bonjour.run(duration: profile.bonjourDuration) }
         async let pingValues = ICMPPinger.sweep(hosts: probeHosts, timeout: profile.pingTimeout)
 
-        let targets = makeTargets(hosts: probeHosts, ports: profile.discoveryPorts)
+        let targets = PortTargetMatrix(hosts: probeHosts, ports: profile.discoveryPorts)
         let tcpTask = Task {
             let found = await PortScanner.scan(
                 targets: targets,
@@ -169,18 +169,6 @@ enum LANScanner {
             scannedAt: Date(),
             interface: interface
         )
-    }
-
-    static func makeTargets(hosts: [UInt32], ports: [Int]) -> [PortTarget] {
-        var targets: [PortTarget] = []
-        targets.reserveCapacity(hosts.count * ports.count)
-        for host in hosts {
-            let ip = IPv4.string(host)
-            for port in ports {
-                targets.append(PortTarget(ip: ip, ipValue: host, port: port))
-            }
-        }
-        return targets
     }
 
     // MARK: Merging

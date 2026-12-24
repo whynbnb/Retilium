@@ -157,14 +157,13 @@ enum ICMPPinger {
                 if count <= 0 { break }
 
                 let sourceIP = UInt32(bigEndian: source.sin_addr.s_addr)
-                let bytes = Array(buffer[0..<count])
                 var offset = 0
-                if bytes.count >= 20, (bytes[0] >> 4) == 4 {
-                    offset = Int(bytes[0] & 0x0F) * 4
+                if count >= 20, (buffer[0] >> 4) == 4 {
+                    offset = Int(buffer[0] & 0x0F) * 4
                 }
-                guard bytes.count >= offset + 8 else { continue }
-                guard bytes[offset] == 0 else { continue } // echo reply only
-                let replySequence = (UInt16(bytes[offset + 6]) << 8) | UInt16(bytes[offset + 7])
+                guard count >= offset + 8 else { continue }
+                guard buffer[offset] == 0 else { continue } // echo reply only
+                let replySequence = (UInt16(buffer[offset + 6]) << 8) | UInt16(buffer[offset + 7])
                 guard let item = pending[replySequence], item.host == sourceIP else { continue }
                 if results[sourceIP] == nil {
                     results[sourceIP] = max(0, (monotonicNow() - item.sentAt) * 1000)

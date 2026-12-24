@@ -710,7 +710,7 @@ final class LANScannerViewModel {
         let token = ScanCancellation()
         detailCancellation = token
         let ip = device.ip
-        let targets = ports.map { PortTarget(ip: ip, ipValue: ipValue, port: $0) }
+        let targets = PortTargetMatrix(hosts: [ipValue], ports: ports)
         let timeout = profile.connectTimeout
         let started = Date()
 

@@ -85,8 +85,8 @@ final class RetiliumIntegrationTests: XCTestCase {
         let ip = "127.0.0.1"
         let ipValue = IPv4.parse(ip)!
         let targets = [
-            PortTarget(ip: ip, ipValue: ipValue, port: listener.port),
-            PortTarget(ip: ip, ipValue: ipValue, port: closedPort)
+            PortTarget(ipValue: ipValue, port: listener.port),
+            PortTarget(ipValue: ipValue, port: closedPort)
         ]
         let started = Date()
         let results = await PortScanner.scan(targets: targets, timeout: 0.4, concurrency: 32)
@@ -103,7 +103,7 @@ final class RetiliumIntegrationTests: XCTestCase {
         let ip = "127.0.0.1"
         let ipValue = IPv4.parse(ip)!
         let ports = Array(1...4096) + [listener.port]
-        let targets = ports.map { PortTarget(ip: ip, ipValue: ipValue, port: $0) }
+        let targets = ports.map { PortTarget(ipValue: ipValue, port: $0) }
         let started = Date()
         let results = await PortScanner.scan(targets: targets, timeout: 0.25, concurrency: 448)
         let elapsed = Date().timeIntervalSince(started)
@@ -116,7 +116,7 @@ final class RetiliumIntegrationTests: XCTestCase {
         let ip = "127.0.0.1"
         let ipValue = IPv4.parse(ip)!
         // A non-routable TEST-NET address makes each connection wait for its timeout, so cancellation is observable.
-        let targets = (1...2000).map { PortTarget(ip: "192.0.2.1", ipValue: IPv4.parse("192.0.2.1")!, port: $0) }
+        let targets = (1...2000).map { PortTarget(ipValue: IPv4.parse("192.0.2.1")!, port: $0) }
         let cancellation = ScanCancellation()
         let task = Task {
             await PortScanner.scan(targets: targets, timeout: 0.5, concurrency: 64, cancellation: cancellation)
@@ -679,7 +679,10 @@ final class LANMergeTests: XCTestCase {
     }
 
     func testTargetConstruction() {
-        let targets = LANScanner.makeTargets(hosts: [IPv4.parse("192.168.1.1")!, IPv4.parse("192.168.1.2")!], ports: [80, 443])
+        let targets = PortTargetMatrix(
+            hosts: [IPv4.parse("192.168.1.1")!, IPv4.parse("192.168.1.2")!],
+            ports: [80, 443]
+        )
         XCTAssertEqual(targets.count, 4)
         XCTAssertEqual(targets.first?.ip, "192.168.1.1")
         XCTAssertEqual(targets.first?.port, 80)

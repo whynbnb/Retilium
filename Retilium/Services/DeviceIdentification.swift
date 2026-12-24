@@ -5,31 +5,28 @@ import Darwin
 ///
 /// Apple devices publish their model identifier (for example `Mac16,10`) in mDNS TXT records
 /// (`_airplay._tcp`, `_device-info._tcp`, `_raop._tcp`, …). Those identifiers are mapped through
-/// a bundled offline table (`apple-models.json`) to marketing names such as
+/// a bundled offline table (`apple-models.bin`) to marketing names such as
 /// "Mac mini (M4, 2024)". Other devices fall back to the model strings they advertise
 /// (`md`, `ty`, `usb_MDL`, `product`).
 enum DeviceIdentification {
-    private static let appleModels: [String: String] = {
-        guard let url = Bundle.main.url(forResource: "apple-models", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let raw = try? JSONDecoder().decode([String: String].self, from: data),
-              !raw.isEmpty else {
-            return [:]
+    /// Compact, memory-mapped table generated from `Scripts/apple-models.json`; keys are lowercase.
+    private static let appleModels: CompactStringMap? = {
+        guard let url = Bundle.main.url(forResource: "apple-models", withExtension: "bin"),
+              let data = try? Data(contentsOf: url, options: .mappedIfSafe) else {
+            return nil
         }
-        return raw
+        return CompactStringMap(data: data)
     }()
 
-    static var appleModelCount: Int { appleModels.count }
+    static var appleModelCount: Int { appleModels?.count ?? 0 }
 
     /// Maps an Apple model identifier to its marketing name, when known.
     static func marketingName(forModelIdentifier raw: String) -> String? {
         let identifier = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !identifier.isEmpty else { return nil }
-        if let exact = appleModels[identifier] { return exact }
-        for (key, value) in appleModels where key.caseInsensitiveCompare(identifier) == .orderedSame {
-            return value
-        }
-        switch identifier.lowercased() {
+        let lowered = identifier.lowercased()
+        if let mapped = appleModels?.value(forKey: lowered) { return mapped }
+        switch lowered {
         case "timecapsule": return "AirPort Time Capsule"
         case "airport": return "AirPort Extreme"
         case "appletv": return "Apple TV"

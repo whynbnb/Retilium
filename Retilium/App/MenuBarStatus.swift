@@ -33,7 +33,7 @@ final class MenuBarStatusModel {
                 guard let self else { return }
                 await self.throughput.sample()
                 self.tick += 1
-                if self.tick % 2 == 0, let current = await WiFiService.currentAsync() {
+                if self.tick % 2 == 0, let current = await WiFiService.currentAsync(), self.wifi != current {
                     self.wifi = current
                 }
             }

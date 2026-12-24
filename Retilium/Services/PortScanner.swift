@@ -38,13 +38,13 @@ enum PortScanner {
         return Double(ts.tv_sec) + Double(ts.tv_nsec) / 1_000_000_000.0
     }
 
-    static func scan(
-        targets: [PortTarget],
+    static func scan<Targets: RandomAccessCollection & Sendable>(
+        targets: Targets,
         timeout: TimeInterval = 0.35,
         concurrency: Int = 512,
         cancellation: ScanCancellation? = nil,
         progress: (@Sendable (Int, Int) -> Void)? = nil
-    ) async -> [OpenPortResult] {
+    ) async -> [OpenPortResult] where Targets.Element == PortTarget, Targets.Index == Int {
         guard !targets.isEmpty else { return [] }
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
@@ -62,13 +62,13 @@ enum PortScanner {
 
     // MARK: Blocking event loop
 
-    private static func scanSync(
-        targets: [PortTarget],
+    private static func scanSync<Targets: RandomAccessCollection & Sendable>(
+        targets: Targets,
         timeout: TimeInterval,
         concurrency: Int,
         cancellation: ScanCancellation?,
         progress: (@Sendable (Int, Int) -> Void)?
-    ) -> [OpenPortResult] {
+    ) -> [OpenPortResult] where Targets.Element == PortTarget, Targets.Index == Int {
         let total = targets.count
         var results: [OpenPortResult] = []
         var flights: [Int32: Flight] = [:]
@@ -115,7 +115,7 @@ enum PortScanner {
             if connectResult == 0 {
                 let elapsed = max(0, (monotonicNow() - now) * 1000)
                 results.append(OpenPortResult(
-                    ip: target.ip,
+                    ip: IPv4.string(target.ipValue),
                     port: target.port,
                     latencyMS: elapsed,
                     service: PortCatalog.serviceName(for: target.port)
@@ -180,7 +180,7 @@ enum PortScanner {
                     if gotError == 0, socketError == 0 {
                         let elapsed = max(0, (monotonicNow() - flight.startedAt) * 1000)
                         results.append(OpenPortResult(
-                            ip: flight.target.ip,
+                            ip: IPv4.string(flight.target.ipValue),
                             port: flight.target.port,
                             latencyMS: elapsed,
                             service: PortCatalog.serviceName(for: flight.target.port)
